@@ -610,6 +610,66 @@
     .chapter-list button.active { background:#343b33; border-color:#4b5646; color:var(--accent); }
     .chapter-list small { display:block; color:var(--muted); font-size:10px; margin-top:3px; }
     .chapter-empty { padding:18px 10px; text-align:center; color:var(--muted); font-size:12px; }
+    .chapter-layout.chapter-word-layout { grid-template-columns:250px minmax(0,1fr); align-items:start; }
+    .chapter-word-layout .chapter-sidebar .chapter-word-archive { margin-top:0; padding-top:0; border-top:0; }
+    .chapter-word-archive-list { max-height:calc(100dvh - 310px); overflow-y:auto; padding-right:4px; }
+    .chapter-word-layout #chapter-editor:not([hidden]) { display:block; min-height:0; }
+    .chapter-word-archive { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+    .chapter-word-archive .card-title { align-items:flex-start; margin-bottom:8px; font-size:14px; }
+    .chapter-word-archive-status { margin:0 0 10px; color:var(--muted); font-size:10px; line-height:1.55; }
+    .chapter-word-archive-form { display:grid; gap:7px; }
+    .chapter-word-archive-form label { color:var(--muted); font-size:10px; }
+    .chapter-word-archive-form input { width:100%; min-width:0; }
+    .chapter-word-archive-form .button { width:100%; justify-content:center; }
+    .chapter-word-archive-list { display:grid; gap:8px; margin-top:12px; }
+    .chapter-word-file { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px; border:1px solid var(--line); border-radius:8px; background:#222623; }
+    .chapter-word-file-name { min-width:0; overflow-wrap:anywhere; color:var(--text); font-size:10px; font-weight:550; }
+    .chapter-word-file-open { width:100%; border:0; padding:0; background:transparent; font:inherit; font-size:10px; font-weight:550; text-align:left; cursor:pointer; }
+    .chapter-word-file-open:hover,.chapter-word-file-open:focus-visible { color:var(--accent); text-decoration:underline; }
+    .chapter-word-file-meta { grid-column:1; color:var(--muted); font-size:9px; }
+    .chapter-word-file-actions { grid-column:2; grid-row:1 / span 2; display:grid; gap:4px; }
+    .chapter-word-file-actions .button { min-height:28px; padding:5px 7px; font-size:10px; }
+    .chapter-word-empty { color:var(--muted); font-size:10px; line-height:1.5; }
+    .chapter-word-preview { display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; min-height:70vh; }
+    .chapter-word-preview-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+    .chapter-word-preview-title { min-width:0; margin:0; overflow-wrap:anywhere; color:var(--text); font-size:14px; }
+    .chapter-word-preview-note { margin:3px 0 0; color:var(--muted); font-size:10px; }
+    .chapter-word-preview-stage { min-width:0; overflow:auto; padding:4px 0 20px; }
+    .chapter-word-editor-tools { display:grid; gap:0; }
+    .chapter-word-editor-tools[hidden] { display:none; }
+    .chapter-word-editor-actions { justify-content:flex-start; margin-bottom:10px; padding-bottom:0; }
+    .chapter-word-format-toolbar { margin-bottom:10px; }
+    .chapter-word-spelling-results { max-height:190px; overflow:auto; padding:8px; border:1px solid var(--line); border-radius:9px; background:#202421; }
+    .chapter-word-spelling-results[hidden] { display:none; }
+    .chapter-word-spelling-item { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 0; border-bottom:1px solid #343a35; font-size:11px; }
+    .chapter-word-spelling-item:last-child { border-bottom:0; }
+    .chapter-word-spelling-item strong { color:#f0d99a; }
+    .chapter-word-spelling-item .button { min-height:27px; padding:4px 7px; font-size:10px; }
+    .chapter-word-preview-pages { width:max-content; min-width:100%; }
+    .chapter-word-preview-pages[contenteditable="true"],
+    .chapter-word-preview-pages[contenteditable="true"]:focus,
+    .chapter-word-preview-pages[contenteditable="true"]:focus-visible { outline:none; }
+    .chapter-word-preview-page { box-sizing:border-box; width:210mm; height:297mm; margin:0 auto 22px; overflow:visible; overflow-wrap:anywhere; border:1px solid #404640; border-radius:1px; background:#222623; color:var(--text); box-shadow:0 6px 20px #0007; padding:25.4mm; font:12pt/1.5 Calibri,Arial,sans-serif; white-space:pre-wrap; }
+    .chapter-word-preview-page { tab-size:4; }
+    .chapter-word-preview-measure { position:absolute; top:0; left:-100000px; visibility:hidden; pointer-events:none; }
+    .chapter-word-preview-page.is-editing .chapter-word-edit-run { cursor:text; }
+    .chapter-word-preview-page.is-editing { caret-color:var(--accent); }
+    .chapter-word-preview-page p.chapter-word-page-fragment-start,.chapter-word-preview-page h1.chapter-word-page-fragment-start,.chapter-word-preview-page h2.chapter-word-page-fragment-start,.chapter-word-preview-page h3.chapter-word-page-fragment-start { margin-bottom:0 !important; }
+    .chapter-word-preview-page p.chapter-word-page-fragment-continuation,.chapter-word-preview-page h1.chapter-word-page-fragment-continuation,.chapter-word-preview-page h2.chapter-word-page-fragment-continuation,.chapter-word-preview-page h3.chapter-word-page-fragment-continuation { margin-top:0 !important; text-indent:0 !important; }
+    .chapter-word-preview-controls { display:flex; flex-wrap:wrap; justify-content:flex-end; width:100%; gap:7px; }
+    .chapter-word-preview-controls .button { min-height:34px; padding:7px 10px; font-size:11px; white-space:nowrap; }
+    .chapter-word-preview-page p { margin:0 0 .65em; }
+    .chapter-word-preview-page h1,.chapter-word-preview-page h2,.chapter-word-preview-page h3 { margin:.7em 0 .45em; }
+    .chapter-word-preview-page table { width:100%; border-collapse:collapse; margin:.6em 0; }
+    .chapter-word-preview-page td,.chapter-word-preview-page th { min-width:24px; border:1px solid #888; padding:4px 6px; vertical-align:top; }
+    .chapter-word-preview-page img { max-width:100%; height:auto; }
+    .chapter-word-preview-page .chapter-word-page-break { height:1px; margin:1.4em 0; border:0; border-top:1px dashed #aaa; }
+    .chapter-word-reader { position:fixed; z-index:120; inset:0; display:flex; flex-direction:column; overflow:hidden; background:#191c19; }
+    .chapter-word-reader[hidden] { display:none; }
+    .chapter-word-reader-toolbar { display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+    .chapter-word-reader-content { flex:1; overflow:auto; padding:18px 12px; }
+    .chapter-word-reader-content .chapter-word-preview-page { pointer-events:none; }
+    .chapter-word-preview-error { padding:18px; border:1px solid #8a5648; border-radius:10px; color:#ffd2c5; background:#482d28; line-height:1.6; }
     .chapter-editor .field { margin-bottom:12px; }
     .chapter-editor-toolbar { display:grid; grid-template-columns:minmax(220px,320px) minmax(0,1fr); align-items:end; gap:14px; margin-bottom:16px; padding:14px; border:1px solid var(--line); border-radius:11px; background:var(--panel); }
     .chapter-editor .chapter-title-field { min-width:0; max-width:100%; margin-bottom:0; }
@@ -915,6 +975,8 @@
       .content:has(#chapters.active) .page-heading h1 { margin:0; }
       .content:has(#chapters.active) .chapter-layout { grid-template-columns:minmax(185px,220px) minmax(0,1fr); gap:14px; align-items:stretch; }
       .content:has(#chapters.active) #chapter-editor { display:grid; grid-template-rows:auto auto auto minmax(min-content,1fr) auto auto; min-height:calc(100dvh - 130px); }
+      .content:has(#chapters.active) .chapter-word-layout #chapter-editor[hidden] { display:none !important; }
+      .content:has(#chapters.active) .chapter-word-layout #chapter-editor:not([hidden]) { display:block; min-height:0; }
       .content:has(#chapters.active) #chapter-editor > .field:has(#chapter-content) { display:flex; flex-direction:column; min-height:0; margin-bottom:12px; }
       .content:has(#chapters.active) #chapter-editor .spelling-editor-wrap { min-height:0; }
       .content:has(#chapters.active) #chapter-editor .chapter-content-pages { min-height:0; }
@@ -923,6 +985,7 @@
     @media (max-width: 800px) {
       .chapter-layout { grid-template-columns:1fr; }
       .chapter-sidebar { position:static; }
+      .chapter-word-archive-list { max-height:40vh; }
       .worldbuilding-page .page-heading { align-items:flex-start; }
       .worldbuilding-page-heading { align-items:flex-start; }
       .worldbuilding-page-heading .subtitle { max-width:100%; }
@@ -964,6 +1027,8 @@
     .dialog-actions { display:flex; justify-content:space-between; margin-top:19px; }
     .dialog-actions-right { display:flex; gap:8px; margin-left:auto; }
     .delete-button { color:#e4a39b; }
+    .chapter-word-rename-extension,.chapter-word-rename-error { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+    .chapter-word-rename-error { color:#e4a39b; }
     @media (max-width: 800px) {
       .sidebar { width:70px; flex-basis:70px; padding:20px 9px; align-items:center; }
       .brand { padding:0 0 27px; } .brand-mark { flex:none; }
@@ -1390,15 +1455,26 @@
         </section>
         <section class="page" id="chapters">
           <div class="page-heading">
-            <div><div class="eyebrow">CHAPTER DRAFTS</div><h1>เนื้อหารายตอน</h1><p class="subtitle">เขียนและจัดเก็บต้นฉบับแยกเป็นตอน ภายในพื้นที่ของนิยายเรื่องนี้</p></div>
-            <button type="button" class="button primary" id="add-chapter">＋ เพิ่มตอน</button>
+            <div><div class="eyebrow">CHAPTER DRAFTS</div><h1>เนื้อหารายตอน</h1><p class="subtitle">จัดเก็บและเปิดต้นฉบับรายตอนจากไฟล์ Word</p></div>
+            <button type="button" class="button primary" id="add-chapter" hidden>＋ เพิ่มตอน</button>
           </div>
-          <div class="chapter-layout">
+          <div class="chapter-layout chapter-word-layout">
             <div class="card chapter-sidebar">
-              <h2 class="card-title">ตอนนิยาย <span id="chapter-count">0 ตอน</span></h2>
-              <div class="chapter-list" id="chapter-list"></div>
+              <div class="legacy-chapter-list" hidden>
+                <h2 class="card-title">ตอนนิยาย <span id="chapter-count">0 ตอน</span></h2>
+                <div class="chapter-list" id="chapter-list"></div>
+              </div>
+              <section class="chapter-word-archive" id="chapter-word-archive" aria-labelledby="chapter-word-archive-title">
+                <h2 class="card-title" id="chapter-word-archive-title">คลังไฟล์ Word</h2>
+                <form class="chapter-word-archive-form" id="chapter-word-upload-form">
+                  <input id="chapter-word-file" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" aria-label="เลือกไฟล์ Word ที่ต้องการอัปโหลด" hidden required>
+                  <button type="button" class="button" id="chapter-word-upload-button" aria-controls="chapter-word-file">อัพโหลดไฟล์</button>
+                </form>
+                <p class="chapter-word-archive-status" id="chapter-word-archive-status" role="status" aria-live="polite"></p>
+                <div class="chapter-word-archive-list" id="chapter-word-archive-list"><div class="chapter-word-empty">กำลังโหลดคลังไฟล์…</div></div>
+              </section>
             </div>
-            <div class="card chapter-editor" id="chapter-editor">
+            <div class="card chapter-editor" id="chapter-editor" hidden>
               <div class="empty-note">เพิ่มตอนใหม่เพื่อเริ่มเขียนเนื้อหานิยาย</div>
             </div>
           </div>
@@ -1566,6 +1642,13 @@
       <p class="subtitle" id="delete-confirm-message"></p>
       <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" id="cancel-delete-confirm" type="button">ยกเลิก</button><button class="button delete-button" id="accept-delete-confirm" type="button">ยืนยันการลบ</button></div></div>
     </div>
+  </dialog>
+  <dialog id="chapter-word-rename-dialog" aria-labelledby="chapter-word-rename-title">
+    <form id="chapter-word-rename-form" class="dialog-inner">
+      <div class="dialog-heading"><h2 id="chapter-word-rename-title">เปลี่ยนชื่อไฟล์</h2><button class="close-button" type="button" id="close-chapter-word-rename" aria-label="ปิด">×</button></div>
+      <div class="field"><label for="chapter-word-rename-input">ชื่อไฟล์</label><input id="chapter-word-rename-input" maxlength="200" autocomplete="off"><p class="chapter-word-rename-extension" id="chapter-word-rename-extension"></p><p class="chapter-word-rename-error" id="chapter-word-rename-error" role="alert" hidden></p></div>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" type="button" id="cancel-chapter-word-rename">ยกเลิก</button><button class="button primary" type="submit">บันทึกชื่อ</button></div></div>
+    </form>
   </dialog>
   <dialog id="assistant-rename-dialog" aria-labelledby="assistant-rename-title">
     <form id="assistant-rename-form" class="dialog-inner">
@@ -2033,20 +2116,28 @@
     let activeMapId = null;
     let graphZoom = 0.72;
     let graphPan = { x:0, y:0 };
+    const legacyChapterWriterEnabled = false;
     let activeChapterId = null;
     let chapterPageRanges = [];
+    let chapterWordArchiveDatabasePromise = null;
+    let chapterWordPreviewFileId = null;
+    let chapterWordPreviewState = null;
+    let chapterWordRenameFileId = null;
+    let chapterWordRenameNovelId = null;
+    let chapterWordRenameExtension = "";
     let chapterPageMeasureTextarea = null;
     let chapterContentFormatting = [];
     let chapterFormattingSelection = null;
     let chapterPendingTextEdit = null;
     let chapterPendingFormattingEdit = null;
     let chapterPendingFormattingReplacements = null;
+    let chapterPendingPastedFormatting = null;
     let chapterSelectAllActive = false;
     let chapterWholeDocumentMode = false;
     let chapterPageReflowTimer = 0;
     let chapterPendingReflowFromPage = 0;
     const chapterUndoHistory = new Map();
-    const chapterFontFamilyOptions = new Set(["Sarabun","Noto Sans Thai","Leelawadee UI","Arial","Cordia New"]);
+    const chapterFontFamilyOptions = new Set(["Sarabun","Noto Sans Thai","Leelawadee UI","Arial","Aptos","Calibri","Times New Roman","Tahoma","Verdana","Georgia","Cordia New","TH Sarabun New","TH SarabunPSK","Angsana New","Browallia New"]);
     const chapterFontSizeOptions = new Set([8,9,10,10.5,11,12,14,16,18,20,22,24,26,28,36,48,72]);
     const chapterFontSizeToPixels = pointSize => Number(pointSize) * 4 / 3;
     function chapterFontSizeToPoints(pixelSize) {
@@ -5891,14 +5982,3140 @@
       renderChecklist(); save();
       $(`[data-checklist-title="${item.id}"]`)?.focus();
     });
+    function openChapterWordArchiveDatabase() {
+      if(chapterWordArchiveDatabasePromise)return chapterWordArchiveDatabasePromise;
+      chapterWordArchiveDatabasePromise=new Promise((resolve,reject)=>{
+        const request=indexedDB.open("fable-test-word-archive-v1",1);
+        request.onupgradeneeded=()=>{
+          const database=request.result;
+          if(!database.objectStoreNames.contains("files")){
+            const store=database.createObjectStore("files",{keyPath:"id"});
+            store.createIndex("novelId","novelId",{unique:false});
+          }
+        };
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error||new Error("เปิดคลังไฟล์ Word ไม่สำเร็จ"));
+        request.onblocked=()=>reject(new Error("คลังไฟล์กำลังถูกใช้งานในแท็บอื่น กรุณาปิดแท็บอื่นที่กำลังใช้คลังไฟล์แล้วลองอีกครั้ง"));
+      }).catch(error=>{
+        chapterWordArchiveDatabasePromise=null;
+        throw error;
+      });
+      return chapterWordArchiveDatabasePromise;
+    }
+    function chapterWordArchiveTransactionDone(transaction) {
+      return new Promise((resolve,reject)=>{
+        transaction.oncomplete=()=>resolve();
+        transaction.onabort=()=>reject(transaction.error||new Error("ไม่สามารถบันทึกคลังไฟล์ Word ได้"));
+        transaction.onerror=()=>reject(transaction.error||new Error("ไม่สามารถบันทึกคลังไฟล์ Word ได้"));
+      });
+    }
+    async function listChapterWordArchiveFiles(novelId) {
+      const database=await openChapterWordArchiveDatabase();
+      const transaction=database.transaction("files","readonly");
+      const done=chapterWordArchiveTransactionDone(transaction);
+      const request=transaction.objectStore("files").index("novelId").getAll(novelId);
+      const files=await new Promise((resolve,reject)=>{
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error||new Error("อ่านคลังไฟล์ Word ไม่สำเร็จ"));
+      });
+      await done;
+      return files.sort((left,right)=>
+        right.createdAt-left.createdAt||
+        left.name.localeCompare(right.name,"th")
+      );
+    }
+    async function saveChapterWordArchiveFile(record) {
+      const database=await openChapterWordArchiveDatabase();
+      const transaction=database.transaction("files","readwrite");
+      const done=chapterWordArchiveTransactionDone(transaction);
+      transaction.objectStore("files").put(record);
+      await done;
+    }
+    async function deleteChapterWordArchiveFile(id) {
+      const database=await openChapterWordArchiveDatabase();
+      const transaction=database.transaction("files","readwrite");
+      const done=chapterWordArchiveTransactionDone(transaction);
+      transaction.objectStore("files").delete(id);
+      await done;
+    }
+    async function deleteChapterWordArchiveFilesForNovel(novelId) {
+      const database=await openChapterWordArchiveDatabase();
+      const transaction=database.transaction("files","readwrite");
+      const done=chapterWordArchiveTransactionDone(transaction);
+      const request=transaction.objectStore("files").index("novelId").openCursor(IDBKeyRange.only(novelId));
+      request.onsuccess=()=>{
+        const cursor=request.result;
+        if(cursor){
+          cursor.delete();
+          cursor.continue();
+        }
+      };
+      await done;
+    }
+    function formatChapterWordFileSize(size) {
+      if(size<1024)return `${size} B`;
+      if(size<1024*1024)return `${(size/1024).toFixed(1)} KB`;
+      return `${(size/1024/1024).toFixed(1)} MB`;
+    }
+    function createChapterWordArchiveId() {
+      return typeof crypto.randomUUID==="function"?crypto.randomUUID():`word-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    const chapterWordXmlNamespace="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    function chapterWordXmlChild(parent,name) {
+      return Array.from(parent?.children||[]).find(child=>child.namespaceURI===chapterWordXmlNamespace&&child.localName===name)||null;
+    }
+    function chapterWordXmlChildren(parent,name) {
+      return Array.from(parent?.children||[]).filter(child=>child.namespaceURI===chapterWordXmlNamespace&&(!name||child.localName===name));
+    }
+    function chapterWordXmlAttr(element,name) {
+      return element?.getAttributeNS(chapterWordXmlNamespace,name)||"";
+    }
+    function chapterWordReadThemeFonts(themeXml) {
+      const themeFonts={major:{},minor:{}};
+      if(!themeXml)return themeFonts;
+      const parser=new DOMParser();
+      const xml=parser.parseFromString(themeXml,"application/xml");
+      if(xml.querySelector("parsererror"))throw new Error("อ่านฟอนต์ธีมในเอกสาร Word ไม่สำเร็จ");
+      const drawingNamespace="http://schemas.openxmlformats.org/drawingml/2006/main";
+      const scheme=xml.getElementsByTagNameNS(drawingNamespace,"fontScheme")[0];
+      ["major","minor"].forEach(name=>{
+        const fontSet=Array.from(scheme?.children||[]).find(element=>element.localName===`${name}Font`);
+        if(!fontSet)return;
+        const typeface=localName=>{
+          const element=Array.from(fontSet.children).find(child=>child.localName===localName);
+          return element?.getAttribute("typeface")||"";
+        };
+        const scripts=Array.from(fontSet.children)
+          .filter(element=>element.localName==="font")
+          .map(element=>({script:element.getAttribute("script")||"",typeface:element.getAttribute("typeface")||""}))
+          .filter(font=>font.script&&font.typeface);
+        themeFonts[name]={
+          latin:typeface("latin"),
+          eastAsia:typeface("ea"),
+          cs:typeface("cs"),
+          scripts
+        };
+      });
+      return themeFonts;
+    }
+    function chapterWordResolveThemeFont(themeFonts,token,slot) {
+      const themeToken=String(token||"").trim().toLowerCase();
+      const standardMatch=themeToken.match(/^(major|minor)(ascii|hansi|eastasia|bidi)$/);
+      const shorthandMatch=themeToken.match(/^\+(mn|mj)-(lt|ea|cs)$/);
+      const themeName=standardMatch?.[1]||(shorthandMatch?(shorthandMatch[1]==="mn"?"minor":"major"):"");
+      const themeSlot=standardMatch
+        ?standardMatch[2]==="eastasia"?"eastAsia":standardMatch[2]==="bidi"?"cs":"latin"
+        :shorthandMatch
+          ?shorthandMatch[2]==="ea"?"eastAsia":shorthandMatch[2]==="cs"?"cs":"latin"
+          :"";
+      const fontSet=themeFonts?.[themeName];
+      if(!fontSet||!themeSlot)return null;
+      const family=fontSet[themeSlot];
+      if(family)return family;
+      if((slot==="eastAsia"&&themeSlot==="eastAsia")||
+        (themeSlot==="cs"&&["ascii","hAnsi","cs"].includes(slot))){
+        const scripts=Object.fromEntries(fontSet.scripts.map(font=>[font.script,font.typeface]));
+        return Object.keys(scripts).length?{scripts}:null;
+      }
+      return null;
+    }
+    function chapterWordRunFontSlots(runProperties,themeFonts) {
+      const fonts=chapterWordXmlChild(runProperties,"rFonts");
+      const slots=[
+        {name:"ascii",attribute:"ascii",themeAttribute:"asciiTheme"},
+        {name:"hAnsi",attribute:"hAnsi",themeAttribute:"hAnsiTheme"},
+        {name:"eastAsia",attribute:"eastAsia",themeAttribute:"eastAsiaTheme"},
+        {name:"cs",attribute:"cs",themeAttribute:"cstheme"}
+      ];
+      const result={};
+      slots.forEach(slot=>{
+        const direct=chapterWordXmlAttr(fonts,slot.attribute);
+        const theme=chapterWordXmlAttr(fonts,slot.themeAttribute);
+        const family=direct&&!direct.startsWith("+")
+          ?direct
+          :chapterWordResolveThemeFont(themeFonts,direct.startsWith("+")?direct:theme,slot.name);
+        if(family)result[slot.name]=family;
+      });
+      return result;
+    }
+    function chapterWordFontFamilies(value) {
+      const families=value&&typeof value==="object"&&!Array.isArray(value)
+        ?[value.default]
+        :Array.isArray(value)?value:[value];
+      return families
+        .map(family=>String(family||"").trim())
+        .filter(family=>family&&family.length<=100&&!family.startsWith("+"));
+    }
+    function chapterWordFirstFont(fontSlots) {
+      for(const slot of ["hAnsi","ascii","eastAsia","cs"]){
+        const family=chapterWordFontFamilies(fontSlots?.[slot])[0];
+        if(family)return family;
+      }
+      return "";
+    }
+    function chapterWordCssFontFamily(fontSlots,preferredSlot,scriptCode) {
+      const fallbacks={
+        ascii:["ascii","hAnsi","eastAsia","cs"],
+        hAnsi:["hAnsi","ascii","eastAsia","cs"],
+        eastAsia:["eastAsia","cs","hAnsi","ascii"],
+        cs:["cs","eastAsia","hAnsi","ascii"]
+      };
+      const order=fallbacks[preferredSlot]||["ascii","hAnsi","eastAsia","cs"];
+      const scriptFamily=chapterWordFontFamilies(fontSlots?.[preferredSlot]?.scripts?.[scriptCode])[0];
+      const families=[...new Set([scriptFamily,...order.flatMap(slot=>chapterWordFontFamilies(fontSlots?.[slot]))]
+        .filter(Boolean))];
+      if(!families.length)return "";
+      return families.map(family=>`"${family.replace(/\\/g,"\\\\").replace(/"/g,'\\"')}"`).join(", ");
+    }
+    const chapterWordEastAsianScript=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}]/u;
+    const chapterWordComplexScript=/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+    const chapterWordWesternScript=/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u;
+    function chapterWordThemeFontScriptForCharacter(character,eastAsiaLanguage,complexScriptLanguage,fontHint,complexScriptFontHint) {
+      if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(character))return "Jpan";
+      if(/\p{Script=Hangul}/u.test(character))return "Hang";
+      if(/\p{Script=Bopomofo}/u.test(character))return "Hant";
+      if(/\p{Script=Han}/u.test(character)){
+        const language=String(eastAsiaLanguage||"").toLowerCase();
+        if(language.startsWith("ja"))return "Jpan";
+        if(language.startsWith("ko"))return "Hang";
+        if(/^zh-(tw|hk|mo)/.test(language))return "Hant";
+        return "Hans";
+      }
+      if(chapterWordWesternScript.test(character)&&
+        (fontHint==="cs"||complexScriptFontHint)&&
+        String(complexScriptLanguage||eastAsiaLanguage||"").toLowerCase().startsWith("th"))return "Thai";
+      if(/\p{Script=Thai}/u.test(character))return "Thai";
+      if((fontHint==="cs"||complexScriptFontHint)&&/\p{Script=Common}/u.test(character)&&
+        /[\p{P}\p{S}\p{N}]/u.test(character)&&String(complexScriptLanguage||"").toLowerCase().startsWith("th"))return "Thai";
+      return null;
+    }
+    function chapterWordFontSlotForCharacter(character,fontHint,complexScriptFontHint) {
+      if(chapterWordEastAsianScript.test(character))return "eastAsia";
+      if((fontHint==="cs"||complexScriptFontHint)&&/\p{Script=Common}/u.test(character)&&/[\p{P}\p{S}\p{N}]/u.test(character))return "cs";
+      if(chapterWordComplexScript.test(character))return "cs";
+      const codePoint=character.codePointAt(0);
+      if(codePoint<128)return "ascii";
+      if(chapterWordWesternScript.test(character))return "hAnsi";
+      return null;
+    }
+    function chapterWordCreateScriptFontFragment(text,fontSlots,eastAsiaLanguage,scriptFormatting={}) {
+      const characters=Array.from(text);
+      const slots=characters.map(character=>chapterWordFontSlotForCharacter(
+        character,
+        scriptFormatting.fontHint,
+        scriptFormatting.complexScriptFontHint
+      ));
+      const scripts=characters.map(character=>chapterWordThemeFontScriptForCharacter(
+        character,
+        eastAsiaLanguage,
+        scriptFormatting.complexScriptLanguage,
+        scriptFormatting.fontHint,
+        scriptFormatting.complexScriptFontHint
+      ));
+      for(let index=0;index<slots.length;index++){
+        if(!slots[index]||slots[index]==="eastAsia"&&!scripts[index]){
+          let neighboringSlot=null;
+          let neighboringScript=null;
+          for(let distance=1;distance<slots.length&&!neighboringSlot;distance++){
+            const previous=index-distance;
+            const next=index+distance;
+            neighboringSlot=slots[previous]||slots[next]||null;
+            neighboringScript=scripts[previous]||scripts[next]||null;
+          }
+          if(!slots[index])slots[index]=neighboringSlot||"ascii";
+          if(!scripts[index]&&(slots[index]==="eastAsia"||slots[index]==="cs"))scripts[index]=neighboringScript;
+        }
+      }
+      const fragment=document.createDocumentFragment();
+      let start=0;
+      while(start<characters.length){
+        let end=start+1;
+        while(end<characters.length&&slots[end]===slots[start]&&scripts[end]===scripts[start])end++;
+        const segment=characters.slice(start,end).join("");
+        const fontFamily=chapterWordCssFontFamily(fontSlots,slots[start],scripts[start]);
+        if(fontFamily){
+          const fontSpan=document.createElement("span");
+          fontSpan.className="chapter-word-script-font";
+          fontSpan.dataset.wordFontSlot=slots[start];
+          fontSpan.style.fontFamily=fontFamily;
+          if(slots[start]==="cs"){
+            if(scriptFormatting.fontSizeCs)fontSpan.style.fontSize=scriptFormatting.fontSizeCs;
+            if(scriptFormatting.fontWeightCs)fontSpan.style.fontWeight=scriptFormatting.fontWeightCs;
+            if(scriptFormatting.fontStyleCs)fontSpan.style.fontStyle=scriptFormatting.fontStyleCs;
+          }
+          fontSpan.textContent=segment;
+          fragment.append(fontSpan);
+        }else fragment.append(document.createTextNode(segment));
+        start=end;
+      }
+      return fragment;
+    }
+    function chapterWordCreateEditableRunContents(text,fontSlots,eastAsiaLanguage,scriptFormatting={},trailingCaretPlaceholder=false) {
+      const fragment=document.createDocumentFragment();
+      const normalizedText=String(text||"").replace(/\r\n?/g,"\n");
+      const lines=normalizedText.split("\n");
+      lines.forEach((line,index)=>{
+        if(line)fragment.append(chapterWordCreateScriptFontFragment(line,fontSlots,eastAsiaLanguage,scriptFormatting));
+        if(index<lines.length-1){
+          const lineBreak=document.createElement("br");
+          lineBreak.dataset.docxLineBreak="";
+          fragment.append(lineBreak);
+        }
+      });
+      if(normalizedText.endsWith("\n")){
+        if(trailingCaretPlaceholder)fragment.append(chapterWordCreateCaretPlaceholder());
+        else fragment.append(document.createTextNode(""));
+      }
+      return fragment;
+    }
+    function chapterWordComplexScriptFormatting(formatting={}) {
+      return {
+        fontSizeCs:formatting.fontSizeCs||"",
+        fontWeightCs:formatting.fontWeightCs||"",
+        fontStyleCs:formatting.fontStyleCs||"",
+        fontHint:formatting.fontHint||"",
+        complexScriptLanguage:formatting.complexScriptLanguage||"",
+        complexScriptFontHint:formatting.complexScriptFontHint===true
+      };
+    }
+    function chapterWordMergeRunFormatting(...parts) {
+      const result={};
+      const fontSlots={};
+      parts.forEach(part=>{
+        if(!part)return;
+        Object.entries(part).forEach(([name,value])=>{
+          if(name!=="fontSlots")result[name]=value;
+        });
+        Object.assign(fontSlots,part.fontSlots||{});
+      });
+      if(Object.keys(fontSlots).length){
+        result.fontSlots=fontSlots;
+        result.fontFamily=chapterWordFirstFont(fontSlots)||result.fontFamily;
+      }
+      return result;
+    }
+    function chapterWordRunFormatting(runProperties,themeFonts) {
+      const style={};
+      const fontSlots=chapterWordRunFontSlots(runProperties,themeFonts);
+      if(Object.keys(fontSlots).length){
+        style.fontSlots=fontSlots;
+        style.fontFamily=chapterWordFirstFont(fontSlots);
+      }
+      const language=chapterWordXmlChild(runProperties,"lang");
+      const eastAsiaLanguage=chapterWordXmlAttr(language,"eastAsia")||chapterWordXmlAttr(language,"val");
+      const complexScriptLanguage=chapterWordXmlAttr(language,"bidi");
+      if(eastAsiaLanguage)style.eastAsiaLanguage=eastAsiaLanguage;
+      if(complexScriptLanguage)style.complexScriptLanguage=complexScriptLanguage;
+      const fonts=chapterWordXmlChild(runProperties,"rFonts");
+      const fontHint=chapterWordXmlAttr(fonts,"hint").toLowerCase();
+      const asciiFont=chapterWordXmlAttr(fonts,"ascii");
+      const hAnsiFont=chapterWordXmlAttr(fonts,"hAnsi");
+      const usesComplexTheme=token=>{
+        const themeToken=String(token||"").trim().toLowerCase();
+        return /^(major|minor)bidi$/.test(themeToken)||/^\+(mn|mj)-cs$/.test(themeToken);
+      };
+      const asciiTheme=chapterWordXmlAttr(fonts,"asciiTheme");
+      const hAnsiTheme=chapterWordXmlAttr(fonts,"hAnsiTheme");
+      const asciiUsesComplexTheme=asciiFont
+        ?asciiFont.startsWith("+")&&usesComplexTheme(asciiFont)
+        :usesComplexTheme(asciiTheme);
+      const hAnsiUsesComplexTheme=hAnsiFont
+        ?hAnsiFont.startsWith("+")&&usesComplexTheme(hAnsiFont)
+        :usesComplexTheme(hAnsiTheme);
+      const complexScriptFontHint=fontHint==="cs"||
+        asciiUsesComplexTheme||hAnsiUsesComplexTheme;
+      if(fontHint)style.fontHint=fontHint;
+      if(complexScriptFontHint)style.complexScriptFontHint=true;
+      const size=Number(chapterWordXmlAttr(chapterWordXmlChild(runProperties,"sz"),"val"));
+      if(Number.isFinite(size)&&size>=8&&size<=400)style.fontSize=`${size/2}pt`;
+      const complexSize=Number(chapterWordXmlAttr(chapterWordXmlChild(runProperties,"szCs"),"val"));
+      if(Number.isFinite(complexSize)&&complexSize>=8&&complexSize<=400)style.fontSizeCs=`${complexSize/2}pt`;
+      const color=chapterWordXmlAttr(chapterWordXmlChild(runProperties,"color"),"val");
+      if(/^[0-9a-f]{6}$/i.test(color))style.color=`#${color}`;
+      const hasFlag=(name)=>{
+        const element=chapterWordXmlChild(runProperties,name);
+        if(!element)return null;
+        const value=chapterWordXmlAttr(element,"val").toLowerCase();
+        return value==="0"||value==="false"||value==="off"?"off":"on";
+      };
+      const bold=hasFlag("b");
+      const italic=hasFlag("i");
+      const complexBold=hasFlag("bCs");
+      const complexItalic=hasFlag("iCs");
+      const underline=chapterWordXmlChild(runProperties,"u");
+      const strike=hasFlag("strike");
+      if(bold)style.fontWeight=bold==="on"?"bold":"normal";
+      if(italic)style.fontStyle=italic==="on"?"italic":"normal";
+      if(complexBold)style.fontWeightCs=complexBold==="on"?"bold":"normal";
+      if(complexItalic)style.fontStyleCs=complexItalic==="on"?"italic":"normal";
+      const decorations=[];
+      if(underline&&chapterWordXmlAttr(underline,"val").toLowerCase()!=="none")decorations.push("underline");
+      if(strike==="on")decorations.push("line-through");
+      if(underline||strike)style.textDecoration=decorations.join(" ")||"none";
+      return style;
+    }
+    function chapterWordParagraphFormatting(paragraphProperties) {
+      const style={};
+      const alignment=chapterWordXmlAttr(chapterWordXmlChild(paragraphProperties,"jc"),"val");
+      if(alignment==="center")style.textAlign="center";
+      else if(alignment==="right"||alignment==="end")style.textAlign="right";
+      else if(alignment==="both"||alignment==="distribute")style.textAlign="justify";
+      else if(alignment==="left"||alignment==="start")style.textAlign="left";
+      const indent=chapterWordXmlChild(paragraphProperties,"ind");
+      const twipsToPx=value=>`${Number(value)*96/1440}px`;
+      const left=chapterWordXmlAttr(indent,"left")||chapterWordXmlAttr(indent,"start");
+      const right=chapterWordXmlAttr(indent,"right")||chapterWordXmlAttr(indent,"end");
+      const first=chapterWordXmlAttr(indent,"firstLine");
+      const hanging=chapterWordXmlAttr(indent,"hanging");
+      if(left&&Number.isFinite(Number(left)))style.marginLeft=twipsToPx(left);
+      if(right&&Number.isFinite(Number(right)))style.marginRight=twipsToPx(right);
+      if(first&&Number.isFinite(Number(first)))style.textIndent=twipsToPx(first);
+      else if(hanging&&Number.isFinite(Number(hanging)))style.textIndent=twipsToPx(-Number(hanging));
+      const spacing=chapterWordXmlChild(paragraphProperties,"spacing");
+      const before=chapterWordXmlAttr(spacing,"before");
+      const after=chapterWordXmlAttr(spacing,"after");
+      const line=chapterWordXmlAttr(spacing,"line");
+      if(before!==""&&Number.isFinite(Number(before)))style.marginTop=twipsToPx(before);
+      if(after!==""&&Number.isFinite(Number(after)))style.marginBottom=twipsToPx(after);
+      if(line&&Number.isFinite(Number(line))){
+        const rule=chapterWordXmlAttr(spacing,"lineRule");
+        style.lineHeight=!rule||rule==="auto"?String(Number(line)/240):twipsToPx(line);
+      }
+      return style;
+    }
+    function chapterWordReadStyles(stylesXml,themeFonts={major:{},minor:{}}) {
+      const empty={defaults:{},records:new Map(),themeFonts};
+      if(!stylesXml)return empty;
+      const parser=new DOMParser();
+      const xml=parser.parseFromString(stylesXml,"application/xml");
+      if(xml.querySelector("parsererror"))throw new Error("อ่านรูปแบบในเอกสาร Word ไม่สำเร็จ");
+      const documentDefaults=chapterWordXmlChild(xml.documentElement,"docDefaults");
+      const defaults=chapterWordXmlChild(documentDefaults,"rPrDefault");
+      const paragraphDefaults=chapterWordXmlChild(documentDefaults,"pPrDefault");
+      const records=new Map();
+      chapterWordXmlChildren(xml.documentElement,"style").forEach(style=>{
+        const id=chapterWordXmlAttr(style,"styleId");
+        if(!id)return;
+        const name=chapterWordXmlAttr(chapterWordXmlChild(style,"name"),"val");
+        const basedOn=chapterWordXmlAttr(chapterWordXmlChild(style,"basedOn"),"val");
+        const paragraphRunProperties=chapterWordXmlChild(chapterWordXmlChild(style,"pPr"),"rPr");
+        records.set(id,{
+          name,
+          basedOn,
+          type:chapterWordXmlAttr(style,"type"),
+          isDefault:/^(1|true|on)$/i.test(chapterWordXmlAttr(style,"default")),
+          run:chapterWordMergeRunFormatting(
+            chapterWordRunFormatting(paragraphRunProperties,themeFonts),
+            chapterWordRunFormatting(chapterWordXmlChild(style,"rPr"),themeFonts)
+          ),
+          paragraph:chapterWordParagraphFormatting(chapterWordXmlChild(style,"pPr"))
+        });
+      });
+      const defaultParagraphStyleId=[...records].find(([,record])=>
+        record.type==="paragraph"&&record.isDefault
+      )?.[0]||"";
+      return {
+        defaults:chapterWordMergeRunFormatting(
+          chapterWordRunFormatting(chapterWordXmlChild(chapterWordXmlChild(paragraphDefaults,"pPr"),"rPr"),themeFonts),
+          chapterWordRunFormatting(chapterWordXmlChild(defaults,"rPr"),themeFonts)
+        ),
+        paragraphDefaults:chapterWordParagraphFormatting(
+          chapterWordXmlChild(paragraphDefaults,"pPr")
+        ),
+        defaultParagraphStyleId,
+        records,
+        themeFonts
+      };
+    }
+    function chapterWordResolveStyle(styles,id,property,seen=new Set()) {
+      if(!id||seen.has(id))return {};
+      seen.add(id);
+      const record=styles.records.get(id);
+      if(!record)return {};
+      const inherited=chapterWordResolveStyle(styles,record.basedOn,property,seen);
+      return property==="run"
+        ?chapterWordMergeRunFormatting(inherited,record.run)
+        :{...inherited,...record[property]};
+    }
+    function chapterWordParseZipEntries(bytes) {
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      let endRecord=-1;
+      const searchStart=Math.max(0,bytes.length-65557);
+      for(let offset=bytes.length-22;offset>=searchStart;offset--){
+        if(view.getUint32(offset,true)===0x06054b50){endRecord=offset;break;}
+      }
+      if(endRecord<0)throw new Error("ไฟล์นี้ไม่ใช่ .docx ที่สมบูรณ์");
+      const entryCount=view.getUint16(endRecord+10,true);
+      if(entryCount===0xffff||view.getUint32(endRecord+16,true)===0xffffffff)throw new Error("ไฟล์ Word ใช้รูปแบบ ZIP64 ที่ยังไม่รองรับ");
+      let directoryOffset=view.getUint32(endRecord+16,true);
+      const decoder=new TextDecoder();
+      const entries=[];
+      for(let index=0;index<entryCount;index++){
+        if(directoryOffset+46>bytes.length||view.getUint32(directoryOffset,true)!==0x02014b50)throw new Error("โครงสร้างไฟล์ .docx เสียหาย");
+        const flags=view.getUint16(directoryOffset+8,true);
+        const method=view.getUint16(directoryOffset+10,true);
+        const compressedSize=view.getUint32(directoryOffset+20,true);
+        const uncompressedSize=view.getUint32(directoryOffset+24,true);
+        const nameLength=view.getUint16(directoryOffset+28,true);
+        const extraLength=view.getUint16(directoryOffset+30,true);
+        const commentLength=view.getUint16(directoryOffset+32,true);
+        const localOffset=view.getUint32(directoryOffset+42,true);
+        if(view.getUint16(directoryOffset+34,true)!==0||compressedSize===0xffffffff||uncompressedSize===0xffffffff||localOffset===0xffffffff)throw new Error("ไฟล์ Word ใช้รูปแบบ ZIP64 ที่ยังไม่รองรับ");
+        if(directoryOffset+46+nameLength+extraLength+commentLength>bytes.length)throw new Error("โครงสร้างไฟล์ .docx เสียหาย");
+        const nameBytes=bytes.subarray(directoryOffset+46,directoryOffset+46+nameLength);
+        const name=decoder.decode(nameBytes);
+        if(localOffset+30>bytes.length||view.getUint32(localOffset,true)!==0x04034b50)throw new Error("โครงสร้างไฟล์ .docx เสียหาย");
+        const localNameLength=view.getUint16(localOffset+26,true);
+        const localExtraLength=view.getUint16(localOffset+28,true);
+        const dataOffset=localOffset+30+localNameLength+localExtraLength;
+        if(dataOffset+compressedSize>bytes.length)throw new Error("ข้อมูลในไฟล์ .docx ไม่ครบ");
+        entries.push({
+          name,
+          nameBytes:nameBytes.slice(),
+          flags,
+          method,
+          crc32:view.getUint32(directoryOffset+16,true),
+          compressedSize,
+          uncompressedSize,
+          modTime:view.getUint16(directoryOffset+12,true),
+          modDate:view.getUint16(directoryOffset+14,true),
+          versionMadeBy:view.getUint16(directoryOffset+4,true),
+          versionNeeded:view.getUint16(directoryOffset+6,true),
+          internalAttributes:view.getUint16(directoryOffset+36,true),
+          externalAttributes:view.getUint32(directoryOffset+38,true),
+          compressedData:bytes.subarray(dataOffset,dataOffset+compressedSize)
+        });
+        directoryOffset+=46+nameLength+extraLength+commentLength;
+      }
+      if(!entries.some(entry=>entry.name==="word/document.xml"))throw new Error("ไม่พบเนื้อหาเอกสาร Word ในไฟล์นี้");
+      return entries;
+    }
+    async function chapterWordReadDocxXml(entries,path) {
+      const entry=entries.find(item=>item.name===path);
+      if(!entry)return null;
+      if(entry.flags&1)throw new Error("ไฟล์ .docx นี้เข้ารหัสไว้ จึงไม่สามารถแสดงตัวอย่างได้");
+      if(entry.uncompressedSize>30*1024*1024)throw new Error("เอกสารมีขนาดใหญ่เกินไปสำหรับแสดงตัวอย่างในหน้านี้");
+      let output;
+      if(entry.method===0)output=entry.compressedData;
+      else if(entry.method===8&&typeof DecompressionStream==="function"){
+        const stream=new Blob([entry.compressedData]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        output=new Uint8Array(await new Response(stream).arrayBuffer());
+      }else throw new Error("เบราว์เซอร์นี้ไม่รองรับการคลายไฟล์ .docx");
+      if(output.length!==entry.uncompressedSize)throw new Error("ไม่สามารถอ่านข้อมูลเอกสาร .docx ได้ครบ");
+      if(chapterWordCrc32(output)!==entry.crc32)throw new Error("ตรวจสอบความถูกต้องของข้อมูลในไฟล์ .docx ไม่ผ่าน");
+      return new TextDecoder().decode(output);
+    }
+    function chapterWordCrc32(bytes) {
+      let crc=0xffffffff;
+      bytes.forEach(byte=>{
+        crc^=byte;
+        for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+      });
+      return (crc^0xffffffff)>>>0;
+    }
+    async function chapterWordCreateEditedDocx(entries,documentXmlBytes) {
+      if(entries.length>=65535)throw new Error("ไฟล์ Word มีรายการภายในมากเกินกว่าจะบันทึกได้");
+      if(!entries.some(entry=>entry.name==="word/document.xml"))throw new Error("ไม่พบเนื้อหาเอกสาร Word ที่จะแก้ไข");
+      const localChunks=[];
+      const centralChunks=[];
+      let localOffset=0;
+      for(const entry of entries){
+        if(entry.flags&1)throw new Error("ไม่สามารถบันทึกไฟล์ Word ที่มีเนื้อหาซึ่งเข้ารหัสไว้ได้");
+        let method=entry.method;
+        let compressedData=entry.compressedData;
+        let uncompressedSize=entry.uncompressedSize;
+        let crc=entry.crc32;
+        if(entry.name==="word/document.xml"){
+          uncompressedSize=documentXmlBytes.length;
+          crc=chapterWordCrc32(documentXmlBytes);
+          if(typeof CompressionStream==="function"){
+            const stream=new Blob([documentXmlBytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+            compressedData=new Uint8Array(await new Response(stream).arrayBuffer());
+            method=8;
+          }else{
+            compressedData=documentXmlBytes;
+            method=0;
+          }
+        }
+        if(compressedData.length>0xffffffff||uncompressedSize>0xffffffff||localOffset>0xffffffff)throw new Error("ไฟล์ Word ที่แก้ไขมีขนาดเกินขีดจำกัด ZIP");
+        const flags=entry.flags&~8;
+        const localHeader=new Uint8Array(30+entry.nameBytes.length);
+        const localView=new DataView(localHeader.buffer);
+        localView.setUint32(0,0x04034b50,true);
+        localView.setUint16(4,entry.versionNeeded||20,true);
+        localView.setUint16(6,flags,true);
+        localView.setUint16(8,method,true);
+        localView.setUint16(10,entry.modTime,true);
+        localView.setUint16(12,entry.modDate,true);
+        localView.setUint32(14,crc,true);
+        localView.setUint32(18,compressedData.length,true);
+        localView.setUint32(22,uncompressedSize,true);
+        localView.setUint16(26,entry.nameBytes.length,true);
+        localHeader.set(entry.nameBytes,30);
+        localChunks.push(localHeader,compressedData);
+
+        const centralHeader=new Uint8Array(46+entry.nameBytes.length);
+        const centralView=new DataView(centralHeader.buffer);
+        centralView.setUint32(0,0x02014b50,true);
+        centralView.setUint16(4,entry.versionMadeBy||20,true);
+        centralView.setUint16(6,entry.versionNeeded||20,true);
+        centralView.setUint16(8,flags,true);
+        centralView.setUint16(10,method,true);
+        centralView.setUint16(12,entry.modTime,true);
+        centralView.setUint16(14,entry.modDate,true);
+        centralView.setUint32(16,crc,true);
+        centralView.setUint32(20,compressedData.length,true);
+        centralView.setUint32(24,uncompressedSize,true);
+        centralView.setUint16(28,entry.nameBytes.length,true);
+        centralView.setUint16(36,entry.internalAttributes,true);
+        centralView.setUint32(38,entry.externalAttributes,true);
+        centralView.setUint32(42,localOffset,true);
+        centralHeader.set(entry.nameBytes,46);
+        centralChunks.push(centralHeader);
+        localOffset+=localHeader.length+compressedData.length;
+      }
+      const centralSize=centralChunks.reduce((total,chunk)=>total+chunk.length,0);
+      if(localOffset>0xffffffff||centralSize>0xffffffff)throw new Error("ไฟล์ Word ที่แก้ไขมีขนาดเกินขีดจำกัด ZIP");
+      const endRecord=new Uint8Array(22);
+      const endView=new DataView(endRecord.buffer);
+      endView.setUint32(0,0x06054b50,true);
+      endView.setUint16(8,entries.length,true);
+      endView.setUint16(10,entries.length,true);
+      endView.setUint32(12,centralSize,true);
+      endView.setUint32(16,localOffset,true);
+      return new Blob([...localChunks,...centralChunks,endRecord],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+    }
+    function chapterWordApplyRunFormatting(element,formatting) {
+      const fontFamily=chapterWordCssFontFamily(formatting.fontSlots||{});
+      if(fontFamily)element.style.fontFamily=fontFamily;
+      else if(formatting.fontFamily)element.style.fontFamily=formatting.fontFamily;
+      if(formatting.fontSize)element.style.fontSize=formatting.fontSize;
+      if(formatting.color){
+        const hex=formatting.color.slice(1);
+        const channels=[0,2,4].map(index=>parseInt(hex.slice(index,index+2),16));
+        const luminance=(channels[0]*299+channels[1]*587+channels[2]*114)/1000;
+        element.style.color=luminance<100?"var(--text)":formatting.color;
+      }
+      if(formatting.fontWeight)element.style.fontWeight=formatting.fontWeight;
+      if(formatting.fontStyle)element.style.fontStyle=formatting.fontStyle;
+      if(formatting.textDecoration)element.style.textDecoration=formatting.textDecoration;
+    }
+    const chapterWordGraphemeSegmenter=typeof Intl.Segmenter==="function"
+      ?new Intl.Segmenter("th",{granularity:"grapheme"})
+      :null;
+    const chapterWordWordSegmenter=typeof Intl.Segmenter==="function"
+      ?new Intl.Segmenter("th",{granularity:"word"})
+      :null;
+    function chapterWordPaginationTextChunks(text,maxGraphemes=16) {
+      const graphemes=value=>chapterWordGraphemeSegmenter
+        ?Array.from(chapterWordGraphemeSegmenter.segment(value),part=>part.segment)
+        :Array.from(value);
+      const tokens=chapterWordWordSegmenter
+        ?Array.from(chapterWordWordSegmenter.segment(text),part=>part.segment)
+        :graphemes(text);
+      const chunks=[];
+      let buffer="";
+      let bufferLength=0;
+      const flush=()=>{
+        if(buffer)chunks.push(buffer);
+        buffer="";
+        bufferLength=0;
+      };
+      tokens.forEach(token=>{
+        const parts=graphemes(token);
+        if(parts.length>maxGraphemes){
+          flush();
+          for(let index=0;index<parts.length;index+=maxGraphemes){
+            chunks.push(parts.slice(index,index+maxGraphemes).join(""));
+          }
+          return;
+        }
+        if(buffer&&bufferLength+parts.length>maxGraphemes)flush();
+        buffer+=token;
+        bufferLength+=parts.length;
+      });
+      flush();
+      return chunks;
+    }
+    function chapterWordChunkEditableRuns(root,context) {
+      const spans=Array.from(root.querySelectorAll(".chapter-word-edit-run"));
+      for(let spanIndex=spans.length-1;spanIndex>=0;spanIndex--){
+        const span=spans[spanIndex];
+        const run=context.runs[Number(span.dataset.docxRunId)];
+        if(!run)continue;
+        const parts=chapterWordXmlChildren(run);
+        if(parts.some(part=>part.localName!=="rPr"&&
+          !["t","tab","noBreakHyphen","softHyphen","br","cr"].includes(part.localName)))continue;
+        const text=chapterWordReadEditableRunText(span);
+        const chunks=chapterWordPaginationTextChunks(text);
+        if(chunks.length<2)continue;
+        const runIndex=context.runs.indexOf(run);
+        const runParent=run.parentNode;
+        const spanParent=span.parentNode;
+        if(runIndex<0||!runParent||!spanParent)continue;
+        const runAnchor=run.nextSibling;
+        const spanAnchor=span.nextSibling;
+        const runSegments=chunks.map(()=>run.cloneNode(true));
+        const spanSegments=chunks.map((chunk,index)=>{
+          const segment=span.cloneNode(false);
+          segment.append(chapterWordCreateEditableRunContents(
+            chunk,
+            JSON.parse(span.dataset.docxFontSlots||"{}"),
+            span.dataset.docxEastAsiaLanguage||"",
+            JSON.parse(span.dataset.docxScriptFormatting||"{}"),
+            index===chunks.length-1&&chapterWordNeedsTrailingCaretPlaceholder(span,text)
+          ));
+          return segment;
+        });
+        runSegments.forEach((segment,index)=>chapterWordReplaceRunText(segment,chunks[index]));
+        runSegments.forEach(segment=>runParent.insertBefore(segment,runAnchor));
+        runParent.removeChild(run);
+        spanSegments.forEach(segment=>spanParent.insertBefore(segment,spanAnchor));
+        spanParent.removeChild(span);
+        context.runs.splice(runIndex,1,...runSegments);
+      }
+      root.querySelectorAll(".chapter-word-edit-run").forEach((span,index)=>{
+        span.dataset.docxRunId=String(index);
+      });
+    }
+    function chapterWordAppendRunContent(parent,run,context,baseFormatting) {
+      const properties=chapterWordXmlChild(run,"rPr");
+      const runStyleId=chapterWordXmlAttr(chapterWordXmlChild(properties,"rStyle"),"val");
+      const inheritedFormatting=chapterWordMergeRunFormatting(
+        baseFormatting,
+        chapterWordResolveStyle(context.styles,runStyleId,"run")
+      );
+      const formatting=chapterWordMergeRunFormatting(
+        inheritedFormatting,
+        chapterWordRunFormatting(properties,context.styles.themeFonts)
+      );
+      const runParts=chapterWordXmlChildren(run);
+      const hasDrawing=runParts.some(part=>part.localName==="drawing"||part.localName==="pict"||part.localName==="object");
+      const hasPageBreak=runParts.some(part=>part.localName==="br"&&chapterWordXmlAttr(part,"type")==="page");
+      const hasUnsupportedContent=runParts.some(part=>
+        part.localName!=="rPr"&&!["t","tab","noBreakHyphen","softHyphen","br","cr"].includes(part.localName)
+      );
+      const hasEditableText=runParts.some(part=>
+        part.localName==="t"||part.localName==="tab"||part.localName==="noBreakHyphen"||part.localName==="softHyphen"||
+        part.localName==="cr"||(part.localName==="br"&&chapterWordXmlAttr(part,"type")!=="page")
+      );
+      const runId=hasEditableText&&!hasDrawing&&!hasPageBreak&&!hasUnsupportedContent?context.runs.push(run)-1:null;
+      let span;
+      const createSpan=()=>{
+        span=document.createElement("span");
+        if(runId!==null){
+          span.className="chapter-word-edit-run";
+          span.dataset.docxRunId=String(runId);
+        }else if(hasDrawing){
+          span.contentEditable="false";
+        }
+        span.dataset.docxFontSlots=JSON.stringify(formatting.fontSlots||{});
+        span.dataset.docxBaseFontSlots=JSON.stringify(inheritedFormatting.fontSlots||{});
+        span.dataset.docxEastAsiaLanguage=formatting.eastAsiaLanguage||"";
+        span.dataset.docxBaseEastAsiaLanguage=inheritedFormatting.eastAsiaLanguage||"";
+        span.dataset.docxScriptFormatting=JSON.stringify(chapterWordComplexScriptFormatting(formatting));
+        span.dataset.docxBaseScriptFormatting=JSON.stringify(chapterWordComplexScriptFormatting(inheritedFormatting));
+        chapterWordApplyRunFormatting(span,formatting);
+      };
+      const flushSpan=()=>{
+        if(runId!==null&&chapterWordReadEditableRunText(span)===""&&!span.querySelector("br")){
+          span.replaceChildren(chapterWordCreateCaretPlaceholder());
+        }
+        if(span.childNodes.length||runId!==null)parent.append(span);
+        createSpan();
+      };
+      createSpan();
+      runParts.forEach(part=>{
+        if(part.localName==="t")span.append(chapterWordCreateScriptFontFragment(
+          part.textContent||"",
+          formatting.fontSlots||{},
+          formatting.eastAsiaLanguage,
+          chapterWordComplexScriptFormatting(formatting)
+        ));
+        else if(part.localName==="tab")span.append(document.createTextNode("\t"));
+        else if(part.localName==="noBreakHyphen")span.append(chapterWordCreateScriptFontFragment(
+          "\u2011",formatting.fontSlots||{},formatting.eastAsiaLanguage,chapterWordComplexScriptFormatting(formatting)
+        ));
+        else if(part.localName==="softHyphen")span.append(chapterWordCreateScriptFontFragment(
+          "\u00ad",formatting.fontSlots||{},formatting.eastAsiaLanguage,chapterWordComplexScriptFormatting(formatting)
+        ));
+        else if(part.localName==="br"||part.localName==="cr"){
+          if(chapterWordXmlAttr(part,"type")==="page"){
+            flushSpan();
+            const pageBreak=document.createElement("hr");
+            pageBreak.className="chapter-word-page-break";
+            pageBreak.contentEditable="false";
+            parent.append(pageBreak);
+          }else{
+            const lineBreak=document.createElement("br");
+            lineBreak.dataset.docxLineBreak="";
+            span.append(lineBreak);
+          }
+        }else if(part.localName==="drawing"||part.localName==="pict"){
+          const placeholder=document.createElement("span");
+          placeholder.textContent="[รูปภาพในเอกสาร Word]";
+          placeholder.setAttribute("aria-label","รูปภาพในเอกสาร Word");
+          placeholder.dataset.wordNonText="";
+          placeholder.contentEditable="false";
+          span.append(placeholder);
+        }
+      });
+      flushSpan();
+    }
+    function chapterWordAppendParagraph(parent,paragraph,context) {
+      const paragraphProperties=chapterWordXmlChild(paragraph,"pPr");
+      const styleId=chapterWordXmlAttr(chapterWordXmlChild(paragraphProperties,"pStyle"),"val")||
+        context.styles.defaultParagraphStyleId||"";
+      const styleRecord=context.styles.records.get(styleId);
+      const headingMatch=(styleRecord?.name||styleId).match(/heading\s*(\d+)/i);
+      const headingLevel=headingMatch?Math.min(3,Number(headingMatch[1])):0;
+      const element=document.createElement(headingLevel?`h${headingLevel}`:"p");
+      const paragraphFormatting={
+        ...(context.styles.paragraphDefaults||{}),
+        ...chapterWordResolveStyle(context.styles,styleId,"paragraph"),
+        ...chapterWordParagraphFormatting(paragraphProperties)
+      };
+      Object.entries(paragraphFormatting).forEach(([name,value])=>{element.style[name]=value;});
+      const baseRunFormatting=chapterWordMergeRunFormatting(
+        context.styles.defaults,
+        chapterWordResolveStyle(context.styles,styleId,"run"),
+        chapterWordRunFormatting(chapterWordXmlChild(paragraphProperties,"rPr"),context.styles.themeFonts)
+      );
+      chapterWordXmlChildren(paragraph).forEach(part=>{
+        if(part.localName==="r")chapterWordAppendRunContent(element,part,context,baseRunFormatting);
+        else if(part.localName==="hyperlink"){
+          const link=document.createElement("span");
+          link.style.color="#1558b0";
+          link.style.textDecoration="underline";
+          chapterWordXmlChildren(part,"r").forEach(run=>chapterWordAppendRunContent(link,run,context,baseRunFormatting));
+          element.append(link);
+        }
+      });
+      if(!element.childNodes.length){
+        const emptyRun=document.createElementNS(chapterWordXmlNamespace,"w:r");
+        const emptyText=document.createElementNS(chapterWordXmlNamespace,"w:t");
+        emptyText.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+        emptyRun.append(emptyText);
+        paragraph.append(emptyRun);
+        chapterWordAppendRunContent(element,emptyRun,context,baseRunFormatting);
+      }
+      const lastRun=[...element.querySelectorAll(".chapter-word-edit-run")].pop();
+      if(lastRun){
+        const lastRunText=chapterWordReadEditableRunText(lastRun);
+        if(chapterWordNeedsTrailingCaretPlaceholder(lastRun,lastRunText))lastRun.append(chapterWordCreateCaretPlaceholder());
+      }
+      parent.append(element);
+    }
+    function chapterWordAppendTable(parent,table,context) {
+      const htmlTable=document.createElement("table");
+      chapterWordXmlChildren(table,"tr").forEach(row=>{
+        const htmlRow=document.createElement("tr");
+        chapterWordXmlChildren(row,"tc").forEach(cell=>{
+          const htmlCell=document.createElement("td");
+          chapterWordXmlChildren(cell).forEach(block=>{
+            if(block.localName==="p")chapterWordAppendParagraph(htmlCell,block,context);
+            else if(block.localName==="tbl")chapterWordAppendTable(htmlCell,block,context);
+          });
+          htmlRow.append(htmlCell);
+        });
+        htmlTable.append(htmlRow);
+      });
+      parent.append(htmlTable);
+    }
+    async function chapterWordRenderDocx(blob) {
+      if(!(blob instanceof Blob))throw new Error("ไม่พบข้อมูลไฟล์ Word");
+      if(blob.size>50*1024*1024)throw new Error("ไฟล์มีขนาดใหญ่เกินไปสำหรับแสดงตัวอย่างในหน้านี้");
+      const bytes=new Uint8Array(await blob.arrayBuffer());
+      const entries=chapterWordParseZipEntries(bytes);
+      const documentXml=await chapterWordReadDocxXml(entries,"word/document.xml");
+      if(!documentXml)throw new Error("ไม่พบเนื้อหาเอกสาร Word ในไฟล์นี้");
+      const stylesXml=await chapterWordReadDocxXml(entries,"word/styles.xml");
+      const themeXml=await chapterWordReadDocxXml(entries,"word/theme/theme1.xml");
+      const parser=new DOMParser();
+      const xml=parser.parseFromString(documentXml,"application/xml");
+      if(xml.querySelector("parsererror"))throw new Error("อ่านโครงสร้างเอกสาร Word ไม่สำเร็จ");
+      const body=chapterWordXmlChild(xml.documentElement,"body");
+      if(!body)throw new Error("ไม่พบเนื้อหาเอกสาร Word");
+      const styles=chapterWordReadStyles(stylesXml,chapterWordReadThemeFonts(themeXml));
+      const page=document.createElement("article");
+      page.className="chapter-word-preview-page";
+      const section=chapterWordXmlChild(body,"sectPr");
+      const pageSize=chapterWordXmlChild(section,"pgSz");
+      const pageWidth=Number(chapterWordXmlAttr(pageSize,"w"));
+      const pageHeight=Number(chapterWordXmlAttr(pageSize,"h"));
+      page.style.width=pageWidth>=5000&&pageWidth<=30000?`${pageWidth/1440*96}px`:"210mm";
+      page.style.height=pageHeight>=7000&&pageHeight<=40000?`${pageHeight/1440*96}px`:"297mm";
+      const margins=chapterWordXmlChild(section,"pgMar");
+      const margin=(name,fallback)=>{
+        const value=chapterWordXmlAttr(margins,name);
+        return value!==""&&Number.isFinite(Number(value))?Number(value):fallback;
+      };
+      const twipsToPx=value=>`${value/1440*96}px`;
+      page.style.padding=`${twipsToPx(margin("top",1440))} ${twipsToPx(margin("right",1440))} ${twipsToPx(margin("bottom",1440))} ${twipsToPx(margin("left",1440))}`;
+      const context={styles,runs:[]};
+      chapterWordXmlChildren(body).forEach(block=>{
+        if(block.localName==="p")chapterWordAppendParagraph(page,block,context);
+        else if(block.localName==="tbl")chapterWordAppendTable(page,block,context);
+      });
+      chapterWordChunkEditableRuns(page,context);
+      const blocks=Array.from(page.childNodes);
+      page.replaceChildren();
+      const pages=document.createElement("div");
+      pages.className="chapter-word-preview-pages";
+      pages.setAttribute("aria-label","เอกสาร Word แบ่งหน้ากระดาษ");
+      pages.append(page);
+      const measureHost=document.createElement("div");
+      measureHost.className="chapter-word-preview-measure";
+      measureHost.append(pages);
+      document.body.append(measureHost);
+      blocks.forEach(block=>page.append(block));
+      const layoutState={page:pages,runs:context.runs,layoutParagraphSequence:0};
+      chapterWordReflowPages(layoutState,null,true);
+      measureHost.remove();
+      return {page:pages,xml,entries,runs:context.runs,styles,layoutParagraphSequence:layoutState.layoutParagraphSequence};
+    }
+    function chapterWordReadEditableRunText(root) {
+      let value="";
+      const append=(node,isRoot=false)=>{
+        if(node.nodeType===Node.TEXT_NODE){
+          value+=node.nodeValue||"";
+          return;
+        }
+        if(node.nodeType!==Node.ELEMENT_NODE)return;
+        if(node.dataset?.wordNonText!==undefined||node.dataset?.docxCaretPlaceholder!==undefined||
+          node.getAttribute("contenteditable")==="false")return;
+        if(node.tagName==="BR"){
+          value+="\n";
+          return;
+        }
+        const isBlock=!isRoot&&["DIV","P"].includes(node.tagName);
+        if(isBlock&&value&&!value.endsWith("\n"))value+="\n";
+        Array.from(node.childNodes).forEach(child=>append(child));
+        if(isBlock&&node.nextSibling&&value&&!value.endsWith("\n"))value+="\n";
+      };
+      append(root,true);
+      return value.replace(/\r\n?/g,"\n");
+    }
+    function chapterWordCreateCaretPlaceholder() {
+      const placeholder=document.createElement("br");
+      placeholder.dataset.docxCaretPlaceholder="";
+      return placeholder;
+    }
+    function chapterWordHasEditableTextAfter(root,node) {
+      if(!root||!node||root!==node&&!root.contains(node))return true;
+      if(root===node)return false;
+      const range=document.createRange();
+      range.selectNodeContents(root);
+      range.setStartAfter(node);
+      const remainder=document.createElement("span");
+      remainder.append(range.cloneContents());
+      return chapterWordReadEditableRunText(remainder).length>0;
+    }
+    function chapterWordNeedsTrailingCaretPlaceholder(run,text,target=run) {
+      if(!String(text||"").endsWith("\n"))return false;
+      const paragraph=run?.closest("p,h1,h2,h3");
+      return Boolean(paragraph&&!chapterWordHasEditableTextAfter(run,target)&&
+        !chapterWordHasEditableTextAfter(paragraph,run));
+    }
+    function chapterWordReplaceRunText(run,text) {
+      const properties=chapterWordXmlChild(run,"rPr");
+      Array.from(run.children).forEach(child=>{
+        if(child!==properties)run.removeChild(child);
+      });
+      const pieces=text.replace(/\r\n?/g,"\n").split(/([\n\t])/);
+      pieces.forEach(piece=>{
+        if(!piece)return;
+        if(piece==="\n"||piece==="\t"){
+          const breakElement=document.createElementNS(chapterWordXmlNamespace,"w:"+ (piece==="\n"?"br":"tab"));
+          run.append(breakElement);
+          return;
+        }
+        const textElement=document.createElementNS(chapterWordXmlNamespace,"w:t");
+        textElement.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+        textElement.textContent=piece;
+        run.append(textElement);
+      });
+      if(!pieces.some(Boolean)){
+        const textElement=document.createElementNS(chapterWordXmlNamespace,"w:t");
+        textElement.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+        textElement.textContent="";
+        run.append(textElement);
+      }
+    }
+    function chapterWordRunAtSelection(state) {
+      const selection=window.getSelection();
+      const node=selection?.anchorNode||selection?.focusNode;
+      const element=node?.nodeType===Node.ELEMENT_NODE?node:node?.parentElement;
+      const run=element?.closest(".chapter-word-edit-run");
+      if(run&&state?.page.contains(run))return run;
+      if(node?.nodeType!==Node.ELEMENT_NODE||!selection)return null;
+      const findRun=(candidate,last=false)=>{
+        if(!candidate)return null;
+        if(candidate.nodeType===Node.ELEMENT_NODE&&candidate.matches(".chapter-word-edit-run"))return candidate;
+        const runs=candidate.querySelectorAll?.(".chapter-word-edit-run");
+        return runs?.length?runs[last?runs.length-1:0]:null;
+      };
+      const offset=selection.anchorOffset;
+      const previous=findRun(node.childNodes[offset-1],true);
+      const following=findRun(node.childNodes[offset]);
+      const candidate=previous||following;
+      return candidate&&state?.page.contains(candidate)?candidate:null;
+    }
+    function chapterWordPlaceRangeInRun(state,selection,range,run) {
+      if(run.contains(range.commonAncestorContainer)||range.commonAncestorContainer===run)return true;
+      const container=range.startContainer;
+      if(!range.collapsed||container.nodeType!==Node.ELEMENT_NODE||!state.page.contains(container))return false;
+      const findRun=(candidate,last=false)=>{
+        if(!candidate)return null;
+        if(candidate.nodeType===Node.ELEMENT_NODE&&candidate.matches(".chapter-word-edit-run"))return candidate;
+        const runs=candidate.querySelectorAll?.(".chapter-word-edit-run");
+        return runs?.length?runs[last?runs.length-1:0]:null;
+      };
+      const previous=findRun(container.childNodes[range.startOffset-1],true);
+      const following=findRun(container.childNodes[range.startOffset]);
+      if(previous!==run&&following!==run)return false;
+      range.selectNodeContents(run);
+      range.collapse(following===run);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    }
+    function chapterWordInsertLineBreak(state,run,selection,range) {
+      state.pendingEdit={
+        span:run,
+        before:chapterWordReadEditableRunText(run),
+        selectionBefore:chapterWordCaptureRunSelection(run),
+        inputType:"insertParagraph",
+        time:Date.now()
+      };
+      range.deleteContents();
+      const lineBreak=document.createElement("br");
+      lineBreak.dataset.docxLineBreak="";
+      range.insertNode(lineBreak);
+      const paragraph=run.closest("p,h1,h2,h3");
+      const parent=lineBreak.parentNode;
+      range.setStartAfter(lineBreak);
+      range.collapse(true);
+      const paragraphText=paragraph?chapterWordReadEditableRunText(paragraph):"";
+      const caretOffset=paragraph
+        ?chapterWordSelectionOffset(paragraph,range.startContainer,range.startOffset)
+        :null;
+      const needsCaretPlaceholder=Boolean(paragraph&&paragraphText.endsWith("\n")&&caretOffset===paragraphText.length);
+      if(needsCaretPlaceholder){
+        run.querySelectorAll("[data-docx-caret-placeholder]").forEach(placeholder=>placeholder.remove());
+        parent.insertBefore(chapterWordCreateCaretPlaceholder(),lineBreak.nextSibling);
+        range.setStartAfter(lineBreak);
+        range.collapse(true);
+      }else{
+        const caret=document.createTextNode("");
+        parent.insertBefore(caret,lineBreak.nextSibling);
+        range.setStart(caret,0);
+        range.collapse(true);
+      }
+      selection.removeAllRanges();
+      selection.addRange(range);
+      run.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    function chapterWordXmlParagraphForRun(run) {
+      let node=run?.parentNode;
+      while(node&&node.localName!=="p")node=node.parentNode;
+      return node||null;
+    }
+    function chapterWordCaptureChildNodeTree(root) {
+      const snapshot=new Map();
+      const visit=node=>{
+        if(node.nodeType!==Node.ELEMENT_NODE)return;
+        snapshot.set(node,Array.from(node.childNodes));
+        Array.from(node.childNodes).forEach(visit);
+      };
+      visit(root);
+      return snapshot;
+    }
+    function chapterWordRestoreChildNodeTree(snapshot) {
+      snapshot.forEach((children,parent)=>parent.replaceChildren(...children));
+    }
+    function chapterWordMergeLayoutParagraphFragments(state,paragraph) {
+      const paragraphId=paragraph?.dataset.docxLayoutParagraphId;
+      if(!paragraphId)return paragraph;
+      const fragments=Array.from(state.page.children)
+        .flatMap(page=>Array.from(page.children))
+        .filter(block=>block.tagName===paragraph.tagName&&
+          block.dataset.docxLayoutParagraphId===paragraphId);
+      const first=fragments[0]||paragraph;
+      fragments.slice(1).forEach(fragment=>{
+        while(fragment.firstChild)first.append(fragment.firstChild);
+        fragment.remove();
+      });
+      first.classList.remove("chapter-word-page-fragment-start","chapter-word-page-fragment-continuation");
+      delete first.dataset.docxLayoutParagraphId;
+      return first;
+    }
+    function chapterWordXmlRunParentForParagraph(sourceParagraph,sourceParent,newParagraph,wrapperClones) {
+      const ancestors=[];
+      let node=sourceParent;
+      while(node&&node!==sourceParagraph){
+        ancestors.push(node);
+        node=node.parentNode;
+      }
+      if(node!==sourceParagraph)return null;
+      let parent=newParagraph;
+      for(let index=ancestors.length-1;index>=0;index--){
+        const sourceWrapper=ancestors[index];
+        let wrapper=wrapperClones.get(sourceWrapper);
+        if(!wrapper){
+          wrapper=sourceWrapper.cloneNode(false);
+          parent.append(wrapper);
+          wrapperClones.set(sourceWrapper,wrapper);
+        }
+        parent=wrapper;
+      }
+      return parent;
+    }
+    function chapterWordCreateEmptyParagraphRun(paragraph,xmlParagraph,templateSpan,templateRun,xmlBySpan) {
+      const span=templateSpan.cloneNode(false);
+      span.replaceChildren(chapterWordCreateCaretPlaceholder());
+      const run=templateRun.cloneNode(true);
+      chapterWordReplaceRunText(run,"");
+      paragraph.append(span);
+      xmlParagraph.append(run);
+      xmlBySpan.set(span,run);
+      return {span,run};
+    }
+    function chapterWordPrepareParagraphSplit(state,run,selection,range) {
+      if(!range.collapsed||!run||!state.page.contains(run))return null;
+      let paragraph=run.closest("p,h1,h2,h3");
+      if(!paragraph||paragraph.querySelector(".chapter-word-page-break,[data-word-non-text],[contenteditable='false']"))return null;
+      const runId=Number(run.dataset.docxRunId);
+      const xmlRun=state.runs[runId];
+      let xmlParagraph=chapterWordXmlParagraphForRun(xmlRun);
+      if(!xmlParagraph)return null;
+      const selectionBefore=chapterWordCaptureRunSelection(run);
+      let splitOffset=chapterWordSelectionOffset(run,range.startContainer,range.startOffset);
+      if(splitOffset===null)return null;
+      paragraph=chapterWordMergeLayoutParagraphFragments(state,paragraph);
+      paragraph.removeAttribute("data-docx-layout-paragraph-id");
+      paragraph.classList.remove("chapter-word-page-fragment-start","chapter-word-page-fragment-continuation");
+      const spans=Array.from(paragraph.querySelectorAll(".chapter-word-edit-run"));
+      if(!spans.length||!spans.includes(run))return null;
+      const xmlBySpan=new Map();
+      const xmlParents=new Map();
+      const textByRun=new Map();
+      state.page.querySelectorAll(".chapter-word-edit-run").forEach(span=>{
+        const mappedRun=state.runs[Number(span.dataset.docxRunId)];
+        if(mappedRun)xmlBySpan.set(span,mappedRun);
+      });
+      for(const span of spans){
+        const id=Number(span.dataset.docxRunId);
+        const mappedRun=state.runs[id];
+        if(!mappedRun||chapterWordXmlParagraphForRun(mappedRun)!==xmlParagraph)return null;
+        xmlBySpan.set(span,mappedRun);
+        xmlParents.set(mappedRun,mappedRun.parentNode);
+        textByRun.set(mappedRun,chapterWordReadEditableRunText(span));
+      }
+      const targetText=chapterWordReadEditableRunText(run);
+      splitOffset=Math.max(0,Math.min(targetText.length,splitOffset));
+      return {
+        paragraph,
+        xmlParagraph,
+        run,
+        xmlRun,
+        selectionBefore,
+        splitOffset,
+        targetText,
+        spans,
+        xmlBySpan,
+        xmlParents,
+        textByRun,
+        runsBefore:state.runs.slice(),
+        domSnapshot:chapterWordCaptureChildNodeTree(paragraph),
+        xmlSnapshot:chapterWordCaptureChildNodeTree(xmlParagraph)
+      };
+    }
+    function chapterWordCreateParagraphSplit(state,run,selection,range) {
+      const prepared=chapterWordPrepareParagraphSplit(state,run,selection,range);
+      if(!prepared)return null;
+      const {
+        paragraph,xmlParagraph,xmlRun,selectionBefore,splitOffset,targetText,
+        xmlBySpan,xmlParents,textByRun,runsBefore,domSnapshot,xmlSnapshot
+      }=prepared;
+      const splitRun=splitOffset>0&&splitOffset<targetText.length;
+      let suffixSpan=null;
+      let suffixRun=null;
+      let prefixText=targetText;
+      let suffixText="";
+      if(splitRun){
+        prefixText=targetText.slice(0,splitOffset);
+        suffixText=targetText.slice(splitOffset);
+        suffixRun=xmlRun.cloneNode(true);
+        chapterWordReplaceRunText(xmlRun,prefixText);
+        chapterWordReplaceRunText(suffixRun,suffixText);
+        const formatting={
+          fontSlots:JSON.parse(run.dataset.docxFontSlots||"{}"),
+          eastAsiaLanguage:run.dataset.docxEastAsiaLanguage||"",
+          scriptFormatting:JSON.parse(run.dataset.docxScriptFormatting||"{}")
+        };
+        suffixSpan=run.cloneNode(false);
+        run.replaceChildren(chapterWordCreateEditableRunContents(
+          prefixText,formatting.fontSlots,formatting.eastAsiaLanguage,formatting.scriptFormatting
+        ));
+        suffixSpan.replaceChildren(chapterWordCreateEditableRunContents(
+          suffixText,formatting.fontSlots,formatting.eastAsiaLanguage,formatting.scriptFormatting
+        ));
+        run.parentNode.insertBefore(suffixSpan,run.nextSibling);
+        xmlBySpan.set(suffixSpan,suffixRun);
+        xmlParents.set(suffixRun,xmlParents.get(xmlRun));
+      }
+      const newParagraph=paragraph.cloneNode(false);
+      newParagraph.removeAttribute("data-docx-layout-paragraph-id");
+      newParagraph.classList.remove("chapter-word-page-fragment-start","chapter-word-page-fragment-continuation");
+      const splitRange=document.createRange();
+      if(splitRun)splitRange.setStartBefore(suffixSpan);
+      else if(splitOffset===0)splitRange.setStartBefore(run);
+      else splitRange.setStartAfter(run);
+      splitRange.setEnd(paragraph,paragraph.childNodes.length);
+      newParagraph.append(splitRange.extractContents());
+      paragraph.parentNode.insertBefore(newParagraph,paragraph.nextSibling);
+
+      const newXmlParagraph=xmlParagraph.cloneNode(false);
+      const paragraphProperties=chapterWordXmlChild(xmlParagraph,"pPr");
+      if(paragraphProperties)newXmlParagraph.append(paragraphProperties.cloneNode(true));
+      xmlParagraph.parentNode.insertBefore(newXmlParagraph,xmlParagraph.nextSibling);
+      const wrapperClones=new Map();
+      const suffixSpans=Array.from(newParagraph.querySelectorAll(".chapter-word-edit-run"));
+      for(const suffixEditableSpan of suffixSpans){
+        const movedRun=xmlBySpan.get(suffixEditableSpan);
+        const originalParent=xmlParents.get(movedRun);
+        const destination=chapterWordXmlRunParentForParagraph(
+          xmlParagraph,originalParent,newXmlParagraph,wrapperClones
+        );
+        if(!movedRun||!destination)return null;
+        destination.append(movedRun);
+      }
+
+      let emptySource=null;
+      if(!paragraph.querySelector(".chapter-word-edit-run")){
+        emptySource=chapterWordCreateEmptyParagraphRun(
+          paragraph,xmlParagraph,run,xmlRun,xmlBySpan
+        );
+      }
+      let emptyTarget=null;
+      if(!newParagraph.querySelector(".chapter-word-edit-run")){
+        emptyTarget=chapterWordCreateEmptyParagraphRun(
+          newParagraph,newXmlParagraph,run,xmlRun,xmlBySpan
+        );
+      }
+      const orderedRuns=[];
+      state.page.querySelectorAll(".chapter-word-edit-run").forEach((span,index)=>{
+        const mappedRun=xmlBySpan.get(span);
+        if(!mappedRun)throw new Error("ไม่สามารถจับคู่ข้อความกับข้อมูลย่อหน้า Word ได้");
+        span.dataset.docxRunId=String(index);
+        orderedRuns.push(mappedRun);
+      });
+      state.runs=orderedRuns;
+      const caretSpan=newParagraph.querySelector(".chapter-word-edit-run");
+      const caretPoint=chapterWordTextPoint(caretSpan,0);
+      const caretRange=document.createRange();
+      caretRange.setStart(caretPoint.node,caretPoint.offset);
+      caretRange.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(caretRange);
+      state.savedSelection=caretRange.cloneRange();
+      const operation={
+        type:"paragraph-split",
+        sourceParagraph:paragraph,
+        newParagraph,
+        newXmlParagraph,
+        sourceSpan:run,
+        caretSpan,
+        splitOffset,
+        selectionBefore,
+        runsBefore,
+        textByRun,
+        domSnapshot,
+        xmlSnapshot
+      };
+      return operation;
+    }
+    function chapterWordInsertParagraph(state,run,selection,range) {
+      const operation=chapterWordCreateParagraphSplit(state,run,selection,range);
+      if(!operation)return false;
+      state.undoStack.push(operation);
+      if(state.undoStack.length>100)state.undoStack.shift();
+      state.redoStack=[];
+      chapterWordMarkPreviewDirty(state);
+      chapterWordReflowPages(state,operation.caretSpan,true);
+      return true;
+    }
+    function chapterWordUndoParagraphSplit(state,operation) {
+      chapterWordMergeLayoutParagraphFragments(state,operation.sourceParagraph);
+      chapterWordMergeLayoutParagraphFragments(state,operation.newParagraph);
+      chapterWordRestoreChildNodeTree(operation.domSnapshot);
+      operation.textByRun.forEach((text,run)=>chapterWordReplaceRunText(run,text));
+      chapterWordRestoreChildNodeTree(operation.xmlSnapshot);
+      state.runs=operation.runsBefore;
+      operation.sourceParagraph.removeAttribute("data-docx-layout-paragraph-id");
+      operation.sourceParagraph.classList.remove("chapter-word-page-fragment-start","chapter-word-page-fragment-continuation");
+      operation.newParagraph.remove();
+      operation.newXmlParagraph.remove();
+      chapterWordRenumberRunSpans(state);
+      chapterWordRestoreRunSelection(operation.sourceSpan,operation.selectionBefore);
+    }
+    function chapterWordRetargetHistorySpan(operation,oldSpan,newSpan) {
+      if(operation.span===oldSpan)operation.span=newSpan;
+      if(operation.changes)operation.changes.forEach(change=>{
+        if(change.span===oldSpan)change.span=newSpan;
+      });
+      ["selectionBefore","selectionAfter"].forEach(name=>{
+        operation[name]?.forEach?.(selection=>{
+          if(selection.span===oldSpan)selection.span=newSpan;
+        });
+      });
+    }
+    function chapterWordRedoParagraphSplit(state,operation) {
+      chapterWordRestoreRunSelection(operation.sourceSpan,{
+        anchor:operation.splitOffset,
+        focus:operation.splitOffset
+      });
+      const selection=window.getSelection();
+      if(!selection?.rangeCount)return null;
+      const range=selection.getRangeAt(0);
+      const recreated=chapterWordCreateParagraphSplit(state,operation.sourceSpan,selection,range);
+      if(!recreated)return null;
+      state.redoStack.forEach(historyOperation=>
+        chapterWordRetargetHistorySpan(historyOperation,operation.caretSpan,recreated.caretSpan)
+      );
+      return recreated;
+    }
+    function chapterWordPageContentBottom(page) {
+      const style=getComputedStyle(page);
+      const bottomInset=(Number.parseFloat(style.borderBottomWidth)||0)+
+        (Number.parseFloat(style.paddingBottom)||0);
+      return page.getBoundingClientRect().bottom-bottomInset;
+    }
+    function chapterWordPageContentOverflows(page) {
+      const lastBlock=page?.lastElementChild;
+      return Boolean(lastBlock&&
+        lastBlock.getBoundingClientRect().bottom>chapterWordPageContentBottom(page)+1);
+    }
+    function chapterWordSplitParagraphAtPageBoundary(state,paragraph,page) {
+      if(!paragraph?.matches("p,h1,h2,h3"))return null;
+      const spans=Array.from(paragraph.querySelectorAll(".chapter-word-edit-run"));
+      if(spans.length<2)return null;
+      const contentBottom=chapterWordPageContentBottom(page);
+      const splitSpanIndex=spans.findIndex((span,index)=>index>0&&
+        Array.from(span.getClientRects()).some(rect=>rect.bottom>contentBottom+1));
+      if(splitSpanIndex<1)return null;
+      const lineCount=(start,end)=>{
+        const tops=[];
+        for(let index=start;index<end;index++){
+          Array.from(spans[index].getClientRects()).forEach(rect=>{
+            if(rect.height>0&&!tops.some(top=>Math.abs(top-rect.top)<1))tops.push(rect.top);
+          });
+        }
+        return tops.length;
+      };
+      let adjustedSplitSpanIndex=splitSpanIndex;
+      while(adjustedSplitSpanIndex>1&&lineCount(adjustedSplitSpanIndex,spans.length)<2){
+        adjustedSplitSpanIndex--;
+      }
+      if(lineCount(adjustedSplitSpanIndex,spans.length)<2)return null;
+      if(paragraph.previousElementSibling&&lineCount(0,adjustedSplitSpanIndex)<2)return null;
+      const splitSpan=spans[adjustedSplitSpanIndex];
+      const range=document.createRange();
+      range.setStartBefore(splitSpan);
+      range.setEnd(paragraph,paragraph.childNodes.length);
+      if(range.collapsed)return null;
+      const suffix=range.extractContents();
+      const continuation=paragraph.cloneNode(false);
+      let paragraphId=paragraph.dataset.docxLayoutParagraphId;
+      if(!paragraphId){
+        state.layoutParagraphSequence=(Number(state.layoutParagraphSequence)||0)+1;
+        paragraphId=`layout-${state.layoutParagraphSequence}`;
+        paragraph.dataset.docxLayoutParagraphId=paragraphId;
+      }
+      continuation.dataset.docxLayoutParagraphId=paragraphId;
+      continuation.classList.add("chapter-word-page-fragment-continuation");
+      paragraph.classList.add("chapter-word-page-fragment-start");
+      continuation.append(suffix);
+      return continuation;
+    }
+    function chapterWordMergePageParagraphFragments(page) {
+      let block=page.firstElementChild;
+      while(block){
+        const next=block.nextElementSibling;
+        const paragraphId=block.dataset.docxLayoutParagraphId;
+        if(paragraphId&&next&&next.tagName===block.tagName&&
+          next.dataset.docxLayoutParagraphId===paragraphId){
+          while(next.firstChild)block.append(next.firstChild);
+          next.remove();
+          continue;
+        }
+        block=next;
+      }
+    }
+    function chapterWordNormalizeParagraphFragments(pagesRoot) {
+      const blocks=Array.from(pagesRoot.children)
+        .filter(page=>page.matches(".chapter-word-preview-page"))
+        .flatMap(page=>Array.from(page.children));
+      blocks.forEach((block,index)=>{
+        const paragraphId=block.dataset.docxLayoutParagraphId;
+        if(!paragraphId)return;
+        const previous=blocks[index-1];
+        const next=blocks[index+1];
+        const hasPrevious=previous?.tagName===block.tagName&&
+          previous.dataset.docxLayoutParagraphId===paragraphId;
+        const hasNext=next?.tagName===block.tagName&&
+          next.dataset.docxLayoutParagraphId===paragraphId;
+        block.classList.toggle("chapter-word-page-fragment-continuation",hasPrevious);
+        block.classList.toggle("chapter-word-page-fragment-start",hasNext);
+        if(!hasPrevious&&!hasNext)delete block.dataset.docxLayoutParagraphId;
+      });
+    }
+    function chapterWordReflowPages(state,changedRun=null,allowPullForward=false) {
+      const pagesRoot=state?.page;
+      if(!pagesRoot)return;
+      let pages=Array.from(pagesRoot.children).filter(page=>page.matches(".chapter-word-preview-page"));
+      if(!pages.length)return;
+      const changedPage=changedRun?.closest(".chapter-word-preview-page");
+      const changedPageIndex=changedPage?pages.indexOf(changedPage):-1;
+      const startIndex=changedPageIndex>=0?Math.max(0,changedPageIndex-(allowPullForward?1:0)):0;
+      const startPage=pages[startIndex];
+      if(!allowPullForward&&!chapterWordPageContentOverflows(startPage))return;
+      const savedSelection=chapterWordCapturePreviewSelection(state);
+      for(let index=startIndex+1;index<pages.length;index++){
+        while(pages[index].firstChild)startPage.append(pages[index].firstChild);
+      }
+      chapterWordMergePageParagraphFragments(startPage);
+      const ensurePage=index=>{
+        if(pages[index])return pages[index];
+        const page=startPage.cloneNode(false);
+        page.replaceChildren();
+        pagesRoot.append(page);
+        pages.push(page);
+        return page;
+      };
+      for(let index=startIndex;index<pages.length;index++){
+        const page=pages[index];
+        while(chapterWordPageContentOverflows(page)&&page.childNodes.length){
+          const block=page.lastChild;
+          const nextPage=ensurePage(index+1);
+          const continuation=chapterWordSplitParagraphAtPageBoundary(state,block,page);
+          if(continuation){
+            nextPage.insertBefore(continuation,nextPage.firstChild);
+            continue;
+          }
+          if(page.childNodes.length===1)break;
+          nextPage.insertBefore(block,nextPage.firstChild);
+        }
+      }
+      while(pages.length>startIndex+1&&!pages[pages.length-1].childNodes.length){
+        pages.pop().remove();
+      }
+      chapterWordNormalizeParagraphFragments(pagesRoot);
+      chapterWordRestorePreviewSelection(state,savedSelection);
+    }
+    function chapterWordSetPreviewEditing(state,editing) {
+      state.editing=editing;
+      if(!editing)chapterWordClearSpellReview(state);
+      state.page.contentEditable=String(editing);
+      state.page.querySelectorAll(".chapter-word-preview-page").forEach(page=>page.classList.toggle("is-editing",editing));
+      state.page.querySelectorAll(".chapter-word-edit-run").forEach(span=>span.removeAttribute("contenteditable"));
+      state.page.setAttribute("aria-label",editing?"แก้ไขข้อความในเอกสาร Word":"ตัวอย่างเอกสาร Word");
+      const editButton=$("#chapter-word-preview-edit");
+      const saveButton=$("#chapter-word-preview-save");
+      const spellCheckButton=$("#chapter-word-spellcheck");
+      const downloadButton=$("#chapter-editor .chapter-word-preview-controls [data-download-chapter-word-file]");
+      const readerButton=$("#chapter-word-preview-reader");
+      const note=$("#chapter-word-preview-note");
+      const tools=$("#chapter-word-editor-tools");
+      if(editButton)editButton.hidden=editing;
+      if(spellCheckButton)spellCheckButton.hidden=editing;
+      if(downloadButton)downloadButton.hidden=editing;
+      if(readerButton)readerButton.hidden=editing;
+      if(tools)tools.hidden=!editing;
+      if(saveButton){
+        saveButton.hidden=!editing;
+        saveButton.disabled=!state.dirty;
+      }
+      if(editing)chapterWordUpdateFormatControls(state);
+      if(note)note.textContent=editing
+        ?`แก้ไขได้เฉพาะข้อความ ฟอนต์ ตัวหนา และตัวเอียง · ขนาดตัวอักษรกับแท็บเดิมจะคงไว้ในไฟล์ · ${state.page.querySelectorAll(".chapter-word-preview-page").length} หน้า · บันทึกเพื่อแทนที่ไฟล์เดิมในคลัง`
+        :"ดูตัวอย่างหรือเลือกแก้ไขข้อความ · เมื่อกดบันทึกจะเขียนทับไฟล์เดิมในคลัง";
+    }
+    function chapterWordMarkPreviewDirty(state) {
+      state.dirty=true;
+      const saveButton=$("#chapter-word-preview-save");
+      if(saveButton)saveButton.disabled=false;
+      const note=$("#chapter-word-preview-note");
+      if(note)note.textContent="มีการแก้ไขที่ยังไม่บันทึก · บันทึกเพื่อแทนที่ไฟล์เดิมในคลัง";
+    }
+    function chapterWordRunProperties(run) {
+      return chapterWordXmlChild(run,"rPr");
+    }
+    function chapterWordSetWordAttribute(element,name,value) {
+      element.setAttributeNS(chapterWordXmlNamespace,`w:${name}`,String(value));
+    }
+    function chapterWordSetRunFormatting(run,property,value) {
+      let properties=chapterWordRunProperties(run);
+      if(!properties&&value!==null&&value!==undefined){
+        properties=document.createElementNS(chapterWordXmlNamespace,"w:rPr");
+        run.insertBefore(properties,run.firstChild);
+      }
+      if(!properties)return;
+      if(property==="bold"||property==="italic"){
+        const elementNames=property==="bold"?["b","bCs"]:["i","iCs"];
+        if(value===null){
+          elementNames.forEach(name=>chapterWordXmlChild(properties,name)?.remove());
+          return;
+        }
+        elementNames.forEach(name=>{
+          let element=chapterWordXmlChild(properties,name);
+          if(!element){
+            element=document.createElementNS(chapterWordXmlNamespace,`w:${name}`);
+            properties.append(element);
+          }
+          chapterWordSetWordAttribute(element,"val",value?"1":"0");
+        });
+      }else if(property==="fontFamily"){
+        let fonts=chapterWordXmlChild(properties,"rFonts");
+        if(value===null){
+          if(fonts){
+            ["ascii","hAnsi","eastAsia","cs"].forEach(name=>fonts.removeAttributeNS(chapterWordXmlNamespace,name));
+            if(!fonts.attributes.length)fonts.remove();
+          }
+          return;
+        }
+        if(!fonts){
+          fonts=document.createElementNS(chapterWordXmlNamespace,"w:rFonts");
+          properties.insertBefore(fonts,properties.firstChild);
+        }
+        ["ascii","hAnsi","eastAsia","cs"].forEach(name=>chapterWordSetWordAttribute(fonts,name,value));
+      }else if(property==="fontSize"){
+        const sizes=["sz","szCs"].map(name=>({name,element:chapterWordXmlChild(properties,name)}));
+        if(value===null){
+          sizes.forEach(({element})=>element?.remove());
+          return;
+        }
+        sizes.forEach(({name,element:existing})=>{
+          let size=existing;
+          if(!size){
+            size=document.createElementNS(chapterWordXmlNamespace,`w:${name}`);
+            properties.append(size);
+          }
+          chapterWordSetWordAttribute(size,"val",Math.round(Number(value)*2));
+        });
+      }
+      if(!properties.children.length)properties.remove();
+    }
+    function chapterWordRefreshEditedFontNode(run) {
+      const fontSlots=JSON.parse(run.dataset.docxFontSlots||"{}");
+      if(!Object.keys(fontSlots).length)return;
+      const scriptFormatting=JSON.parse(run.dataset.docxScriptFormatting||"{}");
+      const selection=window.getSelection();
+      const anchor=selection?.anchorNode;
+      const focus=selection?.focusNode;
+      if(!anchor||!run.contains(anchor))return;
+      const anchorOffset=chapterWordSelectionOffset(run,anchor,selection.anchorOffset);
+      const focusOffset=chapterWordSelectionOffset(run,focus,selection.focusOffset);
+      const anchorElement=anchor.nodeType===Node.ELEMENT_NODE?anchor:anchor.parentElement;
+      let target=anchorElement?.closest(".chapter-word-script-font");
+      if(!target||!run.contains(target)){
+        if(anchor.nodeType===Node.TEXT_NODE&&anchor.parentNode===run)target=anchor;
+        else if(anchor===run)target=run.childNodes[selection.anchorOffset]||run.childNodes[selection.anchorOffset-1];
+      }
+      if(!target||target===run||target.nodeType!==Node.TEXT_NODE&&
+        !(target.nodeType===Node.ELEMENT_NODE&&target.matches(".chapter-word-script-font")))return;
+      if(target.nodeType===Node.TEXT_NODE&&!target.nodeValue)return;
+      const targetText=chapterWordReadEditableRunText(target);
+      const fragment=chapterWordCreateEditableRunContents(
+        targetText,
+        fontSlots,
+        run.dataset.docxEastAsiaLanguage||"",
+        scriptFormatting,
+        chapterWordNeedsTrailingCaretPlaceholder(run,targetText,target)
+      );
+      target.replaceWith(fragment);
+      if(anchorOffset===null||focusOffset===null)return;
+      const anchorPoint=chapterWordTextPoint(run,anchorOffset);
+      const focusPoint=chapterWordTextPoint(run,focusOffset);
+      selection.removeAllRanges();
+      if(selection.setBaseAndExtent)selection.setBaseAndExtent(anchorPoint.node,anchorPoint.offset,focusPoint.node,focusPoint.offset);
+      else{
+        const range=document.createRange();
+        const startsFirst=anchorOffset<=focusOffset;
+        const start=startsFirst?anchorPoint:focusPoint;
+        const end=startsFirst?focusPoint:anchorPoint;
+        range.setStart(start.node,start.offset);
+        range.setEnd(end.node,end.offset);
+        selection.addRange(range);
+      }
+    }
+    function chapterWordRefreshRunSpan(span,run,themeFonts) {
+      const baseFontSlots=JSON.parse(span.dataset.docxBaseFontSlots||"{}");
+      const baseEastAsiaLanguage=span.dataset.docxBaseEastAsiaLanguage||"";
+      const baseScriptFormatting=JSON.parse(span.dataset.docxBaseScriptFormatting||"{}");
+      const formatting=chapterWordMergeRunFormatting(
+        {fontSlots:baseFontSlots,eastAsiaLanguage:baseEastAsiaLanguage,...baseScriptFormatting},
+        chapterWordRunFormatting(chapterWordRunProperties(run),themeFonts)
+      );
+      const text=chapterWordReadEditableRunText(span);
+      const trailingCaretPlaceholder=chapterWordNeedsTrailingCaretPlaceholder(span,text);
+      ["fontFamily","fontSize","color","fontWeight","fontStyle","textDecoration"].forEach(property=>{span.style[property]="";});
+      span.dataset.docxFontSlots=JSON.stringify(formatting.fontSlots||{});
+      span.dataset.docxEastAsiaLanguage=formatting.eastAsiaLanguage||"";
+      span.dataset.docxScriptFormatting=JSON.stringify(chapterWordComplexScriptFormatting(formatting));
+      chapterWordApplyRunFormatting(span,formatting);
+      span.replaceChildren(chapterWordCreateEditableRunContents(
+        text,
+        formatting.fontSlots||{},
+        formatting.eastAsiaLanguage,
+        chapterWordComplexScriptFormatting(formatting),
+        trailingCaretPlaceholder
+      ));
+    }
+    function chapterWordSaveRunProperties(run) {
+      const properties=chapterWordRunProperties(run);
+      return properties?properties.cloneNode(true):null;
+    }
+    function chapterWordRestoreRunProperties(run,snapshot) {
+      chapterWordRunProperties(run)?.remove();
+      if(snapshot)run.insertBefore(snapshot.cloneNode(true),run.firstChild);
+    }
+    function chapterWordRunCanSplit(run,span) {
+      const parts=chapterWordXmlChildren(run);
+      return parts.filter(part=>part.localName!=="rPr").length===1&&
+        parts.some(part=>part.localName==="t")&&
+        Array.from(span.childNodes).every(node=>
+          node.nodeType===Node.TEXT_NODE||
+          node.nodeType===Node.ELEMENT_NODE&&node.matches(".chapter-word-script-font")&&
+            Array.from(node.childNodes).every(child=>child.nodeType===Node.TEXT_NODE)
+        );
+    }
+    function chapterWordMakeRunSegment(run,text) {
+      const segment=run.cloneNode(true);
+      chapterWordXmlChild(segment,"t").textContent=text;
+      return segment;
+    }
+    function chapterWordSplitRunForFormat(state,span,run,start,end,property,value) {
+      const fullText=span.textContent||"";
+      if(!chapterWordRunCanSplit(run,span)||start<=0&&end>=fullText.length)return null;
+      start=Math.max(0,Math.min(fullText.length,start));
+      end=Math.max(start,Math.min(fullText.length,end));
+      if(start===end)return null;
+      const selectedText=fullText.slice(start,end);
+      const pieces=[
+        {text:fullText.slice(0,start),selected:false},
+        {text:selectedText,selected:true},
+        {text:fullText.slice(end),selected:false}
+      ].filter(piece=>piece.text.length);
+      if(pieces.length<2)return null;
+      const newRuns=pieces.map(piece=>chapterWordMakeRunSegment(run,piece.text));
+      const newSpans=pieces.map((piece,pieceIndex)=>{
+        const element=span.cloneNode(false);
+        const fontSlots=JSON.parse(span.dataset.docxFontSlots||"{}");
+        element.append(chapterWordCreateEditableRunContents(
+          piece.text,
+          fontSlots,
+          span.dataset.docxEastAsiaLanguage||"",
+          JSON.parse(span.dataset.docxScriptFormatting||"{}"),
+          pieceIndex===pieces.length-1&&chapterWordNeedsTrailingCaretPlaceholder(span,piece.text)
+        ));
+        return element;
+      });
+      const selectedIndex=pieces.findIndex(piece=>piece.selected);
+      chapterWordSetRunFormatting(newRuns[selectedIndex],property,value);
+      chapterWordRefreshRunSpan(newSpans[selectedIndex],newRuns[selectedIndex],state.styles?.themeFonts);
+      const runIndex=state.runs.indexOf(run);
+      const xmlParent=run.parentNode;
+      const spanParent=span.parentNode;
+      const runNextSibling=run.nextSibling;
+      const spanNextSibling=span.nextSibling;
+      newRuns.forEach(segment=>xmlParent.insertBefore(segment,run));
+      xmlParent.removeChild(run);
+      newSpans.forEach(segment=>spanParent.insertBefore(segment,span));
+      spanParent.removeChild(span);
+      state.runs.splice(runIndex,1,...newRuns);
+      return {
+        type:"split",
+        oldRun:run,
+        oldSpan:span,
+        newRuns,
+        newSpans,
+        runNextSibling,
+        spanNextSibling,
+        selectedSpan:newSpans[selectedIndex],
+        selectedLength:selectedText.length
+      };
+    }
+    function chapterWordRenumberRunSpans(state) {
+      state.page.querySelectorAll(".chapter-word-edit-run").forEach((span,index)=>{
+        span.dataset.docxRunId=String(index);
+      });
+    }
+    function chapterWordSelectionOffset(span,node,offset) {
+      if(node!==span&&!span.contains(node))return null;
+      const range=document.createRange();
+      range.selectNodeContents(span);
+      range.setEnd(node,offset);
+      const contents=document.createElement("span");
+      contents.append(range.cloneContents());
+      return chapterWordReadEditableRunText(contents).length;
+    }
+    function chapterWordCaptureRunSelection(span) {
+      const selection=window.getSelection();
+      if(!selection?.rangeCount)return null;
+      const anchor=chapterWordSelectionOffset(span,selection.anchorNode,selection.anchorOffset);
+      const focus=chapterWordSelectionOffset(span,selection.focusNode,selection.focusOffset);
+      return anchor===null||focus===null?null:{anchor,focus};
+    }
+    function chapterWordRestoreRunSelection(span,savedSelection) {
+      if(!savedSelection)return;
+      const anchor=chapterWordTextPoint(span,savedSelection.anchor);
+      const focus=chapterWordTextPoint(span,savedSelection.focus);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      if(selection.setBaseAndExtent)selection.setBaseAndExtent(anchor.node,anchor.offset,focus.node,focus.offset);
+      else{
+        const range=document.createRange();
+        const startsFirst=savedSelection.anchor<=savedSelection.focus;
+        const start=startsFirst?anchor:focus;
+        const end=startsFirst?focus:anchor;
+        range.setStart(start.node,start.offset);
+        range.setEnd(end.node,end.offset);
+        selection.addRange(range);
+      }
+    }
+    function chapterWordIsCaretAfterTrailingBreak(run,range) {
+      if(!range.collapsed)return false;
+      const text=chapterWordReadEditableRunText(run);
+      if(!text.endsWith("\n")||chapterWordSelectionOffset(run,range.startContainer,range.startOffset)!==text.length)return false;
+      const container=range.startContainer;
+      const previousMeaningfulSibling=node=>{
+        let sibling=node;
+        while(sibling?.dataset?.docxCaretPlaceholder!==undefined)sibling=sibling.previousSibling;
+        return sibling;
+      };
+      if(container.nodeType===Node.TEXT_NODE){
+        return container.nodeValue===""&&previousMeaningfulSibling(container.previousSibling)?.nodeName==="BR";
+      }
+      return container.nodeType===Node.ELEMENT_NODE&&
+        previousMeaningfulSibling(container.childNodes[range.startOffset-1])?.nodeName==="BR";
+    }
+    function chapterWordRestoreWordSelection(targets) {
+      if(!targets?.length)return;
+      const first=targets[0];
+      const last=targets[targets.length-1];
+      const start=chapterWordTextPoint(first.span,first.start);
+      const end=chapterWordTextPoint(last.span,last.end);
+      const range=document.createRange();
+      range.setStart(start.node,start.offset);
+      range.setEnd(end.node,end.offset);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      first.span.focus();
+      const state=chapterWordPreviewState;
+      if(state)state.savedSelection=range.cloneRange();
+    }
+    function chapterWordSetEditableRunText(span,text) {
+      const fontSlots=JSON.parse(span.dataset.docxFontSlots||"{}");
+      const scriptFormatting=JSON.parse(span.dataset.docxScriptFormatting||"{}");
+      const trailingCaretPlaceholder=chapterWordNeedsTrailingCaretPlaceholder(span,text);
+      span.replaceChildren(chapterWordCreateEditableRunContents(
+        text,
+        fontSlots,
+        span.dataset.docxEastAsiaLanguage||"",
+        scriptFormatting,
+        trailingCaretPlaceholder
+      ));
+    }
+    function chapterWordRecordTextEdit(state,span) {
+      const pending=state.pendingEdit;
+      state.pendingEdit=null;
+      if(!pending||pending.span!==span)return;
+      const after=chapterWordReadEditableRunText(span);
+      if(after===pending.before)return;
+      const time=Date.now();
+      const selectionAfter=chapterWordCaptureRunSelection(span);
+      const previous=state.undoStack[state.undoStack.length-1];
+      const wholeDocumentChange=previous?.type==="multi-text"&&previous.wholeDocument&&
+        previous.changes[0]?.span===span&&time-previous.time<900&&
+        previous.changes[0].after===pending.before&&
+        /^(insertText|deleteContentBackward|deleteContentForward)$/.test(pending.inputType);
+      const canCoalesce=previous?.type==="text"&&previous.span===span&&
+        time-previous.time<900&&previous.after===pending.before&&
+        previous.inputType===pending.inputType&&/^(insertText|deleteContentBackward|deleteContentForward)$/.test(pending.inputType);
+      if(wholeDocumentChange){
+        previous.changes[0].after=after;
+        previous.changes[0].selectionAfter=selectionAfter;
+        previous.selectionAfter=selectionAfter;
+        previous.time=time;
+      }else if(canCoalesce){
+        previous.after=after;
+        previous.selectionAfter=selectionAfter;
+        previous.time=time;
+      }else{
+        state.undoStack.push({
+          type:"text",
+          span,
+          before:pending.before,
+          after,
+          selectionBefore:pending.selectionBefore||null,
+          selectionAfter,
+          inputType:pending.inputType,
+          time
+        });
+        if(state.undoStack.length>100)state.undoStack.shift();
+      }
+      state.redoStack=[];
+      chapterWordMarkPreviewDirty(state);
+    }
+    function chapterWordReplaceWholeDocument(state,text) {
+      const spans=[...state.page.querySelectorAll(".chapter-word-edit-run")];
+      if(!spans.length)return;
+      chapterWordClearSpellReview(state,"เนื้อหาเปลี่ยนแล้ว · ตรวจคำผิดใหม่ได้ทุกเมื่อ");
+      state.pendingEdit=null;
+      const changes=spans.map((span,index)=>({
+        span,
+        before:chapterWordReadEditableRunText(span),
+        after:index===0?text:""
+      })).filter(change=>change.before!==change.after);
+      spans.forEach((span,index)=>chapterWordSetEditableRunText(span,index===0?text:""));
+      state.selectAllActive=false;
+      const first=spans[0];
+      const range=document.createRange();
+      range.selectNodeContents(first);
+      range.collapse(false);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      state.savedSelection=range.cloneRange();
+      first.focus();
+      chapterWordReflowPages(state,first,true);
+      if(changes.length){
+        state.undoStack.push({
+          type:"multi-text",
+          changes,
+          wholeDocument:true,
+          selectionBeforeAll:true,
+          selectionAfter:chapterWordCaptureRunSelection(first),
+          time:Date.now()
+        });
+        if(state.undoStack.length>100)state.undoStack.shift();
+        state.redoStack=[];
+        chapterWordMarkPreviewDirty(state);
+      }
+    }
+    function chapterWordApplyHistoryOperation(state,operation,undo) {
+      if(operation.type==="text"){
+        chapterWordSetEditableRunText(operation.span,undo?operation.before:operation.after);
+        chapterWordRestoreRunSelection(operation.span,undo?operation.selectionBefore:operation.selectionAfter);
+      }else if(operation.type==="multi-text"){
+        operation.changes.forEach(change=>{
+          chapterWordSetEditableRunText(change.span,undo?change.before:change.after);
+        });
+        if(undo&&operation.selectionBeforeAll){
+          const range=document.createRange();
+          range.selectNodeContents(state.page);
+          const selection=window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }else{
+          const change=operation.changes[0];
+          const savedSelection=operation.wholeDocument?operation.selectionAfter:
+            (undo?change?.selectionBefore:change?.selectionAfter);
+          if(change)chapterWordRestoreRunSelection(change.span,savedSelection);
+        }
+      }else if(operation.type==="format"){
+        const changes=undo?[...operation.changes].reverse():operation.changes;
+        changes.forEach(change=>{
+          if(change.type==="split"){
+            const fromRuns=undo?change.newRuns:[change.oldRun];
+            const toRuns=undo?[change.oldRun]:change.newRuns;
+            const fromSpans=undo?change.newSpans:[change.oldSpan];
+            const toSpans=undo?[change.oldSpan]:change.newSpans;
+            const runParent=fromRuns[0].parentNode;
+            const spanParent=fromSpans[0].parentNode;
+            const runIndex=state.runs.indexOf(fromRuns[0]);
+            const runAnchor=undo?change.runNextSibling:change.oldRun;
+            const spanAnchor=undo?change.spanNextSibling:change.oldSpan;
+            if(undo){
+              fromRuns.forEach(node=>runParent.removeChild(node));
+              fromSpans.forEach(node=>spanParent.removeChild(node));
+              const validRunAnchor=runAnchor?.parentNode===runParent?runAnchor:null;
+              const validSpanAnchor=spanAnchor?.parentNode===spanParent?spanAnchor:null;
+              toRuns.forEach(node=>runParent.insertBefore(node,validRunAnchor));
+              toSpans.forEach(node=>spanParent.insertBefore(node,validSpanAnchor));
+            }else{
+              toRuns.forEach(node=>runParent.insertBefore(node,runAnchor));
+              toSpans.forEach(node=>spanParent.insertBefore(node,spanAnchor));
+              runParent.removeChild(change.oldRun);
+              spanParent.removeChild(change.oldSpan);
+            }
+            state.runs.splice(runIndex,fromRuns.length,...toRuns);
+          }else{
+            chapterWordRestoreRunProperties(change.run,undo?change.before:change.after);
+            chapterWordRefreshRunSpan(change.span,change.run,state.styles?.themeFonts);
+          }
+        });
+        chapterWordRenumberRunSpans(state);
+        chapterWordRestoreWordSelection(undo?operation.selectionBefore:operation.selectionAfter);
+      }
+      chapterWordMarkPreviewDirty(state);
+    }
+    function chapterWordUndoRedo(undo) {
+      const state=chapterWordPreviewState;
+      if(!state?.editing)return;
+      const source=undo?state.undoStack:state.redoStack;
+      const target=undo?state.redoStack:state.undoStack;
+      const operation=source.pop();
+      if(!operation)return;
+      if(operation.type==="format")chapterWordClearSpellingHighlights(state);
+      else chapterWordClearSpellReview(state,"ข้อความเปลี่ยนแล้ว · ตรวจคำผิดใหม่ได้ทุกเมื่อ");
+      if(operation.type==="paragraph-split"){
+        if(undo){
+          chapterWordUndoParagraphSplit(state,operation);
+          target.push(operation);
+          chapterWordMarkPreviewDirty(state);
+          chapterWordReflowPages(state,operation.sourceSpan,true);
+        }else{
+          const recreated=chapterWordRedoParagraphSplit(state,operation);
+          if(!recreated){
+            source.push(operation);
+            return;
+          }
+          target.push(recreated);
+          chapterWordMarkPreviewDirty(state);
+          chapterWordReflowPages(state,recreated.caretSpan,true);
+        }
+        return;
+      }
+      chapterWordApplyHistoryOperation(state,operation,undo);
+      if(operation.type==="format")chapterWordApplySpellingHighlights(state);
+      target.push(operation);
+      const firstChange=operation.changes?.[0];
+      const changedRun=operation.type==="text"?operation.span:
+        operation.type==="format"
+          ?firstChange?.span||(undo?firstChange?.oldSpan:firstChange?.newSpans?.[0])||firstChange?.oldSpan||firstChange?.newSpans?.[0]||null
+          :firstChange?.span||null;
+      chapterWordReflowPages(state,changedRun,true);
+      if(operation.type==="format")chapterWordRestoreWordSelection(undo?operation.selectionBefore:operation.selectionAfter);
+      if(undo&&operation.type==="multi-text"&&operation.selectionBeforeAll){
+        const range=document.createRange();
+        range.selectNodeContents(state.page);
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    function chapterWordSelectionTargets(state,range=state.savedSelection) {
+      if(!range||range.collapsed)return [];
+      return [...state.page.querySelectorAll(".chapter-word-edit-run")].filter(span=>{
+        try{return range.intersectsNode(span);}catch{return false;}
+      }).map(span=>({span,run:state.runs[Number(span.dataset.docxRunId)]}))
+        .filter(target=>target.run);
+    }
+    function chapterWordUpdateFormatControls(state) {
+      const targets=chapterWordSelectionTargets(state);
+      const status=state.editing
+        ?$("#chapter-word-editor-tools .chapter-word-editor-status")
+        :$("#chapter-word-preview-note");
+      const bold=$("#chapter-word-editor-tools [data-word-format='bold']");
+      const italic=$("#chapter-word-editor-tools [data-word-format='italic']");
+      if(!targets.length){
+        if(status)status.textContent="เลือกข้อความในเอกสารเพื่อจัดรูปแบบ";
+        if(bold)bold.setAttribute("aria-pressed","false");
+        if(italic)italic.setAttribute("aria-pressed","false");
+        const font=$("#chapter-word-editor-tools .chapter-word-font-family");
+        if(font)font.selectedIndex=-1;
+        return;
+      }
+      const boldValues=targets.map(({span})=>Number.parseInt(getComputedStyle(span).fontWeight,10)>=600);
+      const italicValues=targets.map(({span})=>getComputedStyle(span).fontStyle==="italic");
+      if(bold)bold.setAttribute("aria-pressed",String(boldValues.every(Boolean)));
+      if(italic)italic.setAttribute("aria-pressed",String(italicValues.every(Boolean)));
+      const font=$("#chapter-word-editor-tools .chapter-word-font-family");
+      const families=targets.map(({run})=>chapterWordRunFormatting(chapterWordRunProperties(run),state.styles?.themeFonts).fontFamily||"");
+      if(font){
+        const family=families.every(value=>value===families[0])?families[0]:"";
+        font.selectedIndex=Array.from(font.options).findIndex(option=>option.value===family);
+      }
+      if(status)status.textContent=`เลือกข้อความใน ${targets.length} ส่วนของเอกสาร`;
+    }
+    function chapterWordApplySelectedFormat(property,value=null) {
+      const state=chapterWordPreviewState;
+      if(!state?.editing)return;
+      const targets=chapterWordSelectionTargets(state);
+      const status=$("#chapter-word-editor-tools .chapter-word-editor-status");
+      if(!targets.length){
+        if(status)status.textContent="ลากเลือกข้อความในเอกสารก่อนจัดรูปแบบ";
+        return;
+      }
+      if(property==="bold"||property==="italic"){
+        const isOn=targets.every(({span})=>{
+          const style=getComputedStyle(span);
+          return property==="bold"?Number.parseInt(style.fontWeight,10)>=600:style.fontStyle==="italic";
+        });
+        value=!isOn;
+      }
+      chapterWordClearSpellingHighlights(state);
+      const range=state.savedSelection;
+      const changes=[];
+      const selectionBefore=[];
+      const selectionAfter=[];
+      [...targets].reverse().forEach(({span,run})=>{
+        const start=range.startContainer===span||span.contains(range.startContainer)
+          ?chapterWordSelectionOffset(span,range.startContainer,range.startOffset):0;
+        const end=range.endContainer===span||span.contains(range.endContainer)
+          ?chapterWordSelectionOffset(span,range.endContainer,range.endOffset):span.textContent.length;
+        const localStart=start===null?0:start;
+        const localEnd=end===null?span.textContent.length:end;
+        selectionBefore.unshift({span,start:localStart,end:localEnd});
+        const split=chapterWordSplitRunForFormat(state,span,run,localStart,localEnd,property,value);
+        if(split){
+          changes.unshift(split);
+          selectionAfter.unshift({span:split.selectedSpan,start:0,end:split.selectedLength});
+        }else{
+          const change={type:"format",span,run,before:chapterWordSaveRunProperties(run)};
+          chapterWordSetRunFormatting(run,property,value);
+          chapterWordRefreshRunSpan(span,run,state.styles?.themeFonts);
+          change.after=chapterWordSaveRunProperties(run);
+          changes.unshift(change);
+          selectionAfter.unshift({span,start:localStart,end:localEnd});
+        }
+      });
+      chapterWordRenumberRunSpans(state);
+      const operation={type:"format",changes,selectionBefore,selectionAfter,time:Date.now()};
+      state.undoStack.push(operation);
+      if(state.undoStack.length>100)state.undoStack.shift();
+      state.redoStack=[];
+      chapterWordMarkPreviewDirty(state);
+      chapterWordReflowPages(state,selectionAfter[0]?.span||null,true);
+      chapterWordRestoreWordSelection(selectionAfter);
+      chapterWordApplySpellingHighlights(state);
+      chapterWordUpdateFormatControls(state);
+    }
+    function chapterWordBuildTextIndex(state) {
+      const spans=[...state.page.querySelectorAll(".chapter-word-edit-run")];
+      const entries=[];
+      let text="";
+      let previousBlock=null;
+      spans.forEach(span=>{
+        const block=span.closest("p,h1,h2,h3,td,th");
+        const sameParagraph=block?.dataset.docxLayoutParagraphId&&
+          block.dataset.docxLayoutParagraphId===previousBlock?.dataset.docxLayoutParagraphId;
+        if(previousBlock&&block!==previousBlock&&!sameParagraph)text+="\n";
+        const value=chapterWordReadEditableRunText(span);
+        entries.push({span,start:text.length,end:text.length+value.length,value});
+        text+=value;
+        previousBlock=block;
+      });
+      return {text,entries};
+    }
+    function chapterWordCapturePreviewSelection(state) {
+      const selection=window.getSelection();
+      if(!selection?.rangeCount||!state.page.contains(selection.anchorNode)||!state.page.contains(selection.focusNode))return null;
+      if(selection.anchorNode===state.page&&selection.focusNode===state.page&&(
+        selection.anchorOffset===0&&selection.focusOffset===state.page.childNodes.length||
+        selection.focusOffset===0&&selection.anchorOffset===state.page.childNodes.length
+      )){
+        return {selectAll:true};
+      }
+      const {entries}=chapterWordBuildTextIndex(state);
+      const getOffset=(node,offset)=>{
+        const element=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
+        const span=element?.closest(".chapter-word-edit-run");
+        const entry=entries.find(item=>item.span===span);
+        const localOffset=span?chapterWordSelectionOffset(span,node,offset):null;
+        return entry&&localOffset!==null?entry.start+localOffset:null;
+      };
+      const anchor=getOffset(selection.anchorNode,selection.anchorOffset);
+      const focus=getOffset(selection.focusNode,selection.focusOffset);
+      return anchor===null||focus===null?null:{anchor,focus};
+    }
+    function chapterWordRestorePreviewSelection(state,savedSelection) {
+      if(!savedSelection)return;
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      if(savedSelection.selectAll){
+        const range=document.createRange();
+        range.selectNodeContents(state.page);
+        selection.addRange(range);
+        state.selectAllActive=true;
+        state.savedSelection=range.cloneRange();
+        return;
+      }
+      const {entries}=chapterWordBuildTextIndex(state);
+      const getPoint=offset=>{
+        let entry=entries.find(item=>offset>=item.start&&offset<=item.end);
+        if(!entry)entry=entries.find(item=>item.start>=offset)||entries[entries.length-1];
+        if(!entry)return {node:state.page,offset:0};
+        return chapterWordTextPoint(entry.span,Math.max(0,Math.min(entry.value.length,offset-entry.start)));
+      };
+      const anchor=getPoint(savedSelection.anchor);
+      const focus=getPoint(savedSelection.focus);
+      if(selection.setBaseAndExtent)selection.setBaseAndExtent(anchor.node,anchor.offset,focus.node,focus.offset);
+      else{
+        const range=document.createRange();
+        const startsFirst=savedSelection.anchor<=savedSelection.focus;
+        const start=startsFirst?anchor:focus;
+        const end=startsFirst?focus:anchor;
+        range.setStart(start.node,start.offset);
+        range.setEnd(end.node,end.offset);
+        selection.addRange(range);
+      }
+      state.selectAllActive=false;
+      state.savedSelection=selection.getRangeAt(0).cloneRange();
+    }
+    function chapterWordClearSpellingHighlights(state) {
+      state?.page.querySelectorAll(".spelling-highlight-mark[data-word-spelling-result]").forEach(mark=>{
+        const parent=mark.parentNode;
+        while(mark.firstChild)parent.insertBefore(mark.firstChild,mark);
+        mark.remove();
+      });
+      state?.page.classList.remove("has-spelling-highlights");
+      const popup=$("#chapter-word-spelling-popup");
+      if(popup){
+        popup.hidden=true;
+        popup.replaceChildren();
+      }
+    }
+    function chapterWordWrapSpellingRange(span,start,end,resultIndex,occurrenceIndex) {
+      const startPoint=chapterWordTextPoint(span,start);
+      const endPoint=chapterWordTextPoint(span,end);
+      const range=document.createRange();
+      range.setStart(startPoint.node,startPoint.offset);
+      range.setEnd(endPoint.node,endPoint.offset);
+      if(range.collapsed)return;
+      const mark=document.createElement("mark");
+      mark.className="spelling-highlight-mark";
+      mark.dataset.wordSpellingResult=String(resultIndex);
+      mark.dataset.wordSpellingOccurrence=String(occurrenceIndex);
+      mark.append(range.extractContents());
+      range.insertNode(mark);
+    }
+    function chapterWordApplySpellingHighlights(state) {
+      chapterWordClearSpellingHighlights(state);
+      if(!state?.spellingResults?.length||chapterWordBuildTextIndex(state).text!==state.spellingText)return;
+      const {entries}=chapterWordBuildTextIndex(state);
+      state.spellingResults.forEach((match,resultIndex)=>{
+        match.occurrences.forEach((offset,occurrenceIndex)=>{
+          const end=offset+match.word.length;
+          entries.forEach(entry=>{
+            const startInRun=Math.max(offset,entry.start);
+            const endInRun=Math.min(end,entry.end);
+            if(endInRun>startInRun){
+              chapterWordWrapSpellingRange(entry.span,startInRun-entry.start,endInRun-entry.start,resultIndex,occurrenceIndex);
+            }
+          });
+        });
+      });
+      state.page.classList.add("has-spelling-highlights");
+    }
+    function chapterWordPositionSpellingPopup(popup,anchor) {
+      if(!popup||!anchor)return;
+      const rect=anchor.getBoundingClientRect();
+      window.requestAnimationFrame(()=>{
+        if(popup.hidden)return;
+        const bounds=popup.getBoundingClientRect();
+        const margin=8;
+        const left=Math.max(margin,Math.min(rect.left,window.innerWidth-bounds.width-margin));
+        let top=rect.bottom+margin;
+        if(top+bounds.height>window.innerHeight-margin)top=rect.top-bounds.height-margin;
+        popup.style.left=`${left}px`;
+        popup.style.top=`${Math.max(margin,Math.min(top,window.innerHeight-bounds.height-margin))}px`;
+      });
+    }
+    function chapterWordShowSpellingPopup(state,mark) {
+      if(chapterWordBuildTextIndex(state).text!==state.spellingText)return;
+      const resultIndex=Number(mark.dataset.wordSpellingResult);
+      const occurrenceIndex=Number(mark.dataset.wordSpellingOccurrence);
+      const match=state.spellingResults[resultIndex];
+      if(!match||!Number.isInteger(occurrenceIndex))return;
+      const popup=$("#chapter-word-spelling-popup");
+      if(!popup)return;
+      const options=match.suggestions.map((word,suggestionIndex)=>`
+        <div class="chapter-spelling-selection-option">
+          <button type="button" class="button primary" data-word-spelling-replace="${resultIndex}" data-word-spelling-occurrence="${occurrenceIndex}" data-word-spelling-suggestion="${suggestionIndex}">แทนคำนี้ด้วย “${escapeHTML(word)}”</button>
+          <button type="button" class="button" data-word-spelling-replace="${resultIndex}" data-word-spelling-replace-all data-word-spelling-suggestion="${suggestionIndex}">แทนทั้งหมด ${match.occurrences.length} จุด</button>
+        </div>`).join("");
+      popup.innerHTML=`<div class="chapter-spelling-selection-heading">สงสัยว่า “${escapeHTML(match.word)}” สะกดผิด</div><div class="chapter-spelling-selection-options">${options}</div>`;
+      popup.hidden=false;
+      chapterWordPositionSpellingPopup(popup,mark);
+    }
+    function chapterWordClearSpellReview(state,message="") {
+      if(!state)return;
+      state.spellingGeneration=(state.spellingGeneration||0)+1;
+      if(state.spellingTask){
+        if(state.spellingTaskIsIdle&&typeof window.cancelIdleCallback==="function")window.cancelIdleCallback(state.spellingTask);
+        else window.clearTimeout(state.spellingTask);
+      }
+      state.spellingTask=0;
+      state.spellingTaskIsIdle=false;
+      state.spellingResults=[];
+      state.spellingText="";
+      state.spellingNavigation=null;
+      chapterWordClearSpellingHighlights(state);
+      const button=$("#chapter-word-spellcheck");
+      if(button){
+        button.textContent="ตรวจคำผิด";
+        button.setAttribute("aria-pressed","false");
+      }
+      const status=$("#chapter-word-editor-tools .chapter-word-editor-status");
+      if(status&&message)status.textContent=message;
+      chapterWordRenderSpellingResults(state);
+    }
+    function chapterWordGoToSpellingResult(state,resultIndex) {
+      const match=state?.spellingResults?.[resultIndex];
+      if(!state||!match||chapterWordBuildTextIndex(state).text!==state.spellingText)return;
+      const previous=state.spellingNavigation;
+      const occurrenceIndex=previous?.resultIndex===resultIndex
+        ?(previous.occurrenceIndex+1)%match.occurrences.length
+        :0;
+      const offset=match.occurrences[occurrenceIndex];
+      const end=offset+match.word.length;
+      const {entries}=chapterWordBuildTextIndex(state);
+      const first=entries.find(entry=>offset>=entry.start&&offset<entry.end);
+      const last=[...entries].reverse().find(entry=>end>entry.start&&end<=entry.end);
+      if(!first||!last)return;
+      const startPoint=chapterWordTextPoint(first.span,offset-first.start);
+      const endPoint=chapterWordTextPoint(last.span,end-last.start);
+      const range=document.createRange();
+      range.setStart(startPoint.node,startPoint.offset);
+      range.setEnd(endPoint.node,endPoint.offset);
+      state.page.focus();
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      state.savedSelection=range.cloneRange();
+      state.selectAllActive=false;
+      state.spellingNavigation={resultIndex,occurrenceIndex};
+      first.span.scrollIntoView({block:"center",inline:"nearest",behavior:"smooth"});
+      const mark=state.page.querySelector(`mark[data-word-spelling-result="${resultIndex}"][data-word-spelling-occurrence="${occurrenceIndex}"]`);
+      if(mark)chapterWordShowSpellingPopup(state,mark);
+      chapterWordUpdateFormatControls(state);
+    }
+    function chapterWordTextPoint(span,offset) {
+      let cursor=0;
+      const walker=document.createTreeWalker(span,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{
+        acceptNode:node=>node.nodeType===Node.TEXT_NODE||node.tagName==="BR"?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP
+      });
+      let node;
+      while((node=walker.nextNode())){
+        if(node.nodeType===Node.TEXT_NODE){
+          const end=cursor+(node.nodeValue||"").length;
+          if(offset<=end)return {node,offset:Math.max(0,offset-cursor)};
+          cursor=end;
+        }else{
+          const parent=node.parentNode;
+          const index=Array.prototype.indexOf.call(parent.childNodes,node);
+          if(node.dataset?.docxCaretPlaceholder!==undefined){
+            if(offset===cursor)return {node:parent,offset:index};
+            continue;
+          }
+          if(offset===cursor)return {node:parent,offset:index};
+          cursor++;
+          if(offset===cursor){
+            const emptyCaret=node.nextSibling;
+            if(emptyCaret?.nodeType===Node.TEXT_NODE&&emptyCaret.nodeValue==="")return {node:emptyCaret,offset:0};
+            return {node:parent,offset:index+1};
+          }
+        }
+      }
+      const last=span.lastChild;
+      if(last?.nodeType===Node.TEXT_NODE)return {node:last,offset:(last.nodeValue||"").length};
+      return {node:span,offset:span.childNodes.length};
+    }
+    function chapterWordReplaceSpellingRange(state,start,end,replacement) {
+      const index=chapterWordBuildTextIndex(state);
+      const first=index.entries.find(entry=>start>=entry.start&&start<entry.end);
+      const last=[...index.entries].reverse().find(entry=>end>entry.start&&end<=entry.end);
+      if(!first||!last)return false;
+      const range=document.createRange();
+      const startPoint=chapterWordTextPoint(first.span,start-first.start);
+      const endPoint=chapterWordTextPoint(last.span,end-last.start);
+      range.setStart(startPoint.node,startPoint.offset);
+      range.setEnd(endPoint.node,endPoint.offset);
+      range.deleteContents();
+      const inserted=document.createTextNode(replacement);
+      range.insertNode(inserted);
+      range.setStartAfter(inserted);
+      range.collapse(true);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      state.savedSelection=range.cloneRange();
+      state.selectAllActive=false;
+      first.span.focus();
+      return true;
+    }
+    function chapterWordRenderSpellingResults(state) {
+      const results=state.spellingResults||[];
+      const panel=$("#chapter-word-spelling-results");
+      if(!panel)return;
+      panel.hidden=!results.length;
+      if(!results.length){
+        panel.replaceChildren();
+        return;
+      }
+      panel.innerHTML=results.slice(0,20).map((match,index)=>`
+        <div class="chapter-word-spelling-item">
+          <button type="button" class="button" data-word-spelling-go="${index}" aria-label="ไปยังคำที่สงสัยว่า ${escapeHTML(match.word)}">ไปยัง “${escapeHTML(match.word)}”</button><span>พบ ${match.occurrences.length} จุด</span>
+          ${match.suggestions.slice(0,3).map((word,suggestionIndex)=>`<button type="button" class="button" data-word-spelling-replace="${index}" data-word-spelling-suggestion="${suggestionIndex}">แทนด้วย “${escapeHTML(word)}”</button>`).join("")}
+        </div>`).join("");
+    }
+    function chapterWordStartSpellingCheck() {
+      const state=chapterWordPreviewState;
+      const button=$("#chapter-word-spellcheck");
+      const status=state?.editing
+        ?$("#chapter-word-editor-tools .chapter-word-editor-status")
+        :$("#chapter-word-preview-note");
+      if(!state||!button)return;
+      if(button.getAttribute("aria-pressed")==="true"){
+        chapterWordClearSpellReview(state);
+        if(status)status.textContent="ปิดการตรวจคำผิดแล้ว";
+        return;
+      }
+      chapterWordClearSpellingHighlights(state);
+      state.spellingResults=[];
+      state.spellingText="";
+      state.spellingNavigation=null;
+      chapterWordRenderSpellingResults(state);
+      const segmenters=getSpellingSegmenters();
+      if(!segmenters){
+        if(status)status.textContent="เบราว์เซอร์นี้ไม่รองรับการแบ่งคำเพื่อตรวจสะกด";
+        return;
+      }
+      if(!data?.spellingDictionary?.entries.length){
+        if(status)status.textContent="เพิ่มคำสะกดถูกต้องในคลังคำศัพท์ก่อน";
+        return;
+      }
+      const {text}=chapterWordBuildTextIndex(state);
+      if(!text.trim()){
+        if(status)status.textContent="เอกสารนี้ยังไม่มีข้อความให้ตรวจ";
+        return;
+      }
+      const index=createSpellingDictionaryIndex(segmenters);
+      const generation=(state.spellingGeneration||0)+1;
+      state.spellingGeneration=generation;
+      const iterator=segmenters.words.segment(text)[Symbol.iterator]();
+      const tokenBuffer=[];
+      const matchGroups=new Map();
+      let iteratorFinished=false;
+      let totalOccurrences=0;
+      button.textContent="ปิดตรวจคำผิด";
+      button.setAttribute("aria-pressed","true");
+      if(status)status.textContent="กำลังตรวจคำในเอกสาร Word…";
+      const processChunk=deadline=>{
+        state.spellingTask=0;
+        state.spellingTaskIsIdle=false;
+        let processed=0;
+        while(processed<200&&(processed===0||!deadline||deadline.didTimeout||deadline.timeRemaining()>3)){
+          while(tokenBuffer.length<12&&!iteratorFinished){
+            const next=iterator.next();
+            if(next.done)iteratorFinished=true;
+            else tokenBuffer.push(next.value);
+          }
+          if(!tokenBuffer.length)break;
+          processed++;
+          const part=tokenBuffer[0];
+          if(!part.isWordLike||part.segment.length>160){
+            tokenBuffer.shift();
+            continue;
+          }
+          const {best,consumedSegments}=findChapterSpellingTokenMatch(tokenBuffer,segmenters,index);
+          if(best){
+            totalOccurrences++;
+            const group=matchGroups.get(best.word);
+            if(group)group.occurrences.push(best.index);
+            else matchGroups.set(best.word,{word:best.word,distance:best.distance,suggestions:best.suggestions,occurrences:[best.index]});
+          }
+          tokenBuffer.splice(0,consumedSegments);
+        }
+        if(generation!==state.spellingGeneration)return;
+        if(!iteratorFinished||tokenBuffer.length){
+          if(typeof window.requestIdleCallback==="function"){
+            state.spellingTask=window.requestIdleCallback(processChunk,{timeout:50});
+            state.spellingTaskIsIdle=true;
+          }else state.spellingTask=window.setTimeout(()=>processChunk(null),20);
+          return;
+        }
+        state.spellingResults=[...matchGroups.values()];
+        state.spellingText=text;
+        if(status)status.textContent=totalOccurrences
+          ?`ตรวจเสร็จแล้ว พบ ${totalOccurrences} จุด จาก ${state.spellingResults.length} รูปคำ`
+          :"ตรวจเสร็จแล้ว ไม่พบคำที่ใกล้เคียงกับคำในคลัง";
+        chapterWordRenderSpellingResults(state);
+        chapterWordApplySpellingHighlights(state);
+      };
+      if(typeof window.requestIdleCallback==="function"){
+        state.spellingTask=window.requestIdleCallback(processChunk,{timeout:50});
+        state.spellingTaskIsIdle=true;
+      }else state.spellingTask=window.setTimeout(()=>processChunk(null),20);
+    }
+    function chapterWordOpenReader() {
+      const state=chapterWordPreviewState;
+      const reader=$("[data-word-reader-dialog]");
+      const content=$("[data-word-reader-content]");
+      if(!state||!reader||!content)return;
+      const copy=state.page.cloneNode(true);
+      copy.contentEditable="false";
+      copy.querySelectorAll("[contenteditable]").forEach(node=>node.removeAttribute("contenteditable"));
+      copy.querySelectorAll(".is-editing").forEach(node=>node.classList.remove("is-editing"));
+      content.replaceChildren(copy);
+      reader.hidden=false;
+      reader.querySelector("[data-word-reader-close]")?.focus();
+    }
+    function chapterWordCloseReader() {
+      const reader=$("[data-word-reader-dialog]");
+      if(!reader||reader.hidden)return;
+      reader.hidden=true;
+      reader.querySelector("[data-word-reader-content]")?.replaceChildren();
+      $("#chapter-word-preview-reader")?.focus();
+    }
+    async function saveChapterWordPreviewEdits() {
+      const state=chapterWordPreviewState;
+      if(!state?.editing||!state.dirty)throw new Error("ยังไม่มีการแก้ไขให้บันทึก");
+      const saveButton=$("#chapter-word-preview-save");
+      const status=$("#chapter-word-archive-status");
+      if(saveButton)saveButton.disabled=true;
+      if(status)status.textContent="กำลังบันทึกทับไฟล์ Word เดิม…";
+      try{
+        const runText=new Map();
+        state.page.querySelectorAll("[data-docx-run-id]").forEach(span=>{
+          const id=Number(span.dataset.docxRunId);
+          runText.set(id,(runText.get(id)||"")+chapterWordReadEditableRunText(span));
+        });
+        state.runs.forEach((run,index)=>chapterWordReplaceRunText(run,runText.get(index)||""));
+        const xmlBytes=new TextEncoder().encode(new XMLSerializer().serializeToString(state.xml));
+        const blob=await chapterWordCreateEditedDocx(state.entries,xmlBytes);
+        const rendered=await chapterWordRenderDocx(blob);
+        const record={
+          id:state.file.id,
+          novelId:state.file.novelId,
+          category:state.file.category,
+          name:state.file.name,
+          type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          size:blob.size,
+          createdAt:state.file.createdAt,
+          blob
+        };
+        await saveChapterWordArchiveFile(record);
+        state.file=record;
+        state.blob=blob;
+        state.page=rendered.page;
+        state.xml=rendered.xml;
+        state.entries=rendered.entries;
+        state.runs=rendered.runs;
+        state.layoutParagraphSequence=rendered.layoutParagraphSequence;
+        state.dirty=false;
+        state.undoStack=[];
+        state.redoStack=[];
+        state.pendingEdit=null;
+        chapterWordPreviewFileId=record.id;
+        const title=$("#chapter-word-preview-title");
+        if(title)title.textContent=record.name;
+        const stage=$("#chapter-word-preview-stage");
+        if(stage)stage.replaceChildren(rendered.page);
+        chapterWordSetPreviewEditing(state,false);
+        if(status)status.textContent="บันทึกทับไฟล์เดิมในคลังแล้ว";
+        await renderChapterWordArchive();
+      }catch(error){
+        if(saveButton)saveButton.disabled=false;
+        if(status)status.textContent=error.message||"บันทึกไฟล์ Word ไม่สำเร็จ";
+        throw error;
+      }
+    }
+    function downloadChapterWordArchiveFile(file) {
+      const url=URL.createObjectURL(file.blob);
+      const link=document.createElement("a");
+      link.href=url;
+      link.download=file.name;
+      link.rel="noopener";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+    async function showChapterWordPreview(file) {
+      const editor=$("#chapter-editor");
+      editor.hidden=false;
+      chapterWordPreviewFileId=file.id;
+      editor.replaceChildren();
+      const preview=document.createElement("section");
+      preview.className="chapter-word-preview";
+      const toolbar=document.createElement("header");
+      toolbar.className="chapter-word-preview-toolbar";
+      const titleWrap=document.createElement("div");
+      const title=document.createElement("h2");
+      title.className="chapter-word-preview-title";
+      title.id="chapter-word-preview-title";
+      title.textContent=file.name;
+      const note=document.createElement("p");
+      note.className="chapter-word-preview-note";
+      note.id="chapter-word-preview-note";
+      note.textContent="ดูตัวอย่างหรือเลือกแก้ไขข้อความ · เมื่อกดบันทึกจะเขียนทับไฟล์เดิมในคลัง";
+      titleWrap.append(title,note);
+      const controls=document.createElement("div");
+      controls.className="chapter-word-preview-controls";
+      const edit=document.createElement("button");
+      edit.type="button";
+      edit.className="button";
+      edit.id="chapter-word-preview-edit";
+      edit.dataset.editChapterWordPreview="";
+      edit.textContent="แก้ไขข้อความ";
+      const spellCheck=document.createElement("button");
+      spellCheck.type="button";
+      spellCheck.className="button";
+      spellCheck.id="chapter-word-spellcheck";
+      spellCheck.dataset.wordSpellcheck="";
+      spellCheck.setAttribute("aria-pressed","false");
+      spellCheck.textContent="ตรวจคำผิด";
+      const save=document.createElement("button");
+      save.type="button";
+      save.className="button primary";
+      save.id="chapter-word-preview-save";
+      save.dataset.saveChapterWordPreview="";
+      save.textContent="บันทึกการแก้ไข";
+      save.hidden=true;
+      save.disabled=true;
+      const download=document.createElement("button");
+      download.type="button";
+      download.className="button";
+      download.dataset.downloadChapterWordFile=file.id;
+      download.textContent="ดาวน์โหลด";
+      const read=document.createElement("button");
+      read.type="button";
+      read.className="button";
+      read.id="chapter-word-preview-reader";
+      read.dataset.wordReader="";
+      read.textContent="โหมดอ่าน";
+      const families=[...chapterFontFamilyOptions].map(family=>`<option value="${escapeHTML(family)}">${escapeHTML(family)}</option>`).join("");
+      const editorTools=document.createElement("section");
+      editorTools.className="chapter-word-editor-tools";
+      editorTools.id="chapter-word-editor-tools";
+      editorTools.hidden=true;
+      editorTools.setAttribute("aria-label","เครื่องมือแก้ไขเอกสาร Word");
+      editorTools.innerHTML=`
+        <div class="chapter-format-toolbar chapter-word-format-toolbar" role="toolbar" aria-label="เครื่องมือจัดรูปแบบข้อความ Word">
+          <div class="chapter-format-controls">
+            <div class="chapter-format-font-control"><select class="chapter-word-font-family" aria-label="เลือกแบบอักษร">
+              ${families}
+            </select></div>
+            <button type="button" class="button chapter-format-button" data-word-format="bold" aria-label="ตัวหนา" aria-pressed="false"><strong>B</strong></button>
+            <button type="button" class="button chapter-format-button" data-word-format="italic" aria-label="ตัวเอียง" aria-pressed="false"><em>I</em></button>
+          </div>
+          <span class="chapter-format-status chapter-word-editor-status" role="status" aria-live="polite">เลือกข้อความในเอกสารเพื่อจัดรูปแบบ</span>
+        </div>`;
+      const spellingResults=document.createElement("div");
+      spellingResults.id="chapter-word-spelling-results";
+      spellingResults.className="chapter-word-spelling-results";
+      spellingResults.dataset.wordSpellingResults="";
+      spellingResults.hidden=true;
+      controls.append(edit,spellCheck,download,read,save);
+      toolbar.append(titleWrap,controls);
+      const stage=document.createElement("div");
+      stage.className="chapter-word-preview-stage";
+      stage.id="chapter-word-preview-stage";
+      stage.setAttribute("aria-live","polite");
+      stage.textContent="กำลังอ่านไฟล์ Word…";
+      const spellingPopup=document.createElement("div");
+      spellingPopup.id="chapter-word-spelling-popup";
+      spellingPopup.className="chapter-spelling-selection";
+      spellingPopup.setAttribute("role","region");
+      spellingPopup.setAttribute("aria-label","คำแนะนำการแก้คำสะกดในเอกสาร Word");
+      spellingPopup.setAttribute("aria-live","polite");
+      spellingPopup.hidden=true;
+      const reader=document.createElement("section");
+      reader.className="chapter-word-reader";
+      reader.dataset.wordReaderDialog="";
+      reader.setAttribute("role","dialog");
+      reader.setAttribute("aria-modal","true");
+      reader.setAttribute("aria-label","โหมดอ่านเอกสาร Word");
+      reader.hidden=true;
+      reader.innerHTML=`<header class="chapter-word-reader-toolbar"><strong>${escapeHTML(file.name)}</strong><button type="button" class="button" data-word-reader-close>กลับไปหน้าแก้ไข</button></header><div class="chapter-word-reader-content" data-word-reader-content></div>`;
+      preview.append(toolbar,editorTools,spellingResults,stage,spellingPopup,reader);
+      editor.append(preview);
+      edit.focus();
+      try{
+        const rendered=await chapterWordRenderDocx(file.blob);
+        if(chapterWordPreviewFileId!==file.id)return;
+        chapterWordPreviewState={
+          ...rendered,
+          file,
+          blob:file.blob,
+          page:rendered.page,
+          editing:false,
+          dirty:false,
+          undoStack:[],
+          redoStack:[],
+          pendingEdit:null,
+          spellingGeneration:0,
+          spellingTask:0,
+          spellingTaskIsIdle:false,
+          spellingText:"",
+          selectAllActive:false,
+          spellingResults:[]
+        };
+        stage.replaceChildren(rendered.page);
+      }catch(error){
+        if(chapterWordPreviewFileId!==file.id)return;
+        chapterWordPreviewState=null;
+        const message=document.createElement("div");
+        message.className="chapter-word-preview-error";
+        message.setAttribute("role","alert");
+        message.textContent=`แสดงตัวอย่างไฟล์นี้ไม่ได้: ${error.message||"เกิดข้อผิดพลาดในการอ่านไฟล์"} · ใช้ปุ่มดาวน์โหลดด้านบนเพื่อเปิดด้วย Word`;
+        stage.replaceChildren(message);
+      }
+    }
+    async function renderChapterWordArchive() {
+      const list=$("#chapter-word-archive-list");
+      const status=$("#chapter-word-archive-status");
+      if(!list)return;
+      if(!data){
+        list.innerHTML=`<div class="chapter-word-empty">เลือกนิยายก่อนเพื่อเก็บไฟล์ Word</div>`;
+        return;
+      }
+      const novelId=data.id;
+      list.innerHTML=`<div class="chapter-word-empty">กำลังโหลดคลังไฟล์…</div>`;
+      try{
+        const files=await listChapterWordArchiveFiles(novelId);
+        if(!list.isConnected||data?.id!==novelId)return;
+        if(!files.length){
+          list.innerHTML=`<div class="chapter-word-empty">ยังไม่มีไฟล์ Word เพิ่มไฟล์ด้านบนเพื่อเริ่มต้น</div>`;
+          return;
+        }
+        list.innerHTML=files.map(file=>`
+          <article class="chapter-word-file">
+            ${/\.docx$/i.test(file.name)
+              ?`<button type="button" class="chapter-word-file-name chapter-word-file-open" data-open-chapter-word-file="${escapeHTML(file.id)}" aria-label="เปิดตัวอย่าง ${escapeHTML(file.name)}" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</button>`
+              :`<div class="chapter-word-file-name" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</div>`}
+            <div class="chapter-word-file-meta">${formatChapterWordFileSize(file.size)} · ${new Date(file.createdAt).toLocaleDateString("th-TH")}</div>
+            <div class="chapter-word-file-actions">
+              <button type="button" class="button" data-rename-chapter-word-file="${escapeHTML(file.id)}">แก้ไขชื่อ</button>
+              <button type="button" class="button delete-button" data-delete-chapter-word-file="${escapeHTML(file.id)}" aria-label="ลบ ${escapeHTML(file.name)}">ลบ</button>
+            </div>
+          </article>`).join("");
+      }catch(error){
+        console.error("Could not load chapter Word archive:",error);
+        list.innerHTML=`<div class="chapter-word-empty">โหลดคลังไฟล์ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองอีกครั้ง</div>`;
+        if(status)status.textContent=error.message||"เกิดข้อผิดพลาดในการอ่านคลังไฟล์";
+      }
+    }
+    const chapterWordRenameDialog=$("#chapter-word-rename-dialog");
+    const chapterWordRenameForm=$("#chapter-word-rename-form");
+    const chapterWordRenameInput=$("#chapter-word-rename-input");
+    function closeChapterWordRenameDialog() {
+      if(chapterWordRenameDialog.open)chapterWordRenameDialog.close();
+    }
+    function openChapterWordRenameDialog(file,novelId) {
+      const extensionMatch=file.name.match(/(\.[^.]+)$/);
+      chapterWordRenameFileId=file.id;
+      chapterWordRenameNovelId=novelId;
+      chapterWordRenameExtension=extensionMatch?.[1]||"";
+      chapterWordRenameInput.value=chapterWordRenameExtension
+        ?file.name.slice(0,-chapterWordRenameExtension.length)
+        :file.name;
+      $("#chapter-word-rename-extension").textContent=chapterWordRenameExtension
+        ?`นามสกุล ${chapterWordRenameExtension} จะคงเดิม`
+        :"ไม่เปลี่ยนนามสกุลไฟล์";
+      const error=$("#chapter-word-rename-error");
+      error.textContent="";
+      error.hidden=true;
+      chapterWordRenameDialog.showModal();
+      chapterWordRenameInput.focus();
+      chapterWordRenameInput.select();
+    }
+    $("#close-chapter-word-rename").addEventListener("click",closeChapterWordRenameDialog);
+    $("#cancel-chapter-word-rename").addEventListener("click",closeChapterWordRenameDialog);
+    chapterWordRenameDialog.addEventListener("close",()=>{
+      chapterWordRenameFileId=null;
+      chapterWordRenameNovelId=null;
+      chapterWordRenameExtension="";
+    });
+    chapterWordRenameForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const error=$("#chapter-word-rename-error");
+      const status=$("#chapter-word-archive-status");
+      const submitButton=chapterWordRenameForm.querySelector('[type="submit"]');
+      let newName=chapterWordRenameInput.value.trim();
+      if(chapterWordRenameExtension&&newName.toLowerCase().endsWith(chapterWordRenameExtension.toLowerCase())){
+        newName=newName.slice(0,-chapterWordRenameExtension.length).trim();
+      }
+      if(!newName||/[<>:"/\\|?*\u0000-\u001f]/.test(newName)){
+        error.textContent="กรุณากรอกชื่อไฟล์ที่ถูกต้อง โดยไม่ใช้เครื่องหมายพิเศษ";
+        error.hidden=false;
+        chapterWordRenameInput.focus();
+        return;
+      }
+      const fileId=chapterWordRenameFileId;
+      const novelId=chapterWordRenameNovelId;
+      if(!fileId||!novelId||data?.id!==novelId){
+        error.textContent="ไม่พบไฟล์ที่ต้องการเปลี่ยนชื่อ กรุณาปิดแล้วลองใหม่";
+        error.hidden=false;
+        return;
+      }
+      submitButton.disabled=true;
+      error.hidden=true;
+      try{
+        const files=await listChapterWordArchiveFiles(novelId);
+        if(data?.id!==novelId)throw new Error("นิยายที่เลือกเปลี่ยนไป กรุณาลองใหม่");
+        const file=files.find(item=>item.id===fileId);
+        if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+        const renamedFile={...file,name:`${newName}${chapterWordRenameExtension}`};
+        await saveChapterWordArchiveFile(renamedFile);
+        if(chapterWordPreviewState?.file.id===file.id){
+          chapterWordPreviewState.file=renamedFile;
+          const title=$("#chapter-word-preview-title");
+          if(title)title.textContent=renamedFile.name;
+          const readerTitle=$("#chapter-editor .chapter-word-reader-toolbar strong");
+          if(readerTitle)readerTitle.textContent=renamedFile.name;
+        }
+        status.textContent=`เปลี่ยนชื่อไฟล์เป็น ${renamedFile.name} แล้ว`;
+        closeChapterWordRenameDialog();
+        await renderChapterWordArchive();
+      }catch(renameError){
+        console.error("Could not rename chapter Word file:",renameError);
+        error.textContent=renameError.message||"เปลี่ยนชื่อไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
+        error.hidden=false;
+        status.textContent=error.textContent;
+      }finally{
+        submitButton.disabled=false;
+      }
+    });
+    async function deleteChapterWordFileFromArchive(fileId,isOpenFile) {
+      const status=$("#chapter-word-archive-status");
+      try{
+        if(isOpenFile){
+          chapterWordPreviewState=null;
+          chapterWordPreviewFileId=null;
+          renderChapters();
+        }
+        await deleteChapterWordArchiveFile(fileId);
+        status.textContent="ลบไฟล์ออกจากคลังแล้ว";
+        await renderChapterWordArchive();
+      }catch(error){
+        console.error("Could not delete chapter Word file:",error);
+        status.textContent=error.message||"ลบไฟล์ไม่สำเร็จ";
+      }
+    }
+    const chapterWordUploadForm=$("#chapter-word-upload-form");
+    const chapterWordFileInput=$("#chapter-word-file");
+    const chapterWordUploadButton=$("#chapter-word-upload-button");
+    chapterWordUploadButton.addEventListener("click",()=>chapterWordFileInput.click());
+    const submitSelectedChapterWordFile=()=>{
+      if(chapterWordFileInput.files?.length)chapterWordUploadForm.requestSubmit();
+    };
+    chapterWordFileInput.addEventListener("change",submitSelectedChapterWordFile);
+    chapterWordUploadForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const status=$("#chapter-word-archive-status");
+      const file=chapterWordFileInput.files?.[0];
+      if(!data||!file)return;
+      if(!/\.(docx|doc)$/i.test(file.name)){
+        status.textContent="รองรับเฉพาะไฟล์ Word .docx และ .doc";
+        return;
+      }
+      const novelId=data.id;
+      status.textContent="กำลังเก็บไฟล์ในเบราว์เซอร์…";
+      chapterWordUploadButton.disabled=true;
+      try{
+        await saveChapterWordArchiveFile({
+          id:createChapterWordArchiveId(),
+          novelId,
+          category:"ทั่วไป",
+          name:file.name,
+          type:file.type||"application/octet-stream",
+          size:file.size,
+          createdAt:Date.now(),
+          blob:file
+        });
+        if(data?.id!==novelId)return;
+        chapterWordFileInput.value="";
+        status.textContent="บันทึกไฟล์แล้ว · มีให้ใช้ได้ในเบราว์เซอร์นี้บนอุปกรณ์นี้";
+        await renderChapterWordArchive();
+      }catch(error){
+        console.error("Could not save chapter Word file:",error);
+        status.textContent=error.name==="QuotaExceededError"
+          ?"พื้นที่จัดเก็บของเบราว์เซอร์ไม่พอ ลบไฟล์เก่าหรือลองไฟล์ที่เล็กลง"
+          :error.message||"เก็บไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
+      }finally{
+        chapterWordUploadButton.disabled=false;
+      }
+    });
+    $("#chapters").addEventListener("click",async event=>{
+      const openButton=event.target.closest("[data-open-chapter-word-file]");
+      const downloadButton=event.target.closest("[data-download-chapter-word-file]");
+      const renameButton=event.target.closest("[data-rename-chapter-word-file]");
+      const editPreviewButton=event.target.closest("[data-edit-chapter-word-preview]");
+      const savePreviewButton=event.target.closest("[data-save-chapter-word-preview]");
+      const deleteButton=event.target.closest("[data-delete-chapter-word-file]");
+      const status=$("#chapter-word-archive-status");
+      const state=chapterWordPreviewState;
+      const spellingPopup=$("#chapter-word-spelling-popup");
+      const spellingMark=event.target.closest("mark.spelling-highlight-mark[data-word-spelling-result]");
+      if(spellingMark&&state?.spellingResults?.length){
+        chapterWordShowSpellingPopup(state,spellingMark);
+        return;
+      }
+      if(!event.target.closest("#chapter-word-spelling-popup")&&spellingPopup)spellingPopup.hidden=true;
+      if(event.target.closest("[data-word-spellcheck]")){
+        chapterWordStartSpellingCheck();
+        return;
+      }
+      if(event.target.closest("[data-word-reader-close]")){
+        chapterWordCloseReader();
+        return;
+      }
+      if(event.target.closest("[data-word-reader]")){
+        chapterWordOpenReader();
+        return;
+      }
+      const spellingGo=event.target.closest("[data-word-spelling-go]");
+      if(spellingGo&&state?.spellingResults?.length){
+        chapterWordGoToSpellingResult(state,Number(spellingGo.dataset.wordSpellingGo));
+        return;
+      }
+      const spellingReplacement=event.target.closest("[data-word-spelling-replace]");
+      if(spellingReplacement&&state){
+        const match=state.spellingResults[Number(spellingReplacement.dataset.wordSpellingReplace)];
+        const suggestion=match?.suggestions[Number(spellingReplacement.dataset.wordSpellingSuggestion)];
+        if(!match||!suggestion)return;
+        if(chapterWordBuildTextIndex(state).text!==state.spellingText){
+          const message=$("#chapter-word-editor-tools .chapter-word-editor-status");
+          if(message)message.textContent="ข้อความเปลี่ยนไปแล้ว กำลังตรวจคำสะกดใหม่";
+          const spellButton=$("#chapter-word-spellcheck");
+          if(spellButton){
+            spellButton.textContent="ตรวจคำผิด";
+            spellButton.setAttribute("aria-pressed","false");
+            chapterWordStartSpellingCheck();
+          }
+          return;
+        }
+        if(!state.editing)chapterWordSetPreviewEditing(state,true);
+        const replaceAll=spellingReplacement.hasAttribute("data-word-spelling-replace-all")||
+          !spellingReplacement.hasAttribute("data-word-spelling-occurrence");
+        const occurrenceIndex=Number(spellingReplacement.dataset.wordSpellingOccurrence);
+        const offsets=replaceAll?match.occurrences:[match.occurrences[occurrenceIndex]]
+          .filter(Number.isInteger);
+        if(!offsets.length)return;
+        chapterWordClearSpellingHighlights(state);
+        state.pendingEdit=null;
+        const beforeTexts=[...state.page.querySelectorAll(".chapter-word-edit-run")].map(span=>({
+          span,
+          before:chapterWordReadEditableRunText(span)
+        }));
+        [...offsets].sort((left,right)=>right-left).forEach(offset=>{
+          chapterWordReplaceSpellingRange(state,offset,offset+match.word.length,suggestion);
+        });
+        const changes=beforeTexts.map(change=>({...change,after:chapterWordReadEditableRunText(change.span)}))
+          .filter(change=>change.before!==change.after);
+        if(changes.length){
+          state.undoStack.push({type:"multi-text",changes,time:Date.now()});
+          if(state.undoStack.length>100)state.undoStack.shift();
+          state.redoStack=[];
+          chapterWordMarkPreviewDirty(state);
+          chapterWordReflowPages(state,changes[0].span,true);
+        }
+        chapterWordClearSpellReview(state,"แทนคำแล้ว · กำลังตรวจคำสะกดใหม่");
+        const spellButton=$("#chapter-word-spellcheck");
+        if(spellButton){
+          chapterWordStartSpellingCheck();
+        }
+        return;
+      }
+      const wordFormatButton=event.target.closest("[data-word-format]");
+      if(wordFormatButton){
+        chapterWordApplySelectedFormat(wordFormatButton.dataset.wordFormat);
+        return;
+      }
+      if(editPreviewButton&&chapterWordPreviewState){
+        chapterWordSetPreviewEditing(chapterWordPreviewState,true);
+        chapterWordPreviewState.page.querySelector(".chapter-word-edit-run")?.focus();
+        return;
+      }
+      if(savePreviewButton){
+        try{
+          await saveChapterWordPreviewEdits();
+        }catch(error){
+          console.error("Could not save edited chapter Word file:",error);
+        }
+        return;
+      }
+      if(openButton){
+        try{
+          const novelId=data?.id;
+          const files=await listChapterWordArchiveFiles(novelId);
+          if(data?.id!==novelId||!openButton.isConnected)return;
+          const file=files.find(item=>item.id===openButton.dataset.openChapterWordFile);
+          if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+          if(chapterWordPreviewState?.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขและเปิดไฟล์อื่นหรือไม่?"))return;
+          await showChapterWordPreview(file);
+          status.textContent=`กำลังแสดงตัวอย่าง ${file.name} ในพื้นที่เขียน`;
+        }catch(error){
+          console.error("Could not open chapter Word file:",error);
+          status.textContent=error.message||"เปิดไฟล์ไม่สำเร็จ";
+        }
+        return;
+      }
+      if(downloadButton){
+        try{
+          const novelId=data?.id;
+          const files=await listChapterWordArchiveFiles(novelId);
+          if(data?.id!==novelId||!downloadButton.isConnected)return;
+          const file=files.find(item=>item.id===downloadButton.dataset.downloadChapterWordFile);
+          if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+          downloadChapterWordArchiveFile(file);
+          status.textContent="ดาวน์โหลดไฟล์แล้ว · เปิดไฟล์จากรายการดาวน์โหลดเพื่อใช้ใน Word";
+        }catch(error){
+          console.error("Could not download chapter Word file:",error);
+          status.textContent=error.message||"ดาวน์โหลดไฟล์ไม่สำเร็จ";
+        }
+        return;
+      }
+      if(renameButton){
+        try{
+          const novelId=data?.id;
+          const files=await listChapterWordArchiveFiles(novelId);
+          if(data?.id!==novelId||!renameButton.isConnected)return;
+          const file=files.find(item=>item.id===renameButton.dataset.renameChapterWordFile);
+          if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+          openChapterWordRenameDialog(file,novelId);
+        }catch(error){
+          console.error("Could not rename chapter Word file:",error);
+          status.textContent=error.message||"เปลี่ยนชื่อไฟล์ไม่สำเร็จ";
+        }
+        return;
+      }
+      if(deleteButton){
+        const fileId=deleteButton.dataset.deleteChapterWordFile;
+        const isOpenFile=chapterWordPreviewFileId===fileId||chapterWordPreviewState?.file.id===fileId;
+        const fileName=deleteButton.closest(".chapter-word-file")?.querySelector(".chapter-word-file-name")?.textContent?.trim()||"ไฟล์นี้";
+        const confirmation=chapterWordPreviewState?.dirty&&isOpenFile
+          ?`ไฟล์ “${fileName}” มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งและลบไฟล์นี้หรือไม่?`
+          :`ต้องการลบไฟล์ “${fileName}” ออกจากคลังหรือไม่?`;
+        requestDeleteConfirmation(
+          confirmation,
+          ()=>{deleteChapterWordFileFromArchive(fileId,isOpenFile);},
+          "ยืนยันการลบไฟล์",
+          "ลบไฟล์"
+        );
+      }
+    });
+    $("#chapters").addEventListener("input",event=>{
+      const state=chapterWordPreviewState;
+      const run=event.target.closest?.(".chapter-word-edit-run")||chapterWordRunAtSelection(state);
+      if(!state?.editing||!run)return;
+      const pendingEdit=state.pendingEdit?.span===run?state.pendingEdit:null;
+      const beforeLength=pendingEdit?.before.length??null;
+      if(!event.isComposing){
+        chapterWordRefreshEditedFontNode(run);
+        if(!chapterWordReadEditableRunText(run).endsWith("\n")){
+          run.querySelectorAll("[data-docx-caret-placeholder]").forEach(placeholder=>placeholder.remove());
+        }
+      }
+      const afterLength=chapterWordReadEditableRunText(run).length;
+      if(state.pendingEdit?.span===run)chapterWordRecordTextEdit(state,run);
+      else chapterWordMarkPreviewDirty(state);
+      chapterWordClearSpellReview(state,"ข้อความเปลี่ยนแล้ว · ตรวจคำผิดใหม่ได้ทุกเมื่อ");
+      if(!event.isComposing)chapterWordReflowPages(state,run,beforeLength!==null&&afterLength<beforeLength);
+    });
+    $("#chapters").addEventListener("compositionend",event=>{
+      const state=chapterWordPreviewState;
+      const run=event.target.closest?.(".chapter-word-edit-run")||chapterWordRunAtSelection(state);
+      if(state?.editing&&run){
+        chapterWordRefreshEditedFontNode(run);
+        chapterWordReflowPages(state,run,true);
+      }
+    });
+    $("#chapters").addEventListener("beforeinput",event=>{
+      const state=chapterWordPreviewState;
+      if(!state?.editing)return;
+      if(state.selectAllActive){
+        if(event.inputType==="insertFromPaste")return;
+        const wholeDocumentText={
+          insertText:event.data,
+          insertReplacementText:event.data,
+          insertParagraph:"\n",
+          insertLineBreak:"\n",
+          deleteContentBackward:"",
+          deleteContentForward:""
+        };
+        if(Object.prototype.hasOwnProperty.call(wholeDocumentText,event.inputType)){
+          if((event.inputType==="insertText"||event.inputType==="insertReplacementText")&&event.data===null)return;
+          event.preventDefault();
+          chapterWordReplaceWholeDocument(state,wholeDocumentText[event.inputType]||"");
+          return;
+        }
+      }
+      const run=event.target.closest?.(".chapter-word-edit-run")||chapterWordRunAtSelection(state);
+      if(!run)return;
+      const isLineBreak=event.inputType==="insertParagraph"||event.inputType==="insertLineBreak";
+      const selection=window.getSelection();
+      const range=selection?.rangeCount?selection.getRangeAt(0):null;
+      if(isLineBreak){
+        if(!range||!chapterWordPlaceRangeInRun(state,selection,range,run))return;
+        event.preventDefault();
+        if(!chapterWordInsertParagraph(state,run,selection,range)){
+          chapterWordInsertLineBreak(state,run,selection,range);
+        }
+        return;
+      }
+      state.pendingEdit={
+        span:run,
+        before:chapterWordReadEditableRunText(run),
+        selectionBefore:chapterWordCaptureRunSelection(run),
+        inputType:event.inputType||"",
+        time:Date.now()
+      };
+      if(event.inputType==="insertText"&&event.data!==null&&!event.isComposing){
+        if(range&&(run.contains(range.commonAncestorContainer)||range.commonAncestorContainer===run)&&
+          chapterWordIsCaretAfterTrailingBreak(run,range)){
+          event.preventDefault();
+          run.querySelectorAll("[data-docx-caret-placeholder]").forEach(placeholder=>placeholder.remove());
+          range.deleteContents();
+          const insertedText=document.createTextNode(event.data);
+          range.insertNode(insertedText);
+          range.setStartAfter(insertedText);
+          range.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          run.dispatchEvent(new Event("input",{bubbles:true}));
+          return;
+        }
+      }
+    });
+    $("#chapters").addEventListener("paste",event=>{
+      const state=chapterWordPreviewState;
+      const run=event.target.closest?.(".chapter-word-edit-run")||chapterWordRunAtSelection(state);
+      if(!state?.editing||!event.clipboardData)return;
+      const text=event.clipboardData.getData("text/plain");
+      if(state.selectAllActive){
+        event.preventDefault();
+        chapterWordReplaceWholeDocument(state,text);
+        return;
+      }
+      if(!run)return;
+      const selection=window.getSelection();
+      if(!selection?.rangeCount)return;
+      const range=selection.getRangeAt(0);
+      if(!run.contains(range.commonAncestorContainer)&&range.commonAncestorContainer!==run)return;
+      event.preventDefault();
+      state.pendingEdit={
+        span:run,
+        before:chapterWordReadEditableRunText(run),
+        selectionBefore:chapterWordCaptureRunSelection(run),
+        inputType:"insertFromPaste",
+        time:Date.now()
+      };
+      range.deleteContents();
+      const fragment=document.createDocumentFragment();
+      const lines=text.replace(/\r\n?/g,"\n").split("\n");
+      lines.forEach((line,index)=>{
+        if(line)fragment.append(document.createTextNode(line));
+        if(index<lines.length-1){
+          const lineBreak=document.createElement("br");
+          lineBreak.dataset.docxLineBreak="";
+          fragment.append(lineBreak);
+        }
+      });
+      const lastNode=fragment.lastChild;
+      range.insertNode(fragment);
+      if(lastNode){
+        range.setStartAfter(lastNode);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      run.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    $("#chapters").addEventListener("mousedown",event=>{
+      if(event.target.closest("[data-word-format]"))event.preventDefault();
+    });
+    $("#chapters").addEventListener("change",event=>{
+      const state=chapterWordPreviewState;
+      if(!state?.editing)return;
+      if(event.target.matches(".chapter-word-font-family")){
+        const family=event.target.value;
+        if(family)chapterWordApplySelectedFormat("fontFamily",family);
+      }
+    });
+    $("#chapters").addEventListener("keydown",event=>{
+      const state=chapterWordPreviewState;
+      if(!state?.editing)return;
+      const inPreview=state.page.contains(event.target)||$("#chapter-word-editor-tools")?.contains(event.target);
+      if(!inPreview)return;
+      const key=event.key.toLowerCase();
+      const isShortcutKey=letter=>key===letter||event.code===`Key${letter.toUpperCase()}`;
+      if(event.key==="Enter"&&!event.isComposing&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&state.page.contains(event.target)){
+        if(state.selectAllActive){
+          event.preventDefault();
+          chapterWordReplaceWholeDocument(state,"\n");
+          return;
+        }
+        const run=event.target.closest?.(".chapter-word-edit-run")||chapterWordRunAtSelection(state);
+        const selection=window.getSelection();
+        const range=selection?.rangeCount?selection.getRangeAt(0):null;
+        if(run&&range&&chapterWordPlaceRangeInRun(state,selection,range,run)){
+          event.preventDefault();
+          if(!chapterWordInsertParagraph(state,run,selection,range)){
+            chapterWordInsertLineBreak(state,run,selection,range);
+          }
+        }
+      }else if((event.ctrlKey||event.metaKey)&&isShortcutKey("a")&&state.page.contains(event.target)){
+        event.preventDefault();
+        const range=document.createRange();
+        range.selectNodeContents(state.page);
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        state.savedSelection=range.cloneRange();
+        state.selectAllActive=true;
+        chapterWordUpdateFormatControls(state);
+      }else if((event.ctrlKey||event.metaKey)&&isShortcutKey("z")){
+        event.preventDefault();
+        chapterWordUndoRedo(!event.shiftKey);
+      }else if((event.ctrlKey||event.metaKey)&&isShortcutKey("y")){
+        event.preventDefault();
+        chapterWordUndoRedo(false);
+      }else if((event.ctrlKey||event.metaKey)&&(isShortcutKey("b")||isShortcutKey("i"))){
+        event.preventDefault();
+        chapterWordApplySelectedFormat(isShortcutKey("b")?"bold":"italic");
+      }
+    });
+    document.addEventListener("selectionchange",()=>{
+      const state=chapterWordPreviewState;
+      const selection=window.getSelection();
+      if(!state?.editing||!selection?.rangeCount)return;
+      const range=selection.getRangeAt(0);
+      if(!state.page.contains(range.startContainer)||!state.page.contains(range.endContainer))return;
+      if(state.selectAllActive&&!(
+        range.startContainer===state.page&&range.startOffset===0&&
+        range.endContainer===state.page&&range.endOffset===state.page.childNodes.length
+      ))state.selectAllActive=false;
+      state.savedSelection=range.cloneRange();
+      chapterWordUpdateFormatControls(state);
+    });
     function renderChapters() {
-      if (!data) return;
+      if (!data) {
+        $("#chapter-editor").hidden=true;
+        return;
+      }
+      if(chapterWordPreviewState?.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขหรือไม่?"))return;
+      chapterWordPreviewState=null;
+      chapterWordPreviewFileId=null;
       if(chapterPageReflowTimer){
         clearTimeout(chapterPageReflowTimer);
         chapterPageReflowTimer=0;
         chapterPendingReflowFromPage=0;
       }
       cancelSpellingScan();
+      renderChapterWordArchive();
+      if(!legacyChapterWriterEnabled){
+        $("#chapter-editor").replaceChildren();
+        $("#chapter-editor").hidden=true;
+        return;
+      }
       if (!data.chapters.some(chapter => chapter.id === activeChapterId)) activeChapterId = data.chapters[0]?.id || null;
       $("#chapter-count").textContent = `${data.chapters.length} ตอน`;
       $("#chapter-list").innerHTML = data.chapters.length ? data.chapters.map((chapter,index) => `
@@ -5924,7 +9141,7 @@
         <div class="chapter-format-toolbar" role="toolbar" aria-label="เครื่องมือจัดรูปแบบข้อความ">
           <div class="chapter-format-controls">
             <div class="chapter-format-font-control"><select id="chapter-font-family" aria-label="เลือกแบบอักษร">
-              <option value="">ฟอนต์หลากหลาย</option><option value="default">ธีมเดิม</option><option value="Sarabun">Sarabun</option><option value="Noto Sans Thai">Noto Sans Thai</option><option value="Leelawadee UI">Leelawadee UI</option><option value="Arial">Arial</option><option value="Cordia New">Cordia New</option>
+              <option value="Sarabun">Sarabun</option><option value="Noto Sans Thai">Noto Sans Thai</option><option value="Leelawadee UI">Leelawadee UI</option><option value="Arial">Arial</option><option value="Aptos">Aptos</option><option value="Calibri">Calibri</option><option value="Times New Roman">Times New Roman</option><option value="Tahoma">Tahoma</option><option value="Verdana">Verdana</option><option value="Georgia">Georgia</option><option value="Cordia New">Cordia New</option><option value="TH Sarabun New">TH Sarabun New</option><option value="TH SarabunPSK">TH SarabunPSK</option><option value="Angsana New">Angsana New</option><option value="Browallia New">Browallia New</option>
             </select></div>
             <div class="chapter-format-size-control"><select id="chapter-font-size" aria-label="ขนาดตัวอักษร (pt)">
               <option value="">—</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="10.5">10.5</option><option value="11">11</option><option value="12" selected>12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="22">22</option><option value="24">24</option><option value="26">26</option><option value="28">28</option><option value="36">36</option><option value="48">48</option><option value="72">72</option>
@@ -6301,6 +9518,120 @@
       }
       return html+escapeHTML(text.slice(cursor));
     }
+    function chapterClipboardHtml(text,ranges) {
+      const content=renderChapterFormattedText(text,ranges)
+        .replace(/\t/g,"&#9;")
+        .replace(/ {2,}/g,spaces=>"&nbsp;".repeat(spaces.length))
+        .replace(/\n/g,"<br>");
+      return `<html><head><meta charset="utf-8"></head><body><div style="font-family:&quot;Leelawadee UI&quot;,sans-serif;font-size:12pt;white-space:pre-wrap">${content}</div></body></html>`;
+    }
+    function chapterClipboardFontFamily(value) {
+      if(!value)return null;
+      const names=String(value).split(",");
+      for(const name of names){
+        const candidate=name.trim().replace(/^["']|["']$/g,"");
+        const match=[...chapterFontFamilyOptions].find(family=>family.toLocaleLowerCase()===candidate.toLocaleLowerCase());
+        if(match)return match;
+      }
+      return null;
+    }
+    function chapterClipboardFontSize(value,parentSize=16) {
+      const match=String(value||"").trim().match(/^([0-9]+(?:\.[0-9]+)?)(px|pt|em|rem|%)?$/i);
+      if(!match)return null;
+      const amount=Number(match[1]);
+      const unit=(match[2]||"px").toLowerCase();
+      const pixels=unit==="pt"?amount*4/3:
+        unit==="em"?amount*parentSize:
+        unit==="rem"?amount*16:
+        unit==="%"?amount*parentSize/100:amount;
+      return isValidChapterFontSizePixels(pixels)?pixels:null;
+    }
+    function parseChapterClipboardHtml(html) {
+      const documentCopy=new DOMParser().parseFromString(html,"text/html");
+      const text="";
+      const ranges=[];
+      let output=text;
+      const blockTags=new Set(["ADDRESS","ARTICLE","BLOCKQUOTE","DD","DIV","DL","DT","H1","H2","H3","H4","H5","H6","LI","OL","P","PRE","SECTION","TABLE","TBODY","TD","TFOOT","TH","THEAD","TR","UL"]);
+      const ignoredTags=new Set(["SCRIPT","STYLE","META","LINK","HEAD","TITLE","XML"]);
+      let hasTextBlock=false;
+      const addText=(value,format)=>{
+        const normalized=value.replace(/\u00a0/g," ");
+        if(!normalized)return;
+        const start=output.length;
+        output+=normalized;
+        if(Object.keys(format).length)ranges.push({start,end:output.length,...format});
+      };
+      const appendNode=(node,inherited={})=>{
+        if(node.nodeType===Node.TEXT_NODE){
+          const value=node.nodeValue||"";
+          const previous=node.previousElementSibling;
+          const next=node.nextElementSibling;
+          if(!value.trim()&&((previous&&blockTags.has(previous.tagName))||(next&&blockTags.has(next.tagName))||
+            previous?.tagName==="BR"||next?.tagName==="BR"))return;
+          addText(value,inherited);
+          return;
+        }
+        if(node.nodeType!==Node.ELEMENT_NODE)return;
+        const tag=node.tagName.toUpperCase();
+        if(ignoredTags.has(tag))return;
+        const isBlock=blockTags.has(tag);
+        const startsTextBlock=isBlock&&![...node.children].some(child=>blockTags.has(child.tagName.toUpperCase()));
+        if(startsTextBlock){
+          if(hasTextBlock)addText("\n",inherited);
+          hasTextBlock=true;
+        }
+        const format={...inherited};
+        const style=node.style;
+        const fontFamily=chapterClipboardFontFamily(style.fontFamily||style.getPropertyValue("mso-bidi-font-family")||style.getPropertyValue("mso-ascii-font-family")||node.getAttribute("face"));
+        if(fontFamily)format.fontFamily=fontFamily;
+        const fontSize=chapterClipboardFontSize(style.fontSize||style.getPropertyValue("mso-bidi-font-size")||style.getPropertyValue("mso-ascii-font-size"),inherited.fontSize||16);
+        if(fontSize)format.fontSize=fontSize;
+        else if(tag==="FONT"){
+          const legacySizes={1:8,2:10,3:12,4:14,5:18,6:24,7:36};
+          const pointSize=legacySizes[node.getAttribute("size")];
+          if(pointSize)format.fontSize=chapterFontSizeToPixels(pointSize);
+        }
+        const weight=style.fontWeight||style.getPropertyValue("mso-bidi-font-weight");
+        if(["B","STRONG"].includes(tag)||weight==="bold"||weight==="bolder"||Number.parseInt(weight,10)>=600)format.bold=true;
+        else if(weight==="normal"||Number(weight)===400)delete format.bold;
+        const fontStyle=style.fontStyle;
+        if(["I","EM"].includes(tag)||fontStyle==="italic"||fontStyle==="oblique")format.italic=true;
+        else if(fontStyle==="normal")delete format.italic;
+        if(tag==="BR"){
+          addText("\n",inherited);
+          return;
+        }
+        for(const child of node.childNodes)appendNode(child,format);
+      };
+      for(const child of documentCopy.body.childNodes)appendNode(child,{});
+      return {
+        text:output,
+        ranges:normalizeChapterContentFormatting(ranges,output.length)
+      };
+    }
+    function applyChapterPastedFormatting(start,end,pastedRanges,textLength) {
+      const boundaries=[start,end];
+      chapterContentFormatting.forEach(range=>boundaries.push(range.start,range.end));
+      pastedRanges.forEach(range=>boundaries.push(start+range.start,start+range.end));
+      const points=[...new Set(boundaries)].filter(point=>point>=0&&point<=textLength).sort((left,right)=>left-right);
+      const updated=[];
+      for(let index=0;index<points.length-1;index++){
+        const segmentStart=points[index];
+        const segmentEnd=points[index+1];
+        if(segmentEnd<=segmentStart)continue;
+        const inPaste=segmentStart>=start&&segmentEnd<=end;
+        const format=inPaste
+          ?pastedRanges.find(range=>start+range.start<=segmentStart&&start+range.end>=segmentEnd)
+          :chapterContentFormatting.find(range=>range.start<=segmentStart&&range.end>=segmentEnd);
+        if(format){
+          const style={...format};
+          delete style.start;
+          delete style.end;
+          updated.push({start:segmentStart,end:segmentEnd,...style});
+        }
+      }
+      chapterContentFormatting=normalizeChapterContentFormatting(updated,textLength);
+    }
     function adjustChapterFormattingRangesForEdit(ranges,start,end,insertedLength) {
       const delta=insertedLength-(end-start);
       const adjusted=[];
@@ -6635,11 +9966,13 @@
       const focusEnd=selection?.end??focusStart;
       const chapter=data?.chapters.find(item=>item.id===activeChapterId);
       const pendingEdit=chapterPendingTextEdit;
+      const pastedFormatting=chapterPendingPastedFormatting;
       const hadSpellingHighlights=Boolean($("#chapter-content-highlight .spelling-highlight-mark"));
       const hadSelectionHighlights=chapterSelectAllActive;
       const isSimpleInsertion=pendingEdit?.inputType==="insertText"&&pendingEdit.start===pendingEdit.end&&!pendingEdit.replaceAll;
       let expectedPageText=null;
       chapterPendingTextEdit=null;
+      chapterPendingPastedFormatting=null;
       const domContent=getChapterContentEditableText();
       const nextContent=isSimpleInsertion&&typeof event?.data==="string"
         ?source.value.slice(0,pendingEdit.start)+event.data+source.value.slice(pendingEdit.end)
@@ -6664,6 +9997,11 @@
       }
       source.value=nextContent;
       source.dispatchEvent(new Event("input",{bubbles:true}));
+      if(chapter&&pastedFormatting&&pendingEdit){
+        const pasteStart=pendingEdit.start;
+        applyChapterPastedFormatting(pasteStart,pasteStart+insertedLength,pastedFormatting.ranges,source.value.length);
+        chapter.contentFormatting=chapterContentFormatting.map(range=>({...range}));
+      }
       chapterSelectAllActive=false;
       chapterFormattingSelection={start:focusStart,end:focusEnd,pageIndex:0,allPages:false};
       if(event?.isComposing){
@@ -7701,11 +11039,19 @@
       }else chapterPendingTextEdit={...selection,inputType:event.inputType};
     });
     $("#chapter-editor").addEventListener("copy",event=>{
-      if(!chapterSelectAllActive)return;
+      const editor=event.target.closest("#chapter-content-highlight");
       const source=$("#chapter-content");
-      if(!source||!event.clipboardData)return;
+      if(!source||!event.clipboardData||!editor&&!chapterSelectAllActive)return;
+      const selection=chapterSelectAllActive&&chapterFormattingSelection?.allPages
+        ?{start:0,end:source.value.length}
+        :chapterContentEditableSelection();
+      if(!selection||selection.end<=selection.start)return;
       event.preventDefault();
-      event.clipboardData.setData("text/plain",source.value);
+      const text=source.value.slice(selection.start,selection.end);
+      const ranges=chapterContentFormatting.filter(range=>range.end>selection.start&&range.start<selection.end)
+        .map(range=>({...range,start:Math.max(selection.start,range.start)-selection.start,end:Math.min(selection.end,range.end)-selection.start}));
+      event.clipboardData.setData("text/plain",text);
+      event.clipboardData.setData("text/html",chapterClipboardHtml(text,ranges));
     });
     $("#chapter-editor").addEventListener("select",event=>{
       if(event.target.closest("#chapter-content-highlight"))rememberChapterFormattingSelection();
@@ -7731,13 +11077,17 @@
     $("#chapter-editor").addEventListener("paste",event=>{
       const editor=event.target.closest("[data-chapter-page]")||activeChapterContentPage();
       if(!editor||!event.clipboardData)return;
-      event.preventDefault();
       const selection=chapterContentEditableSelection();
       if(!selection)return;
+      const html=event.clipboardData.getData("text/html");
+      const parsed=html?parseChapterClipboardHtml(html):null;
+      const text=parsed?.text||event.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n");
+      event.preventDefault();
       chapterPendingTextEdit={...selection,inputType:"insertFromPaste"};
+      chapterPendingPastedFormatting=parsed?.ranges.length?{ranges:parsed.ranges}:null;
       const range=window.getSelection().getRangeAt(0);
       range.deleteContents();
-      range.insertNode(document.createTextNode(event.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n")));
+      range.insertNode(document.createTextNode(text));
       range.collapse(false);
       const currentSelection=window.getSelection();
       currentSelection.removeAllRanges();
@@ -9499,9 +12849,18 @@
       const project=workspace.projects.find(item=>item.id===deleteNovelDialog.dataset.novelId);
       $("#confirm-delete-novel").disabled=!project||event.target.value!==(project.title||"นิยายไม่มีชื่อ");
     });
-    $("#confirm-delete-novel").addEventListener("click",()=>{
+    $("#confirm-delete-novel").addEventListener("click",async()=>{
       const project=workspace.projects.find(item=>item.id===deleteNovelDialog.dataset.novelId);
       if(!project||$("#delete-novel-confirmation").value!==(project.title||"นิยายไม่มีชื่อ"))return;
+      const confirmButton=$("#confirm-delete-novel");
+      confirmButton.disabled=true;
+      let archiveCleanupError=null;
+      try{
+        await deleteChapterWordArchiveFilesForNovel(project.id);
+      }catch(error){
+        console.error("Could not remove Word archive for deleted novel:",error);
+        archiveCleanupError=error;
+      }
       const deletingActiveProject=data?.id===project.id;
       workspace.projects=workspace.projects.filter(item=>item.id!==project.id);
       if(workspace.activeProjectId===project.id)workspace.activeProjectId=null;
@@ -9511,6 +12870,7 @@
       save();
       if(deletingActiveProject)showPage("library");
       else renderLibrary();
+      if(archiveCleanupError)window.alert(`ลบนิยายแล้ว แต่ลบไฟล์ Word ที่ผูกไว้ไม่สำเร็จ: ${archiveCleanupError.message||"เกิดข้อผิดพลาด"}`);
     });
     $("#novel-form").addEventListener("submit", event => {
       event.preventDefault();
