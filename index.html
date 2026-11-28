@@ -621,6 +621,7 @@
     .chapter-word-archive-form label { color:var(--muted); font-size:10px; }
     .chapter-word-archive-form input { width:100%; min-width:0; }
     .chapter-word-archive-form .button { width:100%; justify-content:center; }
+    .chapter-word-archive #chapter-word-migrate-local { width:100%; justify-content:center; margin-top:8px; }
     .chapter-word-archive-list { display:grid; gap:8px; margin-top:12px; }
     .chapter-word-file { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px; border:1px solid var(--line); border-radius:8px; background:#222623; }
     .chapter-word-file-name { min-width:0; overflow-wrap:anywhere; color:var(--text); font-size:10px; font-weight:550; }
@@ -1470,6 +1471,8 @@
                   <input id="chapter-word-file" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" aria-label="เลือกไฟล์ Word ที่ต้องการอัปโหลด" hidden required>
                   <button type="button" class="button" id="chapter-word-upload-button" aria-controls="chapter-word-file">อัพโหลดไฟล์</button>
                 </form>
+                <button type="button" class="button" id="chapter-word-connect-drive" hidden>เชื่อมต่อ Google Drive</button>
+                <button type="button" class="button" id="chapter-word-migrate-local" hidden>ซิงก์ไฟล์เดิมขึ้น Google Drive</button>
                 <p class="chapter-word-archive-status" id="chapter-word-archive-status" role="status" aria-live="polite"></p>
                 <div class="chapter-word-archive-list" id="chapter-word-archive-list"><div class="chapter-word-empty">กำลังโหลดคลังไฟล์…</div></div>
               </section>
@@ -2224,8 +2227,13 @@
     calendarMonth.setDate(1);
     let saveTimer;
     let firebaseAuth = null;
+    let firebaseAuthApi = null;
     let firebaseDatabase = null;
     let firebaseDatabaseApi = null;
+    let driveAccessToken = null;
+    let driveTokenUserUid = null;
+    let driveFolderId = null;
+    let driveFolderUserUid = null;
     let authenticatedUser = null;
     let stopWorkspaceListener = null;
     let cloudWriteQueue = Promise.resolve();
@@ -3321,18 +3329,24 @@
       cloudWorkspaceLoaded=true;
       document.body.classList.remove("auth-required");
       $("#auth-gate").hidden=true;
+      if(document.querySelector(".page.active")?.id==="chapters")void renderChapterWordArchive();
     }
     async function handleAuthStateChange(user) {
       const generation=++authGeneration;
       if(authenticatedUser?.uid!==user?.uid){
         cloudWorkspaceLoaded=false;
         lastCloudWorkspace=null;
+        driveAccessToken=null;
+        driveTokenUserUid=null;
+        driveFolderId=null;
+        driveFolderUserUid=null;
       }
       if(stopWorkspaceListener){
         stopWorkspaceListener();
         stopWorkspaceListener=null;
       }
       authenticatedUser=user;
+      updateChapterWordDriveButton();
       if(!user){
         document.body.classList.add("auth-required");
         cloudWorkspaceLoaded=false;
@@ -3340,6 +3354,7 @@
         $("#account-name").textContent="ยังไม่ได้เข้าสู่ระบบ";
         $("#account-avatar").textContent="?";
         $("#signout-button").hidden=true;
+        updateChapterWordDriveButton();
         updateAuthGate("เข้าสู่ระบบด้วย Google เพื่อซิงก์ข้อมูลนิยายข้ามอุปกรณ์",{allowSignin:true});
         return;
       }
@@ -3347,6 +3362,7 @@
       $("#account-name").textContent=user.email||accountName;
       $("#account-avatar").textContent=accountName.slice(0,1).toUpperCase();
       $("#signout-button").hidden=false;
+      updateChapterWordDriveButton();
       updateAuthGate("กำลังโหลดข้อมูลของบัญชี...");
       try{
         await loadSignedInWorkspace(user,generation);
@@ -3405,6 +3421,7 @@
           import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
           import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js")
         ]);
+        firebaseAuthApi=authApi;
         firebaseDatabaseApi=databaseApi;
         const app=appApi.initializeApp(config);
         firebaseAuth=authApi.getAuth(app);
@@ -3422,6 +3439,40 @@
             updateAuthGate(error?.code==="auth/popup-blocked"
               ? "เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาต popup แล้วลองอีกครั้ง"
               : `เข้าสู่ระบบไม่สำเร็จ: ${error?.message||"กรุณาลองอีกครั้ง"}`,{error:true,allowSignin:true});
+          }
+        });
+        $("#chapter-word-connect-drive").addEventListener("click",async event=>{
+          const button=event.currentTarget;
+          if(!authenticatedUser)return;
+          button.disabled=true;
+          button.textContent="กำลังเชื่อมต่อ Google Drive…";
+          const user=authenticatedUser;
+          try{
+            const driveProvider=new authApi.GoogleAuthProvider();
+            driveProvider.addScope(GOOGLE_DRIVE_FILE_SCOPE);
+            driveProvider.setCustomParameters({prompt:"consent"});
+            const credential=await authApi.reauthenticateWithPopup(firebaseAuth,driveProvider);
+            if(authenticatedUser?.uid!==user.uid)throw new Error("บัญชีที่เข้าสู่ระบบเปลี่ยนไป กรุณาลองใหม่");
+            const oauthCredential=authApi.GoogleAuthProvider.credentialFromResult(credential);
+            if(!oauthCredential?.accessToken)throw new Error("Google ไม่ได้ส่งสิทธิ์เข้าถึง Drive กลับมา กรุณาลองเชื่อมต่อใหม่");
+            driveAccessToken=oauthCredential.accessToken;
+            driveTokenUserUid=user.uid;
+            driveFolderId=null;
+            driveFolderUserUid=null;
+            await ensureChapterWordDriveFolder();
+            $("#chapter-word-archive-status").textContent="เชื่อมต่อ Google Drive แล้ว ไฟล์ใหม่และไฟล์ที่ซิงก์จะเปิดได้บนอุปกรณ์อื่น";
+            updateChapterWordDriveButton();
+            await renderChapterWordArchive();
+          }catch(error){
+            driveAccessToken=null;
+            driveTokenUserUid=null;
+            driveFolderId=null;
+            driveFolderUserUid=null;
+            console.error("Google Drive connection failed:",error);
+            $("#chapter-word-archive-status").textContent=`เชื่อมต่อ Google Drive ไม่สำเร็จ: ${error.message||"กรุณาลองอีกครั้ง"}`;
+            updateChapterWordDriveButton();
+          }finally{
+            button.disabled=false;
           }
         });
         const signOutAccount=async()=>{
@@ -6009,7 +6060,7 @@
         transaction.onerror=()=>reject(transaction.error||new Error("ไม่สามารถบันทึกคลังไฟล์ Word ได้"));
       });
     }
-    async function listChapterWordArchiveFiles(novelId) {
+    async function listLocalChapterWordArchiveFiles(novelId) {
       const database=await openChapterWordArchiveDatabase();
       const transaction=database.transaction("files","readonly");
       const done=chapterWordArchiveTransactionDone(transaction);
@@ -6024,21 +6075,343 @@
         left.name.localeCompare(right.name,"th")
       );
     }
-    async function saveChapterWordArchiveFile(record) {
+    async function saveLocalChapterWordArchiveFile(record) {
       const database=await openChapterWordArchiveDatabase();
       const transaction=database.transaction("files","readwrite");
       const done=chapterWordArchiveTransactionDone(transaction);
       transaction.objectStore("files").put(record);
       await done;
     }
-    async function deleteChapterWordArchiveFile(id) {
+    async function deleteLocalChapterWordArchiveFile(id) {
       const database=await openChapterWordArchiveDatabase();
       const transaction=database.transaction("files","readwrite");
       const done=chapterWordArchiveTransactionDone(transaction);
       transaction.objectStore("files").delete(id);
       await done;
     }
+    function chapterWordCloudDatabaseReady() {
+      return Boolean(authenticatedUser&&firebaseDatabaseApi&&firebaseDatabase&&cloudWorkspaceLoaded);
+    }
+    const GOOGLE_DRIVE_API_ROOT="https://www.googleapis.com/drive/v3";
+    const GOOGLE_DRIVE_UPLOAD_ROOT="https://www.googleapis.com/upload/drive/v3";
+    const GOOGLE_DRIVE_FILE_SCOPE="https://www.googleapis.com/auth/drive.file";
+    const GOOGLE_DRIVE_FOLDER_NAME="Fable Word Archive";
+    const GOOGLE_DRIVE_FOLDER_MARKER="fableWordArchive";
+    function chapterWordDriveTokenReady() {
+      return Boolean(authenticatedUser&&driveAccessToken&&driveTokenUserUid===authenticatedUser.uid);
+    }
+    function chapterWordDriveReady() {
+      return Boolean(
+        chapterWordCloudDatabaseReady()&&
+        chapterWordDriveTokenReady()&&
+        driveFolderId&&
+        driveFolderUserUid===authenticatedUser.uid
+      );
+    }
+    function chapterWordDriveSetupMessage() {
+      if(!authenticatedUser)return "เข้าสู่ระบบด้วยบัญชี Google เพื่อซิงก์ไฟล์ Word";
+      if(!firebaseDatabaseApi||!firebaseDatabase||!cloudWorkspaceLoaded)return "กำลังเชื่อมต่อคลังไฟล์บนคลาวด์…";
+      if(!chapterWordDriveTokenReady())return "กด “เชื่อมต่อ Google Drive” เพื่ออนุญาตให้ Fable จัดการไฟล์ของแอป";
+      if(!driveFolderId||driveFolderUserUid!==authenticatedUser.uid)return "ยังไม่ได้เตรียมโฟลเดอร์ Google Drive กรุณาเชื่อมต่ออีกครั้ง";
+      return "";
+    }
+    function updateChapterWordDriveButton() {
+      const button=$("#chapter-word-connect-drive");
+      if(!button)return;
+      button.hidden=!authenticatedUser;
+      button.textContent=chapterWordDriveReady()?"เชื่อมต่อ Google Drive แล้ว":"เชื่อมต่อ Google Drive";
+      button.setAttribute("aria-pressed",String(chapterWordDriveReady()));
+    }
+    function chapterWordCloudPathSegment(value) {
+      return encodeURIComponent(String(value)).replace(/\./g,"%2E");
+    }
+    function chapterWordCloudMetadataRef(novelId,fileId) {
+      const base=`users/${authenticatedUser.uid}/wordArchive/${chapterWordCloudPathSegment(novelId)}`;
+      return firebaseDatabaseApi.ref(firebaseDatabase,fileId?`${base}/${chapterWordCloudPathSegment(fileId)}`:base);
+    }
+    function chapterWordCloudMetadataFromValue(novelId,fileId,value) {
+      if(!value||value.id!==fileId||value.novelId!==novelId||
+        typeof value.name!=="string"||typeof value.type!=="string"||
+        !Number.isFinite(value.size)||value.size<0||
+        !Number.isFinite(value.createdAt)||typeof value.driveFileId!=="string"||!value.driveFileId){
+        throw new Error("ข้อมูลไฟล์ Word ในรายการ Google Drive ไม่ถูกต้อง");
+      }
+      return {...value,blob:null,cloudSynced:true};
+    }
+    async function chapterWordDriveRequest(url,options={}) {
+      if(!chapterWordDriveTokenReady())throw new Error(chapterWordDriveSetupMessage());
+      const headers=new Headers(options.headers||{});
+      headers.set("Authorization",`Bearer ${driveAccessToken}`);
+      const response=await fetch(url,{...options,headers});
+      if(response.status===401){
+        driveAccessToken=null;
+        driveTokenUserUid=null;
+        driveFolderId=null;
+        driveFolderUserUid=null;
+        updateChapterWordDriveButton();
+        const error=new Error("สิทธิ์ Google Drive หมดอายุ กรุณากด “เชื่อมต่อ Google Drive” แล้วลองอีกครั้ง");
+        error.status=response.status;
+        throw error;
+      }
+      if(!response.ok){
+        let detail=response.statusText||"เกิดข้อผิดพลาด";
+        const body=await response.text();
+        if(body){
+          try{detail=JSON.parse(body).error?.message||body;}
+          catch{detail=body;}
+        }
+        const error=new Error(`Google Drive API: ${detail} (HTTP ${response.status})`);
+        error.status=response.status;
+        throw error;
+      }
+      return response;
+    }
+    async function ensureChapterWordDriveFolder() {
+      if(!chapterWordDriveTokenReady())throw new Error(chapterWordDriveSetupMessage());
+      if(driveFolderId&&driveFolderUserUid===authenticatedUser.uid)return driveFolderId;
+      const query=new URLSearchParams({
+        q:`mimeType = 'application/vnd.google-apps.folder' and trashed = false and appProperties has { key='${GOOGLE_DRIVE_FOLDER_MARKER}' and value='1' }`,
+        fields:"files(id,name,mimeType,appProperties)",
+        pageSize:"100"
+      });
+      const listResponse=await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files?${query}`);
+      const result=await listResponse.json();
+      if(!Array.isArray(result.files))throw new Error("Google Drive ไม่ส่งรายการโฟลเดอร์กลับมา");
+      let folder=result.files.find(file=>
+        file.mimeType==="application/vnd.google-apps.folder"&&
+        file.appProperties?.[GOOGLE_DRIVE_FOLDER_MARKER]==="1"
+      );
+      if(!folder){
+        const createResponse=await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files?fields=id,name,mimeType`,{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({
+            name:GOOGLE_DRIVE_FOLDER_NAME,
+            mimeType:"application/vnd.google-apps.folder",
+            appProperties:{[GOOGLE_DRIVE_FOLDER_MARKER]:"1"}
+          })
+        });
+        folder=await createResponse.json();
+      }
+      if(typeof folder.id!=="string"||!folder.id)throw new Error("สร้างหรือค้นหาโฟลเดอร์ Fable ใน Google Drive ไม่สำเร็จ");
+      driveFolderId=folder.id;
+      driveFolderUserUid=authenticatedUser.uid;
+      updateChapterWordDriveButton();
+      return folder.id;
+    }
+    async function uploadChapterWordFileToDrive(record,current=null) {
+      const folderId=await ensureChapterWordDriveFolder();
+      const driveFileId=current?.driveFileId||record.driveFileId||"";
+      const query=new URLSearchParams({uploadType:"resumable",fields:"id,name,mimeType,size,modifiedTime"});
+      const url=driveFileId
+        ?`${GOOGLE_DRIVE_UPLOAD_ROOT}/files/${encodeURIComponent(driveFileId)}?${query}`
+        :`${GOOGLE_DRIVE_UPLOAD_ROOT}/files?${query}`;
+      const contentType=record.type||record.blob.type||"application/octet-stream";
+      const initiation=await chapterWordDriveRequest(url,{
+        method:driveFileId?"PATCH":"POST",
+        headers:{
+          "Content-Type":"application/json; charset=UTF-8",
+          "X-Upload-Content-Type":contentType,
+          "X-Upload-Content-Length":String(record.blob.size)
+        },
+        body:JSON.stringify({
+          name:record.name,
+          ...(driveFileId?{}:{
+            parents:[folderId],
+            appProperties:{fableWordFile:"1"}
+          })
+        })
+      });
+      const uploadUrl=initiation.headers.get("Location");
+      if(!uploadUrl)throw new Error("Google Drive ไม่ได้ส่ง URL สำหรับอัปโหลดไฟล์กลับมา");
+      const uploadResponse=await chapterWordDriveRequest(uploadUrl,{
+        method:"PUT",
+        headers:{"Content-Type":contentType},
+        body:record.blob
+      });
+      const uploaded=await uploadResponse.json();
+      const uploadedId=uploaded.id||driveFileId;
+      if(!uploadedId)throw new Error("Google Drive อัปโหลดเสร็จแล้วแต่ไม่ส่งรหัสไฟล์กลับมา");
+      return {driveFileId:uploadedId,folderId};
+    }
+    async function downloadChapterWordFileFromDrive(driveFileId) {
+      const response=await chapterWordDriveRequest(
+        `${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}?alt=media`
+      );
+      return response.blob();
+    }
+    async function renameChapterWordDriveFile(driveFileId,name) {
+      await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}?fields=id,name`,{
+        method:"PATCH",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name})
+      });
+    }
+    async function deleteChapterWordDriveFile(driveFileId) {
+      try{
+        await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}`,{
+          method:"DELETE"
+        });
+      }catch(error){
+        if(error.status!==404)throw error;
+      }
+    }
+    async function listChapterWordArchiveFiles(novelId) {
+      const localFiles=(await listLocalChapterWordArchiveFiles(novelId))
+        .map(file=>({...file,cloudSynced:false}));
+      if(!chapterWordCloudDatabaseReady())return localFiles;
+      try{
+        const snapshot=await firebaseDatabaseApi.get(chapterWordCloudMetadataRef(novelId));
+        if(!snapshot.exists())return localFiles;
+        const value=snapshot.val();
+        if(!value||typeof value!=="object"||Array.isArray(value)){
+          throw new Error("รายการไฟล์ Word ในบัญชี Google มีรูปแบบไม่ถูกต้อง");
+        }
+        const localById=new Map(localFiles.map(file=>[file.id,file]));
+        const cloudFiles=Object.entries(value).map(([fileId,metadata])=>{
+          const cloudFile=chapterWordCloudMetadataFromValue(novelId,fileId,metadata);
+          const localFile=localById.get(fileId);
+          return {
+            ...cloudFile,
+            blob:localFile?.blob||null,
+            cloudPendingSync:Boolean(localFile?.cloudPendingSync),
+            cloudSynced:!localFile?.cloudPendingSync
+          };
+        });
+        const cloudIds=new Set(cloudFiles.map(file=>file.id));
+        return [...cloudFiles,...localFiles.filter(file=>!cloudIds.has(file.id))]
+          .sort((left,right)=>right.createdAt-left.createdAt||left.name.localeCompare(right.name,"th"));
+      }catch(error){
+        console.error("Could not load cloud chapter Word archive:",error);
+        const status=$("#chapter-word-archive-status");
+        if(status)status.textContent=`เชื่อมรายการไฟล์ในบัญชี Google ไม่สำเร็จ กำลังแสดงไฟล์ในเครื่อง: ${error.message||"ลองรีเฟรชหน้า"}`;
+        return localFiles;
+      }
+    }
+    async function saveChapterWordArchiveFile(record,{uploadBlob=true}={}) {
+      const hasBlob=record.blob instanceof Blob;
+      if(hasBlob)await saveLocalChapterWordArchiveFile({...record,cloudPendingSync:true});
+      if(!chapterWordCloudDatabaseReady())return {cloudSynced:false};
+      const metadataRef=chapterWordCloudMetadataRef(record.novelId,record.id);
+      if(!uploadBlob||!hasBlob){
+        const currentSnapshot=await firebaseDatabaseApi.get(metadataRef);
+        if(!currentSnapshot.exists())return {cloudSynced:false};
+        const current=chapterWordCloudMetadataFromValue(record.novelId,record.id,currentSnapshot.val());
+        await renameChapterWordDriveFile(current.driveFileId,record.name);
+        await firebaseDatabaseApi.set(metadataRef,{
+          id:current.id,
+          novelId:current.novelId,
+          name:record.name,
+          type:record.type||current.type,
+          size:Number.isFinite(record.size)?record.size:current.size,
+          createdAt:current.createdAt,
+          driveFileId:current.driveFileId,
+          updatedAt:Date.now()
+        });
+        let cacheWarning=null;
+        if(hasBlob){
+          try{await saveLocalChapterWordArchiveFile({...record,cloudPendingSync:false,cloudSynced:true});}
+          catch(error){
+            console.error("Could not update the local Word sync marker:",error);
+            cacheWarning=error;
+          }
+        }
+        return {cloudSynced:true,cacheWarning};
+      }
+      if(!chapterWordDriveReady())return {cloudSynced:false};
+      if(record.blob.size>MAX_CHAPTER_WORD_FILE_SIZE){
+        throw new Error("ไฟล์ Word มีขนาดเกินขีดจำกัด 100 MB");
+      }
+      const currentSnapshot=await firebaseDatabaseApi.get(metadataRef);
+      const current=currentSnapshot.exists()
+        ?chapterWordCloudMetadataFromValue(record.novelId,record.id,currentSnapshot.val())
+        :null;
+      const uploaded=await uploadChapterWordFileToDrive(record,current);
+      const metadata={
+        id:record.id,
+        novelId:record.novelId,
+        name:record.name,
+        type:record.type||record.blob.type||"application/octet-stream",
+        size:record.blob.size,
+        createdAt:record.createdAt,
+        driveFileId:uploaded.driveFileId,
+        updatedAt:Date.now()
+      };
+      try{
+        await firebaseDatabaseApi.set(metadataRef,metadata);
+      }catch(error){
+        if(!current){
+          let cleanupError=null;
+          try{await deleteChapterWordDriveFile(uploaded.driveFileId);}
+          catch(errorDuringCleanup){
+            cleanupError=errorDuringCleanup;
+            console.error("Could not remove an unlinked Drive upload:",cleanupError);
+          }
+          if(cleanupError){
+            throw new Error(
+              `บันทึกรายการไฟล์ไม่สำเร็จ (${error.message||"เกิดข้อผิดพลาด"}) และลบไฟล์ที่อัปโหลดไม่สำเร็จ (${cleanupError.message||"เกิดข้อผิดพลาด"})`
+            );
+          }
+        }
+        throw error;
+      }
+      let cacheWarning=null;
+      try{await saveLocalChapterWordArchiveFile({...record,cloudPendingSync:false,cloudSynced:true});}
+      catch(error){
+        console.error("Could not update the local Word sync marker:",error);
+        cacheWarning=error;
+      }
+      return {cloudSynced:true,cacheWarning};
+    }
+    async function loadChapterWordArchiveFile(novelId,fileId) {
+      const files=await listChapterWordArchiveFiles(novelId);
+      const file=files.find(item=>item.id===fileId);
+      if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+      if(file.blob instanceof Blob)return file;
+      if(!file.cloudSynced)throw new Error("ไม่พบข้อมูลไฟล์ในเบราว์เซอร์");
+      if(!chapterWordDriveReady())throw new Error(chapterWordDriveSetupMessage());
+      const blob=await downloadChapterWordFileFromDrive(file.driveFileId);
+      const loadedFile={...file,blob,cloudSynced:true,cloudPendingSync:false};
+      let cacheWarning=null;
+      try{
+        await saveLocalChapterWordArchiveFile(loadedFile);
+      }catch(error){
+        console.error("Could not cache downloaded chapter Word file:",error);
+        cacheWarning=error;
+      }
+      return {...loadedFile,cacheWarning};
+    }
+    async function deleteChapterWordArchiveFile(id,novelId) {
+      if(chapterWordCloudDatabaseReady()){
+        const metadataRef=chapterWordCloudMetadataRef(novelId,id);
+        const snapshot=await firebaseDatabaseApi.get(metadataRef);
+        if(snapshot.exists()){
+          if(!chapterWordDriveReady())throw new Error(chapterWordDriveSetupMessage());
+          const cloudFile=chapterWordCloudMetadataFromValue(novelId,id,snapshot.val());
+          await deleteChapterWordDriveFile(cloudFile.driveFileId);
+          await firebaseDatabaseApi.remove(metadataRef);
+        }
+      }
+      await deleteLocalChapterWordArchiveFile(id);
+    }
     async function deleteChapterWordArchiveFilesForNovel(novelId) {
+      if(chapterWordCloudDatabaseReady()){
+        const metadataRef=chapterWordCloudMetadataRef(novelId);
+        const snapshot=await firebaseDatabaseApi.get(metadataRef);
+        if(snapshot.exists()){
+          const value=snapshot.val();
+          if(!value||typeof value!=="object"||Array.isArray(value)){
+            throw new Error("รายการไฟล์ Word บนคลาวด์มีรูปแบบไม่ถูกต้อง");
+          }
+          const cloudFiles=Object.entries(value)
+            .map(([fileId,metadata])=>chapterWordCloudMetadataFromValue(novelId,fileId,metadata));
+          if(cloudFiles.length&&!chapterWordDriveReady()){
+            throw new Error(chapterWordDriveSetupMessage());
+          }
+          await Promise.all(cloudFiles.map(file=>deleteChapterWordDriveFile(file.driveFileId)));
+          await firebaseDatabaseApi.remove(metadataRef);
+        }
+      }
       const database=await openChapterWordArchiveDatabase();
       const transaction=database.transaction("files","readwrite");
       const done=chapterWordArchiveTransactionDone(transaction);
@@ -6057,6 +6430,7 @@
       if(size<1024*1024)return `${(size/1024).toFixed(1)} KB`;
       return `${(size/1024/1024).toFixed(1)} MB`;
     }
+    const MAX_CHAPTER_WORD_FILE_SIZE=100*1024*1024;
     function createChapterWordArchiveId() {
       return typeof crypto.randomUUID==="function"?crypto.randomUUID():`word-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     }
@@ -8400,8 +8774,12 @@
           createdAt:state.file.createdAt,
           blob
         };
-        await saveChapterWordArchiveFile(record);
-        state.file=record;
+        const syncResult=await saveChapterWordArchiveFile(record);
+        state.file={
+          ...record,
+          cloudSynced:syncResult.cloudSynced,
+          cloudPendingSync:!syncResult.cloudSynced||Boolean(syncResult.cacheWarning)
+        };
         state.blob=blob;
         state.page=rendered.page;
         state.xml=rendered.xml;
@@ -8418,11 +8796,14 @@
         const stage=$("#chapter-word-preview-stage");
         if(stage)stage.replaceChildren(rendered.page);
         chapterWordSetPreviewEditing(state,false);
-        if(status)status.textContent="บันทึกทับไฟล์เดิมในคลังแล้ว";
+        if(status)status.textContent=syncResult.cloudSynced
+          ?`บันทึกและซิงก์ไฟล์ไปยัง Google Drive แล้ว${syncResult.cacheWarning?" แต่บันทึกสถานะสำเนาในเครื่องไม่สำเร็จ":""}`
+          :"บันทึกไฟล์ในเบราว์เซอร์นี้แล้ว · ไฟล์ยังไม่ซิงก์ข้ามอุปกรณ์";
         await renderChapterWordArchive();
       }catch(error){
         if(saveButton)saveButton.disabled=false;
         if(status)status.textContent=error.message||"บันทึกไฟล์ Word ไม่สำเร็จ";
+        await renderChapterWordArchive();
         throw error;
       }
     }
@@ -8571,9 +8952,11 @@
     async function renderChapterWordArchive() {
       const list=$("#chapter-word-archive-list");
       const status=$("#chapter-word-archive-status");
+      const migrateButton=$("#chapter-word-migrate-local");
       if(!list)return;
       if(!data){
         list.innerHTML=`<div class="chapter-word-empty">เลือกนิยายก่อนเพื่อเก็บไฟล์ Word</div>`;
+        if(migrateButton)migrateButton.hidden=true;
         return;
       }
       const novelId=data.id;
@@ -8581,6 +8964,18 @@
       try{
         const files=await listChapterWordArchiveFiles(novelId);
         if(!list.isConnected||data?.id!==novelId)return;
+        if(status&&chapterWordDriveReady()&&/^(กำลังเชื่อมต่อคลังไฟล์บนคลาวด์|กด “เชื่อมต่อ Google Drive”|ยังไม่ได้เตรียมโฟลเดอร์)/.test(status.textContent)){
+          status.textContent="";
+        }
+        updateChapterWordDriveButton();
+        const pendingFiles=files.filter(file=>!file.cloudSynced&&file.blob instanceof Blob);
+        if(migrateButton){
+          migrateButton.hidden=!pendingFiles.length||!chapterWordDriveReady();
+          migrateButton.textContent=`ซิงก์ไฟล์เดิมขึ้น Google Drive (${pendingFiles.length})`;
+        }
+        if(status&&!chapterWordDriveReady()&&!status.textContent){
+          status.textContent=chapterWordDriveSetupMessage();
+        }
         if(!files.length){
           list.innerHTML=`<div class="chapter-word-empty">ยังไม่มีไฟล์ Word เพิ่มไฟล์ด้านบนเพื่อเริ่มต้น</div>`;
           return;
@@ -8590,7 +8985,7 @@
             ${/\.docx$/i.test(file.name)
               ?`<button type="button" class="chapter-word-file-name chapter-word-file-open" data-open-chapter-word-file="${escapeHTML(file.id)}" aria-label="เปิดตัวอย่าง ${escapeHTML(file.name)}" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</button>`
               :`<div class="chapter-word-file-name" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</div>`}
-            <div class="chapter-word-file-meta">${formatChapterWordFileSize(file.size)} · ${new Date(file.createdAt).toLocaleDateString("th-TH")}</div>
+            <div class="chapter-word-file-meta">${formatChapterWordFileSize(file.size)} · ${new Date(file.createdAt).toLocaleDateString("th-TH")} · ${file.cloudSynced?"ซิงก์แล้ว":"อยู่ในเครื่องนี้"}</div>
             <div class="chapter-word-file-actions">
               <button type="button" class="button" data-rename-chapter-word-file="${escapeHTML(file.id)}">แก้ไขชื่อ</button>
               <button type="button" class="button delete-button" data-delete-chapter-word-file="${escapeHTML(file.id)}" aria-label="ลบ ${escapeHTML(file.name)}">ลบ</button>
@@ -8663,7 +9058,7 @@
         const file=files.find(item=>item.id===fileId);
         if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
         const renamedFile={...file,name:`${newName}${chapterWordRenameExtension}`};
-        await saveChapterWordArchiveFile(renamedFile);
+        const syncResult=await saveChapterWordArchiveFile(renamedFile,{uploadBlob:false});
         if(chapterWordPreviewState?.file.id===file.id){
           chapterWordPreviewState.file=renamedFile;
           const title=$("#chapter-word-preview-title");
@@ -8671,7 +9066,7 @@
           const readerTitle=$("#chapter-editor .chapter-word-reader-toolbar strong");
           if(readerTitle)readerTitle.textContent=renamedFile.name;
         }
-        status.textContent=`เปลี่ยนชื่อไฟล์เป็น ${renamedFile.name} แล้ว`;
+        status.textContent=`เปลี่ยนชื่อไฟล์เป็น ${renamedFile.name} แล้ว${syncResult.cloudSynced?" และซิงก์ไปยังบัญชีแล้ว":" · ยังอยู่ในเบราว์เซอร์นี้เท่านั้น"}`;
         closeChapterWordRenameDialog();
         await renderChapterWordArchive();
       }catch(renameError){
@@ -8679,19 +9074,21 @@
         error.textContent=renameError.message||"เปลี่ยนชื่อไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
         error.hidden=false;
         status.textContent=error.textContent;
+        await renderChapterWordArchive();
       }finally{
         submitButton.disabled=false;
       }
     });
     async function deleteChapterWordFileFromArchive(fileId,isOpenFile) {
       const status=$("#chapter-word-archive-status");
+      const novelId=data?.id;
       try{
         if(isOpenFile){
           chapterWordPreviewState=null;
           chapterWordPreviewFileId=null;
           renderChapters();
         }
-        await deleteChapterWordArchiveFile(fileId);
+        await deleteChapterWordArchiveFile(fileId,novelId);
         status.textContent="ลบไฟล์ออกจากคลังแล้ว";
         await renderChapterWordArchive();
       }catch(error){
@@ -8716,11 +9113,17 @@
         status.textContent="รองรับเฉพาะไฟล์ Word .docx และ .doc";
         return;
       }
+      if(file.size>MAX_CHAPTER_WORD_FILE_SIZE){
+        status.textContent="ไฟล์มีขนาดเกิน 100 MB ซึ่งเกินขนาดสูงสุดที่กำหนดไว้";
+        return;
+      }
       const novelId=data.id;
-      status.textContent="กำลังเก็บไฟล์ในเบราว์เซอร์…";
+      status.textContent=chapterWordDriveReady()
+        ?"กำลังบันทึกไฟล์และซิงก์ไปยัง Google Drive…"
+        :"กำลังเก็บไฟล์ในเบราว์เซอร์…";
       chapterWordUploadButton.disabled=true;
       try{
-        await saveChapterWordArchiveFile({
+        const syncResult=await saveChapterWordArchiveFile({
           id:createChapterWordArchiveId(),
           novelId,
           category:"ทั่วไป",
@@ -8732,15 +9135,54 @@
         });
         if(data?.id!==novelId)return;
         chapterWordFileInput.value="";
-        status.textContent="บันทึกไฟล์แล้ว · มีให้ใช้ได้ในเบราว์เซอร์นี้บนอุปกรณ์นี้";
+        status.textContent=syncResult.cloudSynced
+          ?`บันทึกและซิงก์ไฟล์แล้ว · เปิดได้เมื่อเชื่อม Google Drive บัญชีเดียวกันบนอุปกรณ์อื่น${syncResult.cacheWarning?" แต่บันทึกสถานะสำเนาในเครื่องไม่สำเร็จ":""}`
+          :`บันทึกไฟล์ในเบราว์เซอร์นี้แล้ว · ยังไม่ซิงก์ข้ามอุปกรณ์${chapterWordDriveSetupMessage()?` (${chapterWordDriveSetupMessage()})`:""}`;
         await renderChapterWordArchive();
       }catch(error){
         console.error("Could not save chapter Word file:",error);
         status.textContent=error.name==="QuotaExceededError"
           ?"พื้นที่จัดเก็บของเบราว์เซอร์ไม่พอ ลบไฟล์เก่าหรือลองไฟล์ที่เล็กลง"
-          :error.message||"เก็บไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
+          :`บันทึกหรือซิงก์ไฟล์ไม่สำเร็จ: ${error.message||"กรุณาลองอีกครั้ง"}`;
+        await renderChapterWordArchive();
       }finally{
         chapterWordUploadButton.disabled=false;
+      }
+    });
+    $("#chapter-word-migrate-local").addEventListener("click",async event=>{
+      const button=event.currentTarget;
+      const status=$("#chapter-word-archive-status");
+      const novelId=data?.id;
+      if(!novelId)return;
+      try{
+        const files=await listChapterWordArchiveFiles(novelId);
+        const pendingFiles=files.filter(file=>!file.cloudSynced&&file.blob instanceof Blob);
+        if(!pendingFiles.length){
+          status.textContent="ไม่มีไฟล์ในเครื่องที่ต้องซิงก์";
+          await renderChapterWordArchive();
+          return;
+        }
+        const totalSize=pendingFiles.reduce((sum,file)=>sum+file.size,0);
+        const confirmed=window.confirm(
+          `จะอัปโหลดไฟล์เดิม ${pendingFiles.length} ไฟล์ (${formatChapterWordFileSize(totalSize)}) ไปยังบัญชี Google นี้ ต้องการดำเนินการต่อหรือไม่?`
+        );
+        if(!confirmed)return;
+        if(!chapterWordDriveReady())throw new Error(chapterWordDriveSetupMessage());
+        button.disabled=true;
+        for(let index=0;index<pendingFiles.length;index++){
+          if(data?.id!==novelId)throw new Error("นิยายที่เลือกเปลี่ยนไป กรุณาเปิดนิยายเดิมแล้วลองซิงก์อีกครั้ง");
+          status.textContent=`กำลังซิงก์ไฟล์เดิม ${index+1}/${pendingFiles.length}: ${pendingFiles[index].name}`;
+          const result=await saveChapterWordArchiveFile(pendingFiles[index]);
+          if(!result.cloudSynced)throw new Error(chapterWordDriveSetupMessage()||"ไฟล์ยังไม่ถูกซิงก์");
+        }
+        status.textContent=`ซิงก์ไฟล์เดิมขึ้น Google Drive แล้ว ${pendingFiles.length} ไฟล์`;
+        await renderChapterWordArchive();
+      }catch(error){
+        console.error("Could not migrate local chapter Word files:",error);
+        status.textContent=`ซิงก์ไฟล์เดิมไม่สำเร็จ: ${error.message||"กรุณาลองอีกครั้ง"}`;
+        await renderChapterWordArchive();
+      }finally{
+        button.disabled=false;
       }
     });
     $("#chapters").addEventListener("click",async event=>{
@@ -8845,13 +9287,12 @@
       if(openButton){
         try{
           const novelId=data?.id;
-          const files=await listChapterWordArchiveFiles(novelId);
+          if(!novelId)throw new Error("เลือกนิยายก่อนเปิดไฟล์");
+          const file=await loadChapterWordArchiveFile(novelId,openButton.dataset.openChapterWordFile);
           if(data?.id!==novelId||!openButton.isConnected)return;
-          const file=files.find(item=>item.id===openButton.dataset.openChapterWordFile);
-          if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
           if(chapterWordPreviewState?.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขและเปิดไฟล์อื่นหรือไม่?"))return;
           await showChapterWordPreview(file);
-          status.textContent=`กำลังแสดงตัวอย่าง ${file.name} ในพื้นที่เขียน`;
+          status.textContent=`กำลังแสดงตัวอย่าง ${file.name} ในพื้นที่เขียน${file.cacheWarning?" · แต่เก็บสำเนาในเบราว์เซอร์ไม่ได้":""}`;
         }catch(error){
           console.error("Could not open chapter Word file:",error);
           status.textContent=error.message||"เปิดไฟล์ไม่สำเร็จ";
@@ -8861,12 +9302,11 @@
       if(downloadButton){
         try{
           const novelId=data?.id;
-          const files=await listChapterWordArchiveFiles(novelId);
+          if(!novelId)throw new Error("เลือกนิยายก่อนดาวน์โหลดไฟล์");
+          const file=await loadChapterWordArchiveFile(novelId,downloadButton.dataset.downloadChapterWordFile);
           if(data?.id!==novelId||!downloadButton.isConnected)return;
-          const file=files.find(item=>item.id===downloadButton.dataset.downloadChapterWordFile);
-          if(!file)throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
           downloadChapterWordArchiveFile(file);
-          status.textContent="ดาวน์โหลดไฟล์แล้ว · เปิดไฟล์จากรายการดาวน์โหลดเพื่อใช้ใน Word";
+          status.textContent=`ดาวน์โหลดไฟล์แล้ว · เปิดไฟล์จากรายการดาวน์โหลดเพื่อใช้ใน Word${file.cacheWarning?" · แต่เก็บสำเนาในเบราว์เซอร์ไม่ได้":""}`;
         }catch(error){
           console.error("Could not download chapter Word file:",error);
           status.textContent=error.message||"ดาวน์โหลดไฟล์ไม่สำเร็จ";
