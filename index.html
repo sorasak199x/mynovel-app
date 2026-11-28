@@ -70,6 +70,9 @@
     .account { display:flex; align-items:center; gap:8px; padding:18px 8px 0; color:#c6cbc4; font-size:12px; flex-wrap:wrap; }
     .avatar { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:#41483f; color:var(--accent); }
     .account-name { min-width:0; flex:1; overflow-wrap:anywhere; }
+    .account-drive-connect { flex:none; border:1px solid #485243; border-radius:8px; background:#282d28; color:#cbd9b5; padding:5px 8px; font-size:10px; }
+    .account-drive-connect:hover { border-color:#758469; background:#303730; }
+    .account-drive-connect[hidden] { display:none; }
     .account-signout { border:0; background:transparent; color:var(--muted); padding:4px 0; font-size:11px; }
     .account-signout:hover { color:var(--text); }
     .auth-gate { position:fixed; z-index:1000; inset:0; display:grid; place-items:center; overflow:auto; padding:24px; background:#151816ed; }
@@ -1169,7 +1172,7 @@
       </nav>
       <div class="side-bottom">
         <div class="writing-tip"><strong>✦ พื้นที่ของคุณ</strong><p>ทุกเรื่องมีพื้นที่และเครื่องมือเป็นของตัวเอง</p></div>
-        <div class="account"><div class="avatar" id="account-avatar">?</div><span class="account-name" id="account-name">ยังไม่ได้เข้าสู่ระบบ</span><button class="account-signout" id="signout-button" type="button" hidden>ออกจากระบบ</button></div>
+        <div class="account"><div class="avatar" id="account-avatar">?</div><span class="account-name" id="account-name">ยังไม่ได้เข้าสู่ระบบ</span><button class="account-drive-connect" id="chapter-word-connect-drive" type="button" hidden>เชื่อมต่อ Google Drive</button><button class="account-signout" id="signout-button" type="button" hidden>ออกจากระบบ</button></div>
       </div>
     </aside>
     <main class="main">
@@ -1471,7 +1474,6 @@
                   <input id="chapter-word-file" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" aria-label="เลือกไฟล์ Word ที่ต้องการอัปโหลด" hidden required>
                   <button type="button" class="button" id="chapter-word-upload-button" aria-controls="chapter-word-file">อัพโหลดไฟล์</button>
                 </form>
-                <button type="button" class="button" id="chapter-word-connect-drive" hidden>เชื่อมต่อ Google Drive</button>
                 <button type="button" class="button" id="chapter-word-migrate-local" hidden>ซิงก์ไฟล์เดิมขึ้น Google Drive</button>
                 <p class="chapter-word-archive-status" id="chapter-word-archive-status" role="status" aria-live="polite"></p>
                 <div class="chapter-word-archive-list" id="chapter-word-archive-list"><div class="chapter-word-empty">กำลังโหลดคลังไฟล์…</div></div>
@@ -3327,6 +3329,7 @@
       },reportCloudError);
       $("#save-label").textContent="ซิงก์ข้อมูลแล้ว";
       cloudWorkspaceLoaded=true;
+      updateChapterWordDriveButton();
       document.body.classList.remove("auth-required");
       $("#auth-gate").hidden=true;
       if(document.querySelector(".page.active")?.id==="chapters")void renderChapterWordArchive();
@@ -3428,12 +3431,36 @@
         firebaseDatabase=databaseApi.getDatabase(app);
         await authApi.setPersistence(firebaseAuth,authApi.browserLocalPersistence);
         const provider=new authApi.GoogleAuthProvider();
+        provider.addScope(GOOGLE_DRIVE_FILE_SCOPE);
         provider.setCustomParameters({prompt:"select_account"});
         $("#google-signin").addEventListener("click",async()=>{
           $("#google-signin").disabled=true;
           updateAuthGate("กำลังเปิดหน้าต่างเข้าสู่ระบบ Google...");
           try{
-            await authApi.signInWithPopup(firebaseAuth,provider);
+            const signInResult=await authApi.signInWithPopup(firebaseAuth,provider);
+            const user=signInResult.user;
+            const oauthCredential=authApi.GoogleAuthProvider.credentialFromResult(signInResult);
+            if(user&&oauthCredential?.accessToken){
+              authenticatedUser=user;
+              driveAccessToken=oauthCredential.accessToken;
+              driveTokenUserUid=user.uid;
+              driveFolderId=null;
+              driveFolderUserUid=null;
+              try{
+                await ensureChapterWordDriveFolder();
+                $("#chapter-word-archive-status").textContent="เข้าสู่ระบบและเชื่อมต่อ Google Drive แล้ว";
+              }catch(driveError){
+                driveAccessToken=null;
+                driveTokenUserUid=null;
+                driveFolderId=null;
+                driveFolderUserUid=null;
+                console.error("Google Drive connection during sign-in failed:",driveError);
+                $("#chapter-word-archive-status").textContent=`เข้าสู่ระบบแล้ว แต่เชื่อมต่อ Google Drive ไม่สำเร็จ: ${driveError.message||"กดเชื่อมต่อ Drive แล้วลองอีกครั้ง"}`;
+              }
+            }else{
+              $("#chapter-word-archive-status").textContent="เข้าสู่ระบบแล้ว แต่ยังไม่ได้รับสิทธิ์ Google Drive คุณสามารถเชื่อมต่อภายหลังได้";
+            }
+            updateChapterWordDriveButton();
           }catch(error){
             console.error("Google sign-in failed:",error);
             updateAuthGate(error?.code==="auth/popup-blocked"
@@ -6118,9 +6145,9 @@
     function updateChapterWordDriveButton() {
       const button=$("#chapter-word-connect-drive");
       if(!button)return;
-      button.hidden=!authenticatedUser;
-      button.textContent=chapterWordDriveReady()?"เชื่อมต่อ Google Drive แล้ว":"เชื่อมต่อ Google Drive";
-      button.setAttribute("aria-pressed",String(chapterWordDriveReady()));
+      button.hidden=!authenticatedUser||chapterWordDriveReady();
+      button.textContent="เชื่อมต่อ Google Drive";
+      button.removeAttribute("aria-pressed");
     }
     function chapterWordCloudPathSegment(value) {
       return encodeURIComponent(String(value)).replace(/\./g,"%2E");
