@@ -3451,7 +3451,7 @@
             const driveProvider=new authApi.GoogleAuthProvider();
             driveProvider.addScope(GOOGLE_DRIVE_FILE_SCOPE);
             driveProvider.setCustomParameters({prompt:"consent"});
-            const credential=await authApi.reauthenticateWithPopup(firebaseAuth,driveProvider);
+            const credential=await authApi.reauthenticateWithPopup(user,driveProvider);
             if(authenticatedUser?.uid!==user.uid)throw new Error("บัญชีที่เข้าสู่ระบบเปลี่ยนไป กรุณาลองใหม่");
             const oauthCredential=authApi.GoogleAuthProvider.credentialFromResult(credential);
             if(!oauthCredential?.accessToken)throw new Error("Google ไม่ได้ส่งสิทธิ์เข้าถึง Drive กลับมา กรุณาลองเชื่อมต่อใหม่");
