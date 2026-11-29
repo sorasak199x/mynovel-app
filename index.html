@@ -1687,6 +1687,13 @@
       <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" id="cancel-delete-confirm" type="button">ยกเลิก</button><button class="button delete-button" id="accept-delete-confirm" type="button">ยืนยันการลบ</button></div></div>
     </div>
   </dialog>
+  <dialog id="chapter-word-discard-dialog" aria-labelledby="chapter-word-discard-title">
+    <div class="dialog-inner">
+      <div class="dialog-heading"><h2 id="chapter-word-discard-title">ยกเลิกการแก้ไขเอกสาร Word?</h2><button class="close-button" type="button" id="close-chapter-word-discard" aria-label="ปิด">×</button></div>
+      <p class="subtitle" id="chapter-word-discard-message">มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขหรือไม่?</p>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button delete-button" id="confirm-chapter-word-discard" type="button">ละทิ้งการแก้ไข</button><button class="button" id="keep-chapter-word-edits" type="button" autofocus>กลับไปแก้ไข</button></div></div>
+    </div>
+  </dialog>
   <dialog id="chapter-word-rename-dialog" aria-labelledby="chapter-word-rename-title">
     <form id="chapter-word-rename-form" class="dialog-inner">
       <div class="dialog-heading"><h2 id="chapter-word-rename-title">เปลี่ยนชื่อไฟล์</h2><button class="close-button" type="button" id="close-chapter-word-rename" aria-label="ปิด">×</button></div>
@@ -2285,6 +2292,7 @@
     let cloudWorkspaceLoaded = false;
     let lastCloudWorkspace = null;
     let pendingDeleteAction = null;
+    let pendingChapterWordDiscardAction = null;
     let timelineNameBeforeEdit = "";
     let timelineSummaryTimer = null;
     let pendingTimelineSummary = null;
@@ -3628,6 +3636,24 @@
       $("#accept-delete-confirm").textContent=confirmLabel;
       deleteConfirmDialog.showModal();
     }
+    const chapterWordDiscardDialog=$("#chapter-word-discard-dialog");
+    function requestChapterWordDiscardConfirmation(action) {
+      pendingChapterWordDiscardAction=action;
+      chapterWordDiscardDialog.showModal();
+    }
+    function closeChapterWordDiscardConfirmation() {
+      pendingChapterWordDiscardAction=null;
+      if(chapterWordDiscardDialog.open)chapterWordDiscardDialog.close();
+    }
+    $("#close-chapter-word-discard").addEventListener("click",closeChapterWordDiscardConfirmation);
+    $("#keep-chapter-word-edits").addEventListener("click",closeChapterWordDiscardConfirmation);
+    chapterWordDiscardDialog.addEventListener("close",()=>{pendingChapterWordDiscardAction=null;});
+    $("#confirm-chapter-word-discard").addEventListener("click",()=>{
+      const action=pendingChapterWordDiscardAction;
+      pendingChapterWordDiscardAction=null;
+      chapterWordDiscardDialog.close();
+      action?.();
+    });
     function closeDeleteConfirmation() {
       pendingDeleteAction=null;
       if(deleteConfirmDialog.open)deleteConfirmDialog.close();
@@ -8046,6 +8072,8 @@
         while(pages[index].firstChild)startPage.append(pages[index].firstChild);
       }
       chapterWordMergePageParagraphFragments(startPage);
+      const pendingBlocks=Array.from(startPage.childNodes);
+      startPage.replaceChildren();
       const ensurePage=index=>{
         if(pages[index])return pages[index];
         const page=startPage.cloneNode(false);
@@ -8054,19 +8082,34 @@
         pages.push(page);
         return page;
       };
-      for(let index=startIndex;index<pages.length;index++){
-        const page=pages[index];
+      let nextBlockIndex=0;
+      const pendingContinuations=[];
+      let pageIndex=startIndex;
+      while(nextBlockIndex<pendingBlocks.length||pendingContinuations.length){
+        const block=pendingContinuations.length
+          ?pendingContinuations.pop()
+          :pendingBlocks[nextBlockIndex++];
+        const page=ensurePage(pageIndex);
+        page.append(block);
+        let advancePage=false;
         while(chapterWordPageContentOverflows(page)&&page.childNodes.length){
-          const block=page.lastChild;
-          const nextPage=ensurePage(index+1);
-          const continuation=chapterWordSplitParagraphAtPageBoundary(state,block,page);
+          const lastBlock=page.lastChild;
+          const continuation=chapterWordSplitParagraphAtPageBoundary(state,lastBlock,page);
           if(continuation){
-            nextPage.insertBefore(continuation,nextPage.firstChild);
+            pendingContinuations.push(continuation);
+            advancePage=true;
             continue;
           }
-          if(page.childNodes.length===1)break;
-          nextPage.insertBefore(block,nextPage.firstChild);
+          if(page.childNodes.length===1){
+            advancePage=true;
+            break;
+          }
+          page.removeChild(lastBlock);
+          pendingContinuations.push(lastBlock);
+          advancePage=true;
+          break;
         }
+        if(advancePage)pageIndex++;
       }
       while(pages.length>startIndex+1&&!pages[pages.length-1].childNodes.length){
         pages.pop().remove();
@@ -8100,16 +8143,14 @@
         saveButton.disabled=!state.dirty;
       }
       if(editing)chapterWordUpdateFormatControls(state);
-      if(note)note.textContent=editing
-        ?`แก้ไขได้เฉพาะข้อความ ฟอนต์ ตัวหนา และตัวเอียง · ขนาดตัวอักษรกับแท็บเดิมจะคงไว้ในไฟล์ · ${state.page.querySelectorAll(".chapter-word-preview-page").length} หน้า · บันทึกเพื่อแทนที่ไฟล์เดิมในคลัง`
-        :"ดูตัวอย่างหรือเลือกแก้ไขข้อความ · เมื่อกดบันทึกจะเขียนทับไฟล์เดิมในคลัง";
+      if(note)note.textContent="";
     }
     function chapterWordMarkPreviewDirty(state) {
       state.dirty=true;
       const saveButton=$("#chapter-word-preview-save");
       if(saveButton)saveButton.disabled=false;
       const note=$("#chapter-word-preview-note");
-      if(note)note.textContent="มีการแก้ไขที่ยังไม่บันทึก · บันทึกเพื่อแทนที่ไฟล์เดิมในคลัง";
+      if(note)note.textContent="มีการแก้ไขที่ยังไม่บันทึก";
     }
     function chapterWordRunProperties(run) {
       return chapterWordXmlChild(run,"rPr");
@@ -8898,10 +8939,22 @@
       const endPoint=chapterWordTextPoint(last.span,end-last.start);
       range.setStart(startPoint.node,startPoint.offset);
       range.setEnd(endPoint.node,endPoint.offset);
+      const replacementContents=chapterWordCreateEditableRunContents(
+        replacement,
+        JSON.parse(first.span.dataset.docxFontSlots||"{}"),
+        first.span.dataset.docxEastAsiaLanguage||"",
+        JSON.parse(first.span.dataset.docxScriptFormatting||"{}")
+      );
+      const lastInsertedNode=replacementContents.lastChild;
       range.deleteContents();
-      const inserted=document.createTextNode(replacement);
-      range.insertNode(inserted);
-      range.setStartAfter(inserted);
+      const insertionPoint=chapterWordTextPoint(
+        first.span,
+        Math.min(start-first.start,chapterWordReadEditableRunText(first.span).length)
+      );
+      range.setStart(insertionPoint.node,insertionPoint.offset);
+      range.collapse(true);
+      range.insertNode(replacementContents);
+      if(lastInsertedNode)range.setStartAfter(lastInsertedNode);
       range.collapse(true);
       const selection=window.getSelection();
       selection.removeAllRanges();
@@ -8910,6 +8963,20 @@
       state.selectAllActive=false;
       first.span.focus();
       return true;
+    }
+    function chapterWordApproveSpellingResult(state,resultIndex) {
+      const match=state?.spellingResults?.[resultIndex];
+      const word=match?.word.trim();
+      if(!state||!word)return;
+      if(!(state.approvedSpellingWords instanceof Set))state.approvedSpellingWords=new Set();
+      state.approvedSpellingWords.add(word.normalize("NFC").toLocaleLowerCase("th"));
+      state.spellingResults=state.spellingResults.filter((_,index)=>index!==resultIndex);
+      chapterWordRenderSpellingResults(state);
+      chapterWordApplySpellingHighlights(state);
+      const status=state.editing
+        ?$("#chapter-word-editor-tools .chapter-word-editor-status")
+        :$("#chapter-word-preview-note");
+      if(status)status.textContent=`ยืนยันว่า “${word}” ถูกต้องแล้ว`;
     }
     function chapterWordRenderSpellingResults(state) {
       const results=state.spellingResults||[];
@@ -8924,6 +8991,7 @@
         <div class="chapter-word-spelling-item">
           <button type="button" class="button" data-word-spelling-go="${index}" aria-label="ไปยังคำที่สงสัยว่า ${escapeHTML(match.word)}">ไปยัง “${escapeHTML(match.word)}”</button><span>พบ ${match.occurrences.length} จุด</span>
           ${match.suggestions.slice(0,3).map((word,suggestionIndex)=>`<button type="button" class="button" data-word-spelling-replace="${index}" data-word-spelling-suggestion="${suggestionIndex}">แทนด้วย “${escapeHTML(word)}”</button>`).join("")}
+          <button type="button" class="button" data-word-spelling-approve="${index}" aria-label="ยืนยันว่า ${escapeHTML(match.word)} ถูกต้องแล้ว">คำนี้ถูกต้องแล้ว</button>
         </div>`).join("");
     }
     function chapterWordStartSpellingCheck() {
@@ -8986,7 +9054,8 @@
             continue;
           }
           const {best,consumedSegments}=findChapterSpellingTokenMatch(tokenBuffer,segmenters,index);
-          if(best){
+          const approvedWord=best?.word.normalize("NFC").toLocaleLowerCase("th");
+          if(best&&!state.approvedSpellingWords?.has(approvedWord)){
             totalOccurrences++;
             const group=matchGroups.get(best.word);
             if(group)group.occurrences.push(best.index);
@@ -9123,7 +9192,7 @@
       const note=document.createElement("p");
       note.className="chapter-word-preview-note";
       note.id="chapter-word-preview-note";
-      note.textContent="ดูตัวอย่างหรือเลือกแก้ไขข้อความ · เมื่อกดบันทึกจะเขียนทับไฟล์เดิมในคลัง";
+      note.textContent="";
       titleWrap.append(title,note);
       const controls=document.createElement("div");
       controls.className="chapter-word-preview-controls";
@@ -9514,6 +9583,11 @@
         chapterWordGoToSpellingResult(state,Number(spellingGo.dataset.wordSpellingGo));
         return;
       }
+      const spellingApprove=event.target.closest("[data-word-spelling-approve]");
+      if(spellingApprove&&state){
+        chapterWordApproveSpellingResult(state,Number(spellingApprove.dataset.wordSpellingApprove));
+        return;
+      }
       const spellingReplacement=event.target.closest("[data-word-spelling-replace]");
       if(spellingReplacement&&state){
         const match=state.spellingResults[Number(spellingReplacement.dataset.wordSpellingReplace)];
@@ -9546,6 +9620,7 @@
         [...offsets].sort((left,right)=>right-left).forEach(offset=>{
           chapterWordReplaceSpellingRange(state,offset,offset+match.word.length,suggestion);
         });
+        const selectionAfterReplace=chapterWordCapturePreviewSelection(state);
         const changes=beforeTexts.map(change=>({...change,after:chapterWordReadEditableRunText(change.span)}))
           .filter(change=>change.before!==change.after);
         if(changes.length){
@@ -9559,6 +9634,10 @@
         const spellButton=$("#chapter-word-spellcheck");
         if(spellButton){
           chapterWordStartSpellingCheck();
+        }
+        if(state.editing&&selectionAfterReplace){
+          state.page.focus();
+          chapterWordRestorePreviewSelection(state,selectionAfterReplace);
         }
         return;
       }
@@ -9574,9 +9653,15 @@
       }
       if(cancelPreviewButton&&chapterWordPreviewState){
         const state=chapterWordPreviewState;
-        if(state.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการยกเลิกและละทิ้งการแก้ไขหรือไม่?"))return;
+        if(state.dirty){
+          requestChapterWordDiscardConfirmation(async()=>{
+            chapterWordSetPreviewEditing(state,false);
+            await showChapterWordPreview(state.file);
+            $("#chapter-word-preview-edit")?.focus();
+          });
+          return;
+        }
         chapterWordSetPreviewEditing(state,false);
-        if(state.dirty)await showChapterWordPreview(state.file);
         $("#chapter-word-preview-edit")?.focus();
         return;
       }
@@ -9594,7 +9679,13 @@
           if(!novelId)throw new Error("เลือกนิยายก่อนเปิดไฟล์");
           const file=await loadChapterWordArchiveFile(novelId,openButton.dataset.openChapterWordFile);
           if(data?.id!==novelId||!openButton.isConnected)return;
-          if(chapterWordPreviewState?.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขและเปิดไฟล์อื่นหรือไม่?"))return;
+          if(chapterWordPreviewState?.dirty){
+            requestChapterWordDiscardConfirmation(async()=>{
+              await showChapterWordPreview(file);
+              status.textContent=`กำลังแสดงตัวอย่าง ${file.name} ในพื้นที่เขียน${file.cacheWarning?" · แต่เก็บสำเนาในเบราว์เซอร์ไม่ได้":""}`;
+            });
+            return;
+          }
           await showChapterWordPreview(file);
           status.textContent=`กำลังแสดงตัวอย่าง ${file.name} ในพื้นที่เขียน${file.cacheWarning?" · แต่เก็บสำเนาในเบราว์เซอร์ไม่ได้":""}`;
         }catch(error){
@@ -9840,12 +9931,15 @@
       state.savedSelection=range.cloneRange();
       chapterWordUpdateFormatControls(state);
     });
-    function renderChapters() {
+    function renderChapters(discardUnsavedWordEdits=false) {
       if (!data) {
         $("#chapter-editor").hidden=true;
         return;
       }
-      if(chapterWordPreviewState?.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งการแก้ไขหรือไม่?"))return;
+      if(chapterWordPreviewState?.dirty&&!discardUnsavedWordEdits){
+        requestChapterWordDiscardConfirmation(()=>renderChapters(true));
+        return;
+      }
       chapterWordPreviewState=null;
       chapterWordPreviewFileId=null;
       if(chapterPageReflowTimer){
