@@ -5,3 +5,7 @@ pages_build_output_dir = "."
 [vars]
 FIREBASE_API_KEY = "AIzaSyBV-rPi08P7tLd7hDBm2pZxZxGK7wEv9X8"
 GOOGLE_OAUTH_CLIENT_ID = "822375072512-uqpr5r2b5168i3jlod8rkjrfao8mamab.apps.googleusercontent.com"
+
+[[kv_namespaces]]
+binding = "DRIVE_TOKENS"
+id = "996c3ca3e59f4493a21af150ec710e5b"
