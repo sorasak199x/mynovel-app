@@ -2197,6 +2197,7 @@
     let graphPositions = {};
     let graphDrag = null;
     let graphEdgeDrag = null;
+    let graphEdgeDrawFrame = 0;
     let graphPanDrag = null;
     const graphTouchPointers = new Map();
     let graphPinch = null;
@@ -2204,6 +2205,7 @@
     let activeMapPlaceId = null;
     let activeMapObjectIds = new Set();
     let mapPlaceDrag = null;
+    let mapCanvasRenderFrame = 0;
     let activeMapTool = "move";
     let mapDrawing = null;
     let mapPan = null;
@@ -2267,6 +2269,7 @@
     let calendarMonth = new Date();
     calendarMonth.setDate(1);
     let saveTimer;
+    let cloudSaveTimer;
     let firebaseAuth = null;
     let firebaseAuthApi = null;
     let firebaseDatabase = null;
@@ -3286,7 +3289,6 @@
       assistantChatProjectId=null;
       cacheWorkspaceLocally();
       if(page!=="library"&&data&&JSON.stringify(data)===previousDataJson){
-        renderLibrary();
         if(page==="assistant")loadAssistantChat();
       }else{
         showPage(page);
@@ -3376,6 +3378,8 @@
     async function handleAuthStateChange(user) {
       const generation=++authGeneration;
       if(authenticatedUser?.uid!==user?.uid){
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer=null;
         cloudWorkspaceLoaded=false;
         lastCloudWorkspace=null;
         driveAccessToken=null;
@@ -3528,15 +3532,7 @@
           document.body.classList.add("auth-required");
           updateAuthGate("กำลังบันทึกข้อมูลก่อนออกจากระบบ...");
           try{
-            if(saveTimer){
-              clearTimeout(saveTimer);
-              saveTimer=null;
-              cacheWorkspaceLocally();
-              if(authenticatedUser)await firebaseDatabaseApi.set(
-                firebaseDatabaseApi.ref(firebaseDatabase,`users/${authenticatedUser.uid}/workspace`),
-                cloudWorkspacePayload(workspaceSnapshot())
-              );
-            }
+              await flushPendingWorkspaceSave();
             await cloudWriteQueue;
             await authApi.signOut(firebaseAuth);
           }catch(error){
@@ -3562,6 +3558,19 @@
         updateAuthGate(`โหลดระบบ Firebase ไม่สำเร็จ: ${error?.message||"กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง"}`,{error:true,allowRetry:true,showSetup:true});
       }
     }
+    async function flushPendingWorkspaceSave() {
+      if(!saveTimer&&!cloudSaveTimer)return;
+      const localSavePending=Boolean(saveTimer);
+      clearTimeout(saveTimer);
+      saveTimer=null;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer=null;
+      if(localSavePending)cacheWorkspaceLocally();
+      if(authenticatedUser)await firebaseDatabaseApi.set(
+        firebaseDatabaseApi.ref(firebaseDatabase,`users/${authenticatedUser.uid}/workspace`),
+        cloudWorkspacePayload(workspaceSnapshot())
+      );
+    }
     function queueCloudWorkspaceSave() {
       const user=authenticatedUser;
       if(!user||!firebaseDatabaseApi)return;
@@ -3580,14 +3589,15 @@
     }
     function save(delay=250) {
       clearTimeout(saveTimer);
-      if (data) $("#save-label").textContent = authenticatedUser?"กำลังซิงก์...":"กำลังบันทึก…";
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer=null;
+      if (data) $("#save-label").textContent = authenticatedUser?"กำลังบันทึกในเครื่อง...":"กำลังบันทึก…";
       saveTimer = setTimeout(() => {
         saveTimer=null;
         try {
           cacheWorkspaceLocally();
           if(authenticatedUser){
-            $("#save-label").textContent="กำลังซิงก์...";
-            queueCloudWorkspaceSave();
+            $("#save-label").textContent="บันทึกในเครื่องแล้ว—รอซิงก์คลาวด์";
           }else if (data) {
             $("#save-label").textContent = "บันทึกในเครื่องแล้ว";
           }
@@ -3596,6 +3606,19 @@
           $("#save-label").textContent = "บันทึกไม่สำเร็จ";
         }
       }, delay);
+      if(authenticatedUser){
+        cloudSaveTimer=setTimeout(()=>{
+          cloudSaveTimer=null;
+          if(saveTimer){
+            clearTimeout(saveTimer);
+            saveTimer=null;
+            cacheWorkspaceLocally();
+          }
+          if(!authenticatedUser)return;
+          $("#save-label").textContent="กำลังซิงก์...";
+          queueCloudWorkspaceSave();
+        },1000);
+      }
     }
     const deleteConfirmDialog=$("#delete-confirm-dialog");
     function requestDeleteConfirmation(message,action,title="ยืนยันการลบ",confirmLabel="ยืนยันการลบ") {
@@ -3674,9 +3697,7 @@
       renderGenreCategories();
       $("#status").value=data.status==="เขียนจบแล้ว"?"เขียนจบแล้ว":"__checklist__";
       $("#novel-heading").textContent = data.title || "หน้าหลักของนิยาย";
-      renderWorldbuilding();
       renderChecklist();
-      updateProgress();
     }
     function renderWorldbuildingIndex() {
       if(!data)return;
@@ -4222,7 +4243,18 @@
       }
       return group;
     }
+    function scheduleWorldMapCanvasRender() {
+      if(mapCanvasRenderFrame)return;
+      mapCanvasRenderFrame=requestAnimationFrame(()=>{
+        mapCanvasRenderFrame=0;
+        renderWorldMapCanvas(currentWorldMap());
+      });
+    }
     function renderWorldMapCanvas(map) {
+      if(mapCanvasRenderFrame){
+        cancelAnimationFrame(mapCanvasRenderFrame);
+        mapCanvasRenderFrame=0;
+      }
       const layer=$("#map-object-layer");
       layer.replaceChildren();
       const objects=map?.objects||[];
@@ -4312,7 +4344,6 @@
         ${place.kind==="label"?input("subtitle","คำอธิบายย่อย",place.subtitle,"ข้อความเพิ่มเติม"): ""}
         ${place.kind!=="terrain"?`<div class="field"><label for="map-place-color">สีบนแผนที่</label><input id="map-place-color" class="map-color-input" type="color" data-map-place-key="color" value="${escapeHTML(place.color)}"></div>`:""}
         ${place.kind==="label"?textarea("description","บันทึกของป้าย",place.description,"หมายเหตุสำหรับผู้เขียน",2):""}`;
-      refreshAllCustomSelects(panel);
     }
     function renderWorldMap() {
       if(!data)return;
@@ -4344,7 +4375,6 @@
       $("#map-undo").disabled=true;
       renderWorldMapCanvas(map);
       renderWorldMapDetails(currentWorldMapPlace());
-      refreshAllCustomSelects();
     }
     function rememberMapState(map=currentWorldMap()) {
       if(!map)return;
@@ -4898,7 +4928,6 @@
         confirmation.focus();
       }));
       renderCheckins();
-      refreshAllCustomSelects();
     }
     function showPage(page) {
       if (page !== "library" && !data) page = "library";
@@ -4920,7 +4949,7 @@
       const pageLabels = { overview:"หน้าหลัก", characters:"แผนผังตัวละคร", "character-info":"ข้อมูลตัวละคร", worldbuilding:"สารานุกรม", maps:"แผนที่", treatment:"ทรีตเมนต์", timeline:"ไทม์ไลน์", chapters:"เนื้อหารายตอน", vocabulary:"คลังคำศัพท์", phrases:"คลังสำนวน", assistant:"ปรึกษานิยาย" };
       $("#crumb-page").textContent = page === "library" ? "" : `${data.title || "นิยายไม่มีชื่อ"} / ${pageLabels[page] || ""}`;
       if (page !== "library") {
-        syncFields();
+        if(page==="overview")syncFields();
         if(page==="assistant"){
           loadAssistantChat();
           checkAssistantConnection();
@@ -4954,8 +4983,7 @@
         if (page === "vocabulary") renderSpellingDictionary();
         if (page === "phrases") renderPhraseLibrary();
       }
-      renderLibrary();
-      refreshAllCustomSelects();
+      if(page==="library")renderLibrary();
     }
     const PROJECT_TOOL_ORDER_KEY="fable-project-tool-order-v1";
     function applyProjectToolOrder(order) {
@@ -5777,7 +5805,7 @@
         rememberMapState(map);
         item.visible=!item.visible;
         save();
-        renderWorldMapCanvas(map);
+        scheduleWorldMapCanvasRender();
         return;
       }
       if(remove){removeMapObject(remove.dataset.removeMapObject);return;}
@@ -8055,6 +8083,7 @@
       state.page.setAttribute("aria-label",editing?"แก้ไขข้อความในเอกสาร Word":"ตัวอย่างเอกสาร Word");
       const editButton=$("#chapter-word-preview-edit");
       const saveButton=$("#chapter-word-preview-save");
+      const cancelButton=$("#chapter-word-preview-cancel");
       const spellCheckButton=$("#chapter-word-spellcheck");
       const downloadButton=$("#chapter-editor .chapter-word-preview-controls [data-download-chapter-word-file]");
       const readerButton=$("#chapter-word-preview-reader");
@@ -8065,6 +8094,7 @@
       if(downloadButton)downloadButton.hidden=editing;
       if(readerButton)readerButton.hidden=editing;
       if(tools)tools.hidden=!editing;
+      if(cancelButton)cancelButton.hidden=!editing;
       if(saveButton){
         saveButton.hidden=!editing;
         saveButton.disabled=!state.dirty;
@@ -9118,6 +9148,13 @@
       save.textContent="บันทึกการแก้ไข";
       save.hidden=true;
       save.disabled=true;
+      const cancel=document.createElement("button");
+      cancel.type="button";
+      cancel.className="button";
+      cancel.id="chapter-word-preview-cancel";
+      cancel.dataset.cancelChapterWordPreview="";
+      cancel.textContent="ยกเลิก";
+      cancel.hidden=true;
       const download=document.createElement("button");
       download.type="button";
       download.className="button";
@@ -9151,7 +9188,7 @@
       spellingResults.className="chapter-word-spelling-results";
       spellingResults.dataset.wordSpellingResults="";
       spellingResults.hidden=true;
-      controls.append(edit,spellCheck,download,read,save);
+      controls.append(edit,spellCheck,download,read,cancel,save);
       toolbar.append(titleWrap,controls);
       const stage=document.createElement("div");
       stage.className="chapter-word-preview-stage";
@@ -9449,6 +9486,7 @@
       const renameButton=event.target.closest("[data-rename-chapter-word-file]");
       const editPreviewButton=event.target.closest("[data-edit-chapter-word-preview]");
       const savePreviewButton=event.target.closest("[data-save-chapter-word-preview]");
+      const cancelPreviewButton=event.target.closest("[data-cancel-chapter-word-preview]");
       const deleteButton=event.target.closest("[data-delete-chapter-word-file]");
       const status=$("#chapter-word-archive-status");
       const state=chapterWordPreviewState;
@@ -9532,6 +9570,14 @@
       if(editPreviewButton&&chapterWordPreviewState){
         chapterWordSetPreviewEditing(chapterWordPreviewState,true);
         chapterWordPreviewState.page.querySelector(".chapter-word-edit-run")?.focus();
+        return;
+      }
+      if(cancelPreviewButton&&chapterWordPreviewState){
+        const state=chapterWordPreviewState;
+        if(state.dirty&&!window.confirm("มีการแก้ไขที่ยังไม่บันทึก ต้องการยกเลิกและละทิ้งการแก้ไขหรือไม่?"))return;
+        chapterWordSetPreviewEditing(state,false);
+        if(state.dirty)await showChapterWordPreview(state.file);
+        $("#chapter-word-preview-edit")?.focus();
         return;
       }
       if(savePreviewButton){
@@ -12017,7 +12063,6 @@
       $("#checkin-notes").value = entry.notes || "";
       $("#checkin-save-status").textContent = entry.updatedAt ? `บันทึกล่าสุด ${new Date(entry.updatedAt).toLocaleTimeString("th-TH", { hour:"2-digit", minute:"2-digit" })}` : "ยังไม่มีบันทึกของวันนี้";
       ["checkin-chapter","checkin-words","checkin-mood","checkin-notes","clear-checkin"].forEach(id => { $(`#${id}`).disabled = !project; });
-      refreshAllCustomSelects();
     }
     function updateCheckin(field, value) {
       const project = currentCheckinProject();
@@ -12135,7 +12180,18 @@
       }
       return 2*Math.max(.05,Math.min(.95,closestT))*(1-Math.max(.05,Math.min(.95,closestT)));
     }
+    function scheduleGraphEdgeDraw() {
+      if(graphEdgeDrawFrame)return;
+      graphEdgeDrawFrame=requestAnimationFrame(()=>{
+        graphEdgeDrawFrame=0;
+        drawGraphEdges(visibleCharacters());
+      });
+    }
     function drawGraphEdges(visible) {
+      if(graphEdgeDrawFrame){
+        cancelAnimationFrame(graphEdgeDrawFrame);
+        graphEdgeDrawFrame=0;
+      }
       const map=currentCharacterMap();
       if(!map)return;
       const allowed = new Set(visible.map(person => person.id));
@@ -12512,7 +12568,7 @@
         const y=Math.max(bounds.minY,Math.min(bounds.maxY,graphEdgeDrag.y+(point.y-graphEdgeDrag.pointerY)/graphEdgeDrag.influence));
         const edge=currentCharacterMap()?.edges.find(item=>item.id===graphEdgeDrag.id);
         if(edge)edge.curve={x:x/1080*100,y:y/700*100};
-        drawGraphEdges(visibleCharacters());
+        scheduleGraphEdgeDraw();
         return;
       }
       if(graphPanDrag){
@@ -12538,7 +12594,7 @@
       draggedNode.style.left=`${x/1080*100}%`;
       draggedNode.style.top=`${y/700*100}%`;
       draggedNode.classList.add("dragging");
-      drawGraphEdges(visibleCharacters());
+      scheduleGraphEdgeDraw();
     });
     window.addEventListener("pointerup", event => {
       graphTouchPointers.delete(event.pointerId);
@@ -13576,7 +13632,7 @@
       workspace.projects.push(project);
       save(); novelDialog.close(); renderLibrary(); openNovel(project.id);
     });
-    renderLibrary();
+    refreshAllCustomSelects();
     workspace.activeProjectId = null;
     showPage("library");
     $("#auth-retry").addEventListener("click",()=>{
