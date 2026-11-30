@@ -143,6 +143,9 @@ export async function onRequestPost({ request, env }) {
   ].join("\n\n");
 
   const controller = new AbortController();
+  const abortOnDisconnect = () => controller.abort();
+  request.signal.addEventListener("abort", abortOnDisconnect, { once: true });
+  if (request.signal.aborted) abortOnDisconnect();
   const timeout = setTimeout(() => controller.abort(), 90_000);
   let upstream;
   let result;
@@ -159,7 +162,7 @@ export async function onRequestPost({ request, env }) {
     });
     for (let attempt = 0; ; attempt++) {
       upstream = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
           headers: {
@@ -170,6 +173,7 @@ export async function onRequestPost({ request, env }) {
           signal: controller.signal
         }
       );
+      if (upstream.ok) break;
       result = await upstream.json().catch(() => ({}));
       const retryableStatus = [500, 502, 503, 504].includes(upstream.status);
       if (!retryableStatus || attempt >= 2) break;
@@ -182,17 +186,22 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: "เชื่อมต่อ Gemini ไม่สำเร็จ กรุณาลองใหม่ภายหลัง" }, 502);
   } finally {
     clearTimeout(timeout);
+    request.signal.removeEventListener("abort", abortOnDisconnect);
   }
 
   if (!upstream.ok) {
     const detail = typeof result.error?.message === "string" ? result.error.message.slice(0, 300) : "";
     return jsonResponse({ error: providerError(upstream.status, detail) }, 502);
   }
-  const reply = result.candidates?.[0]?.content?.parts
-    ?.map(part => part.text || "")
-    .join("");
-  if (typeof reply !== "string" || !reply.trim()) {
-    return jsonResponse({ error: "Gemini ไม่ได้ส่งข้อความตอบกลับ กรุณาลองใหม่" }, 502);
+  if (!upstream.headers.get("Content-Type")?.toLowerCase().includes("text/event-stream")) {
+    return jsonResponse({ error: "Gemini ส่งรูปแบบคำตอบแบบสตรีมที่ไม่รองรับ" }, 502);
   }
-  return jsonResponse({ reply: reply.trim() });
+  return new Response(upstream.body, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Content-Type-Options": "nosniff",
+      "X-Accel-Buffering": "no"
+    }
+  });
 }
