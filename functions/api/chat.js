@@ -13,7 +13,12 @@ function requestError(message, status) {
   return Object.assign(new Error(message), { status });
 }
 
-const MODEL = "gemini-3.8-flash";
+const MODELS = {
+  "gemini-3.8-flash": "Gemini 3.8 Flash",
+  "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+  "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite"
+};
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
 async function readJsonBody(request) {
   const text = await request.text();
@@ -34,8 +39,9 @@ function validateChatInput(body) {
   if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 4_000) {
     throw requestError("กรุณาพิมพ์ข้อความไม่เกิน 4,000 ตัวอักษร", 400);
   }
-  if (body.model !== undefined && body.model !== MODEL) {
-    throw requestError("แชทรองรับเฉพาะ Gemini 3.8 Flash", 400);
+  const model = body.model === undefined ? DEFAULT_MODEL : body.model;
+  if (typeof model !== "string" || !Object.hasOwn(MODELS, model)) {
+    throw requestError("กรุณาเลือกรุ่น Gemini ที่รองรับ", 400);
   }
   const memories = body.memories;
   if (
@@ -74,7 +80,7 @@ function validateChatInput(body) {
     return { role: message.role, content: message.content };
   });
   return {
-    model: MODEL,
+    model,
     message: body.message.trim(),
     memories: {
       longTermMemory: memories.longTermMemory,
