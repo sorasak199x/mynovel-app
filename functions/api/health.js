@@ -12,6 +12,10 @@ function jsonResponse(body, status = 200) {
 export async function onRequestGet({ env }) {
   return jsonResponse({
     configured: Boolean(env.GEMINI_API_KEY?.trim()),
-    model: "gemini-3.8-flash"
+    models: [
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite"
+    ]
   });
 }
