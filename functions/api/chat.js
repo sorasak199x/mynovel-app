@@ -90,7 +90,10 @@ function validateChatInput(body) {
 function providerError(status, detail) {
   if (status === 401 || status === 403) return "Google ปฏิเสธ Gemini API key กรุณาตรวจสอบ GEMINI_API_KEY ใน Cloudflare";
   if (status === 429) return "โควตาหรืออัตราการใช้งาน Gemini ถึงขีดจำกัดแล้ว กรุณารอสักครู่แล้วลองใหม่";
-  if (status >= 500) return `Google Gemini ขัดข้องชั่วคราว (HTTP ${status}) กรุณาลองใหม่ภายหลัง`;
+  if (status >= 500) {
+    const reason = detail ? `: ${detail}` : "";
+    return `Google Gemini ขัดข้องชั่วคราว (HTTP ${status})${reason} กรุณาลองใหม่ภายหลัง`;
+  }
   return detail || `Gemini ตอบกลับด้วยข้อผิดพลาด (HTTP ${status})`;
 }
 
@@ -138,28 +141,34 @@ export async function onRequestPost({ request, env }) {
   let upstream;
   let result;
   try {
-    upstream = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": env.GEMINI_API_KEY.trim(),
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemInstruction }] },
-          contents: [
-            ...input.memories.conversationMemory.history.map(message => ({
-              role: message.role === "assistant" ? "model" : "user",
-              parts: [{ text: message.content }]
-            })),
-            { role: "user", parts: [{ text: input.message }] }
-          ]
-        }),
-        signal: controller.signal
-      }
-    );
-    result = await upstream.json().catch(() => ({}));
+    const requestBody = JSON.stringify({
+      system_instruction: { parts: [{ text: systemInstruction }] },
+      contents: [
+        ...input.memories.conversationMemory.history.map(message => ({
+          role: message.role === "assistant" ? "model" : "user",
+          parts: [{ text: message.content }]
+        })),
+        { role: "user", parts: [{ text: input.message }] }
+      ]
+    });
+    for (let attempt = 0; ; attempt++) {
+      upstream = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": env.GEMINI_API_KEY.trim(),
+            "Content-Type": "application/json"
+          },
+          body: requestBody,
+          signal: controller.signal
+        }
+      );
+      result = await upstream.json().catch(() => ({}));
+      const retryableStatus = [500, 502, 503, 504].includes(upstream.status);
+      if (!retryableStatus || attempt >= 2) break;
+      await new Promise(resolve => setTimeout(resolve, 1_000 * (2 ** attempt)));
+    }
   } catch (error) {
     if (error.name === "AbortError") {
       return jsonResponse({ error: "รอคำตอบนานเกินไป กรุณาลองส่งข้อความอีกครั้ง" }, 504);
