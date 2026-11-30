@@ -11,7 +11,7 @@ function jsonResponse(body, status = 200) {
 
 export async function onRequestGet({ env }) {
   return jsonResponse({
-    configured: Boolean(env.TOKENME_API_KEY?.trim()),
-    model: env.TOKENME_MODEL?.trim() || "deepseek-ai/deepseek-v4-flash-0731"
+    configured: Boolean(env.GEMINI_API_KEY?.trim()),
+    model: "gemini-3.8-flash"
   });
 }
