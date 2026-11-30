@@ -13,6 +13,8 @@ function requestError(message, status) {
   return Object.assign(new Error(message), { status });
 }
 
+const MODEL = "gemini-3.8-flash";
+
 async function readJsonBody(request) {
   const text = await request.text();
   if (new TextEncoder().encode(text).length > 1_000_000) {
@@ -32,6 +34,9 @@ function validateChatInput(body) {
   if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 4_000) {
     throw requestError("กรุณาพิมพ์ข้อความไม่เกิน 4,000 ตัวอักษร", 400);
   }
+  if (body.model !== undefined && body.model !== MODEL) {
+    throw requestError("แชทรองรับเฉพาะ Gemini 3.8 Flash", 400);
+  }
   const memories = body.memories;
   if (
     !memories ||
@@ -39,8 +44,7 @@ function validateChatInput(body) {
     typeof memories.longTermMemory !== "string" ||
     typeof memories.storyMemory !== "string" ||
     !memories.conversationMemory ||
-    typeof memories.conversationMemory !== "object" ||
-    typeof memories.conversationMemory.currentTask !== "string"
+    typeof memories.conversationMemory !== "object"
   ) {
     throw requestError("ข้อมูลความทรงจำทั้งสามชั้นไม่ครบ กรุณาโหลดหน้าเว็บใหม่แล้วลองอีกครั้ง", 400);
   }
@@ -70,6 +74,7 @@ function validateChatInput(body) {
     return { role: message.role, content: message.content };
   });
   return {
+    model: MODEL,
     message: body.message.trim(),
     memories: {
       longTermMemory: memories.longTermMemory,
@@ -83,11 +88,10 @@ function validateChatInput(body) {
 }
 
 function providerError(status, detail) {
-  if (status === 401 || status === 403) return "TokenMe ปฏิเสธ API key กรุณาตรวจสอบ key ใน Cloudflare";
-  if (status === 402) return "บัญชี TokenMe ไม่มีเครดิตเพียงพอสำหรับเรียก API";
-  if (status === 429) return "ส่งคำขอถี่เกินไปหรือใช้โควตาครบแล้ว กรุณารอสักครู่แล้วลองใหม่";
-  if (status >= 500) return "บริการ TokenMe หรือโมเดลปลายทางขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง";
-  return detail || `TokenMe ตอบกลับด้วยข้อผิดพลาด (HTTP ${status})`;
+  if (status === 401 || status === 403) return "Google ปฏิเสธ Gemini API key กรุณาตรวจสอบ GEMINI_API_KEY ใน Cloudflare";
+  if (status === 429) return "โควตาหรืออัตราการใช้งาน Gemini ถึงขีดจำกัดแล้ว กรุณารอสักครู่แล้วลองใหม่";
+  if (status >= 500) return "บริการ Gemini ขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง";
+  return detail || `Gemini ตอบกลับด้วยข้อผิดพลาด (HTTP ${status})`;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -97,8 +101,8 @@ export async function onRequestPost({ request, env }) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
     return jsonResponse({ error: "รูปแบบข้อมูลคำขอไม่รองรับ" }, 415);
   }
-  if (!env.TOKENME_API_KEY?.trim()) {
-    return jsonResponse({ error: "เจ้าของเว็บยังไม่ได้ตั้งค่า TokenMe API key ใน Cloudflare" }, 503);
+  if (!env.GEMINI_API_KEY?.trim()) {
+    return jsonResponse({ error: "เจ้าของเว็บยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Cloudflare Pages" }, 503);
   }
 
   let input;
@@ -111,7 +115,7 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  const systemPrompt = [
+  const systemInstruction = [
     "คุณคือที่ปรึกษานิยายส่วนตัว พูดภาษาไทยอย่างเป็นมิตร รับฟังและถามต่อเมื่อยังขาดข้อมูล",
     "ช่วยผู้เขียนพัฒนาพล็อต ตัวละคร ฉาก โลกของเรื่อง และต้นฉบับ โดยเสนอทางเลือกพร้อมข้อดีข้อควรระวัง ไม่ตัดสินใจแทนผู้เขียน",
     "ยึดข้อมูลนิยายที่แนบไว้เป็นข้อเท็จจริงหลัก หากข้อมูลไม่พอหรือขัดแย้งกันให้บอกตรง ๆ และถามผู้เขียน อย่าสร้างข้อมูลว่าอยู่ในต้นฉบับแล้วถ้าไม่มี",
@@ -134,29 +138,33 @@ export async function onRequestPost({ request, env }) {
   let upstream;
   let result;
   try {
-    upstream = await fetch("https://api.tokenme.limited/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.TOKENME_API_KEY.trim()}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: env.TOKENME_MODEL?.trim() || "deepseek-ai/deepseek-v4-flash-0731",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...input.memories.conversationMemory.history,
-          { role: "user", content: input.message }
-        ],
-        stream: false
-      }),
-      signal: controller.signal
-    });
+    upstream = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": env.GEMINI_API_KEY.trim(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents: [
+            ...input.memories.conversationMemory.history.map(message => ({
+              role: message.role === "assistant" ? "model" : "user",
+              parts: [{ text: message.content }]
+            })),
+            { role: "user", parts: [{ text: input.message }] }
+          ]
+        }),
+        signal: controller.signal
+      }
+    );
     result = await upstream.json().catch(() => ({}));
   } catch (error) {
     if (error.name === "AbortError") {
       return jsonResponse({ error: "รอคำตอบนานเกินไป กรุณาลองส่งข้อความอีกครั้ง" }, 504);
     }
-    return jsonResponse({ error: "เชื่อมต่อ TokenMe ไม่สำเร็จ กรุณาลองใหม่ภายหลัง" }, 502);
+    return jsonResponse({ error: "เชื่อมต่อ Gemini ไม่สำเร็จ กรุณาลองใหม่ภายหลัง" }, 502);
   } finally {
     clearTimeout(timeout);
   }
@@ -165,9 +173,11 @@ export async function onRequestPost({ request, env }) {
     const detail = typeof result.error?.message === "string" ? result.error.message.slice(0, 300) : "";
     return jsonResponse({ error: providerError(upstream.status, detail) }, 502);
   }
-  const reply = result.choices?.[0]?.message?.content;
+  const reply = result.candidates?.[0]?.content?.parts
+    ?.map(part => part.text || "")
+    .join("");
   if (typeof reply !== "string" || !reply.trim()) {
-    return jsonResponse({ error: "TokenMe ไม่ได้ส่งข้อความตอบกลับ กรุณาลองใหม่" }, 502);
+    return jsonResponse({ error: "Gemini ไม่ได้ส่งข้อความตอบกลับ กรุณาลองใหม่" }, 502);
   }
   return jsonResponse({ reply: reply.trim() });
 }
