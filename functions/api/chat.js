@@ -90,7 +90,7 @@ function validateChatInput(body) {
 function providerError(status, detail) {
   if (status === 401 || status === 403) return "Google ปฏิเสธ Gemini API key กรุณาตรวจสอบ GEMINI_API_KEY ใน Cloudflare";
   if (status === 429) return "โควตาหรืออัตราการใช้งาน Gemini ถึงขีดจำกัดแล้ว กรุณารอสักครู่แล้วลองใหม่";
-  if (status >= 500) return "บริการ Gemini ขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง";
+  if (status >= 500) return `Google Gemini ขัดข้องชั่วคราว (HTTP ${status}) กรุณาลองใหม่ภายหลัง`;
   return detail || `Gemini ตอบกลับด้วยข้อผิดพลาด (HTTP ${status})`;
 }
 
