@@ -1838,24 +1838,6 @@
   </div>
   <script src="firebase-config.js"></script>
   <script>
-    const FABLE_PERFORMANCE_ENABLED=new URLSearchParams(location.search).get("perf")==="1";
-    let fablePerformanceSequence=0;
-    function startFableMeasurement(name) {
-      return {name,start:performance.now(),id:++fablePerformanceSequence};
-    }
-    function endFableMeasurement(measurement,details={}) {
-      if(!measurement)return;
-      const duration=Math.max(0,performance.now()-measurement.start);
-      const entryName=`fable:${measurement.name}`;
-      performance.measure(entryName,{start:measurement.start,duration});
-      if(FABLE_PERFORMANCE_ENABLED){
-        console.info(`[Fable performance] ${measurement.name}: ${duration.toFixed(1)} ms`,details);
-      }
-      return duration;
-    }
-    window.getFablePerformanceReport=()=>performance.getEntriesByType("measure")
-      .filter(entry=>entry.name.startsWith("fable:"))
-      .map(entry=>({name:entry.name.slice(6),durationMs:Number(entry.duration.toFixed(1))}));
     const STORAGE_KEY = "fable-novel-projects-v2";
     const LEGACY_STORAGE_KEY = "fable-novel-workspace-v1";
     const PROJECT_INDEX_KEY=`${STORAGE_KEY}:index-v2`;
@@ -2100,6 +2082,17 @@
         ...emptyWorldbuilding(),
         customSections:savedSections,
         linkedPages:savedLinkedPages
+      };
+    }
+    function normalizeMonolithicWorkspace(value) {
+      if(!value||typeof value!=="object"||Array.isArray(value)){
+        throw new Error("ข้อมูลบนคลาวด์มีรูปแบบไม่ถูกต้อง");
+      }
+      const projects=normalizeProjectRecords(value.projects).map(project=>normalizeNovel(project));
+      return {
+        projects,
+        activeProjectId:projects.some(project=>project.id===value.activeProjectId)?value.activeProjectId:null,
+        assistantChats:sanitizeAssistantChats(value.assistantChats)
       };
     }
     function normalizePhraseLibrary(savedLibrary) {
@@ -2371,7 +2364,6 @@
       return projectSectionCache.get(key);
     }
     function loadWorkspace() {
-      const measurement=startFableMeasurement("local-workspace-load");
       try {
         const savedIndex=localStorage.getItem(PROJECT_INDEX_KEY);
         if(savedIndex){
@@ -2383,43 +2375,29 @@
             rememberLegacyProjectPayloads(oldWorkspace.projects);
           }
           const result={projects:parsedIndex.projects.map(summarizeProject),activeProjectId:parsedIndex.activeProjectId||null};
-          endFableMeasurement(measurement,{projectCount:result.projects.length,splitStorage:true});
           return result;
         }
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed.projects)&&parsed.schemaVersion===2) {
-            rememberLegacyProjectPayloads(parsed.projects);
-            const result={ projects:parsed.projects.map(summarizeProject), activeProjectId:parsed.activeProjectId || null };
-            endFableMeasurement(measurement,{projectCount:result.projects.length});
-            return result;
-          }
           if(Array.isArray(parsed.projects)){
-            parsed.projects.forEach(project=>{
-              if(project&&typeof project.id==="string")pendingLegacyProjectPayloads.set(legacyProjectKey(project.id),project);
-            });
             const result={
-              projects:parsed.projects.filter(project=>project&&typeof project.id==="string").map(summarizeProject),
+              projects:parsed.projects.filter(project=>project&&typeof project.id==="string").map(normalizeNovel),
               activeProjectId:parsed.activeProjectId||null
             };
-            endFableMeasurement(measurement,{projectCount:result.projects.length,legacy:true});
             return result;
           }
           throw new Error("Saved novel library has an invalid format.");
         }
         const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
         if (legacy) {
-          const project={...JSON.parse(legacy),id:"novel-migrated"};
-          pendingLegacyProjectPayloads.set(legacyProjectKey(project.id),project);
-          const result={ projects:[summarizeProject(project)], activeProjectId:null };
-          endFableMeasurement(measurement,{projectCount:result.projects.length,legacy:true});
+          const project=normalizeNovel({...JSON.parse(legacy),id:"novel-migrated"});
+          const result={ projects:[project], activeProjectId:null };
           return result;
         }
       } catch (error) {
         console.error("Could not read saved novel workspace:", error);
       }
-      endFableMeasurement(measurement,{projectCount:0});
       return { projects:[], activeProjectId:null };
     }
     const workspace = loadWorkspace();
@@ -2579,7 +2557,7 @@
     let authGeneration = 0;
     let cloudWorkspaceLoaded = false;
     let lastCloudWorkspace = null;
-    const pendingProjectSectionWrites=new Map();
+    let cloudProjectMetadataRecovered=false;
     let pendingDeleteAction = null;
     let pendingChapterWordDiscardAction = null;
     let timelineNameBeforeEdit = "";
@@ -2667,26 +2645,26 @@
       const cached=localStorage.getItem(ACCOUNT_CACHE_PREFIX+uid);
       if(cached){
         const parsed=JSON.parse(cached);
-        if(parsed.schemaVersion===2){
-        rememberLegacyProjectPayloads(parsed.projects,uid);
+        if(parsed.projects!==undefined&&parsed.schemaVersion===2&&
+          normalizeProjectRecords(parsed.projects).some(project=>project.storageSchema===2&&!hasLegacyProjectContent(project))){
+          rememberLegacyProjectPayloads(parsed.projects,uid);
           return normalizeCloudWorkspace(parsed);
         }
-        if(parsed.projects!==undefined){
-        const projects=normalizeProjectRecords(parsed.projects);
-        rememberLegacyProjectPayloads(parsed.projects,uid);
-          return {
-            schemaVersion:2,
-          projects:projects.map(summarizeProject),
-            activeProjectId:parsed.activeProjectId||null,
-            assistantChats:sanitizeAssistantChats(parsed.assistantChats)
-          };
-        }
+        if(parsed.projects!==undefined)return normalizeMonolithicWorkspace(parsed);
         throw new Error("ข้อมูลบัญชีในเครื่องมีรูปแบบไม่ถูกต้อง");
       }
       const owner=localStorage.getItem(LEGACY_CACHE_OWNER_KEY);
       if(owner&&owner!==uid)return {projects:[],activeProjectId:null,assistantChats:{}};
       const legacy=loadWorkspace();
       legacy.assistantChats=loadLocalAssistantChats();
+      if(legacy.projects.some(project=>project.storageSchema===2&&!hasLegacyProjectContent(project))){
+        return {
+          schemaVersion:2,
+          projects:legacy.projects.map(summarizeProject),
+          activeProjectId:legacy.activeProjectId,
+          assistantChats:sanitizeAssistantChats(legacy.assistantChats)
+        };
+      }
       return normalizeCloudWorkspace(legacy);
     }
     function loadCachedWorkspaceForRecovery(uid) {
@@ -2732,6 +2710,18 @@
       let binary="";
       bytes.forEach(byte=>{binary+=String.fromCharCode(byte);});
       return `id_${btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}`;
+    }
+    function originalFirebaseSafeKey(value) {
+      if(typeof value!=="string"||!value.startsWith("id_"))return null;
+      try{
+        const encoded=value.slice(3).replace(/-/g,"+").replace(/_/g,"/");
+        const binary=atob(encoded+"=".repeat((4-encoded.length%4)%4));
+        const bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }catch(error){
+        console.error("Could not decode a project ID from the cloud content key:",error);
+        return null;
+      }
     }
     function workspaceIndexReference(user) {
       return firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/index`);
@@ -2783,6 +2773,48 @@
         await firebaseDatabaseApi.set(workspaceIndexReference(user),recovered);
         return recovered;
       };
+      const recoverFromCloudContent=async()=>{
+        const snapshot=await firebaseDatabaseApi.get(
+          firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/content`)
+        );
+        if(!snapshot.exists())return null;
+        const content=snapshot.val();
+        if(!content||typeof content!=="object"||Array.isArray(content)){
+          throw new Error("ข้อมูลเนื้อหานิยายบนคลาวด์มีรูปแบบไม่ถูกต้อง จึงยังไม่เขียนทับข้อมูลเดิม");
+        }
+        const recoveredProjects=[];
+        for(const [encodedId,sections] of Object.entries(content)){
+          const id=originalFirebaseSafeKey(encodedId);
+          if(!id||!sections||typeof sections!=="object"||Array.isArray(sections)){
+            throw new Error("ไม่สามารถอ่านรหัสนิยายจากข้อมูลบนคลาวด์ได้ จึงยังไม่เขียนทับข้อมูลเดิม");
+          }
+          const project=makeNovel(`นิยายที่กู้คืน ${recoveredProjects.length+1}`);
+          project.id=id;
+          project.storageSchema=2;
+          project.sectionVersions={};
+          for(const section of Object.keys(PROJECT_SECTIONS)){
+            const value=sections[section];
+            if(!value||typeof value!=="object"||Array.isArray(value))continue;
+            Object.assign(project,normalizeProjectSection(project,section,value));
+            project.sectionVersions[section]=1;
+            loadedSectionsFor(id,user.uid).add(section);
+          }
+          recoveredProjects.push(summarizeProject(project));
+        }
+        if(!recoveredProjects.length){
+          throw new Error("ไม่พบรายการนิยายที่กู้คืนได้จากเนื้อหาบนคลาวด์ จึงยังไม่เขียนทับข้อมูลเดิม");
+        }
+        const recovered=normalizeWorkspaceIndex({
+          schemaVersion:2,
+          projects:recoveredProjects,
+          activeProjectId:recoveredProjects[0].id,
+          assistantChats:value?.assistantChats
+        });
+        await firebaseDatabaseApi.set(workspaceIndexReference(user),recovered);
+        cloudProjectMetadataRecovered=true;
+        console.warn("Recovered novel content without its original titles; rename the recovered projects after opening the workspace.");
+        return recovered;
+      };
       let projects=null;
       try{
         projects=normalizeProjectRecords(value?.projects);
@@ -2796,6 +2828,8 @@
         const cachedWorkspace=currentWorkspace()||loadCachedWorkspaceForRecovery(user.uid);
         const recovered=await recoverFromCachedProjects(cachedWorkspace);
         if(recovered)return recovered;
+        const recoveredFromContent=await recoverFromCloudContent();
+        if(recoveredFromContent)return recoveredFromContent;
       }
       const containsLegacyContent=projects.some(hasLegacyProjectContent);
       if(value?.schemaVersion===2&&!containsLegacyContent){
@@ -2814,7 +2848,6 @@
       let record=await readLocalProjectSection(project.id,section,owner);
       const remoteRevision=Number(project.sectionVersions?.[section]||0);
       if(authenticatedUser&&firebaseDatabaseApi&&cloudWorkspaceLoaded&&remoteRevision>(record?.revision||0)){
-        const measurement=startFableMeasurement(`cloud-section-load:${section}`);
         const snapshot=await firebaseDatabaseApi.get(projectSectionReference(authenticatedUser,project.id,section));
         const remoteValue=snapshot.exists()?snapshot.val():null;
         if(remoteValue&&typeof remoteValue==="object"){
@@ -2822,7 +2855,6 @@
           await writeLocalProjectSection(project.id,section,value,owner,remoteRevision);
           record={key,projectId:project.id,section,value,revision:remoteRevision};
         }
-        endFableMeasurement(measurement,{section});
       }
       if(record)return record.value;
       const legacy=pendingLegacyProjectPayloads.get(legacyProjectKey(project.id,owner));
@@ -2875,48 +2907,9 @@
     async function loadCheckinProject(projectId) {
       const project=workspace.projects.find(item=>item.id===projectId);
       if(!project)return null;
-      const value=await readProjectSection(project,"checkins");
-      const state={...value,chapters:project.chapterIndex||[]};
+      const state={checkins:project.checkins||{},chapters:project.chapters||[]};
       checkinProjectCache.set(projectId,state);
       return {...project,...state};
-    }
-    async function migratePendingLegacyProjects() {
-      if(!pendingLegacyProjectPayloads.size)return;
-      const measurement=startFableMeasurement("legacy-local-migration");
-      try{
-        const idle=()=>new Promise(resolve=>{
-          if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(()=>resolve(),{timeout:500});
-          else window.setTimeout(resolve,0);
-        });
-        for(const [key,legacy] of [...pendingLegacyProjectPayloads]){
-          const separator=key.indexOf(":");
-          const owner=key.slice(0,separator);
-          const projectId=key.slice(separator+1);
-          if(owner!=="local")continue;
-          const project=workspace.projects.find(item=>item.id===projectId)||summarizeProject(legacy);
-          for(const [section,fields] of Object.entries(PROJECT_SECTIONS)){
-            await idle();
-            if(loadedSectionsFor(projectId,"local").has(section))continue;
-            const existing=await readLocalProjectSection(projectId,section,"local");
-            if(existing)continue;
-            const value=normalizeProjectSection(project,section,Object.fromEntries(
-              fields.filter(key=>Object.prototype.hasOwnProperty.call(legacy,key)).map(key=>[key,legacy[key]])
-            ));
-            await writeLocalProjectSection(projectId,section,value,"local");
-          }
-          pendingLegacyProjectPayloads.delete(key);
-        }
-        if(![...pendingLegacyProjectPayloads.keys()].some(key=>key.startsWith("local:"))){
-          localStorage.setItem(PROJECT_INDEX_KEY,JSON.stringify(workspaceSnapshot()));
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(LEGACY_STORAGE_KEY);
-        }
-        endFableMeasurement(measurement,{migrated:true});
-      }catch(error){
-        console.error("Could not migrate legacy novel data to split storage:",error);
-        $("#save-label").textContent=`ย้ายข้อมูลในเครื่องไม่สำเร็จ: ${error.message||"กรุณาตรวจสอบพื้นที่จัดเก็บ"}`;
-        endFableMeasurement(measurement,{migrated:false});
-      }
     }
     let assistantChatMessages=[];
     let assistantChatBusy=false;
@@ -3920,14 +3913,17 @@
     customSelectObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","disabled"]});
     function workspaceSnapshot() {
       return {
-        schemaVersion:2,
-        projects:workspace.projects.map(summarizeProject),
+        projects:workspace.projects.map(source=>{
+          const project={...source};
+          ["storageSchema","sectionVersions","characterCount","checklistStatus","chapterIndex"].forEach(key=>delete project[key]);
+          return project;
+        }),
         activeProjectId:workspace.activeProjectId,
         assistantChats:sanitizeAssistantChats(workspace.assistantChats)
       };
     }
     function normalizeProjectRecords(projects) {
-      if(projects===null)return [];
+      if(projects===null||projects===undefined)return [];
       let records;
       if(Array.isArray(projects)){
         records=Array.from(projects);
@@ -3969,7 +3965,7 @@
       };
     }
     function normalizeWorkspaceIndex(value) {
-      if(!value||typeof value!=="object"||Array.isArray(value)||value.schemaVersion!==2||value.projects===undefined){
+      if(!value||typeof value!=="object"||Array.isArray(value)||value.schemaVersion!==2){
         throw new Error("ดัชนีข้อมูลบนคลาวด์มีรูปแบบไม่ถูกต้อง");
       }
       const projects=normalizeProjectRecords(value.projects).map(summarizeProject);
@@ -4102,26 +4098,28 @@
       };
     }
     function cacheWorkspaceLocally() {
-      const measurement=startFableMeasurement("local-workspace-save");
       try{
-        const cacheKey=authenticatedUser?ACCOUNT_CACHE_PREFIX+authenticatedUser.uid:PROJECT_INDEX_KEY;
-        localStorage.setItem(cacheKey,JSON.stringify(workspaceSnapshot()));
+        const snapshot=workspaceSnapshot();
+        const cacheKey=authenticatedUser?ACCOUNT_CACHE_PREFIX+authenticatedUser.uid:STORAGE_KEY;
+        localStorage.setItem(cacheKey,JSON.stringify(snapshot));
+        if(!workspace.projects.some(project=>project.storageSchema===2&&!hasLegacyProjectContent(project))){
+          localStorage.removeItem(PROJECT_INDEX_KEY);
+        }
       }catch(error){
         console.error("Could not cache novel workspace locally:",error);
         $("#save-label").textContent="ซิงก์คลาวด์แล้ว แต่บันทึกในเครื่องไม่สำเร็จ";
-      }finally{
-        endFableMeasurement(measurement,{projectCount:workspace.projects.length});
       }
     }
     function applyCloudWorkspace(value) {
       const page=document.querySelector(".page.active")?.id||"library";
       const currentProjectId=data?.id||null;
-      const cloudWorkspace=normalizeWorkspaceIndex(value);
+      const cloudWorkspace=normalizeMonolithicWorkspace(value);
       workspace.projects=cloudWorkspace.projects;
       workspace.activeProjectId=cloudWorkspace.activeProjectId;
       workspace.assistantChats=cloudWorkspace.assistantChats;
       const retainedProject=workspace.projects.find(project=>project.id===currentProjectId);
       if(retainedProject&&data){
+        Object.keys(data).forEach(key=>delete data[key]);
         Object.assign(data,retainedProject);
         workspace.projects[workspace.projects.indexOf(retainedProject)]=data;
       }else if(page!=="library"&&workspace.activeProjectId){
@@ -4184,7 +4182,9 @@
     }
     async function readWorkspaceSectionForMigration(project,section,sourceOwner) {
       if(project.storageSchema!==2)return normalizeProjectSection(project,section,project);
-      const localRecord=await readLocalProjectSection(project.id,section,sourceOwner);
+      const localRecord=window.indexedDB
+        ?await readLocalProjectSection(project.id,section,sourceOwner)
+        :null;
       if(localRecord)return localRecord.value;
       const legacy=pendingLegacyProjectPayloads.get(legacyProjectKey(project.id,sourceOwner));
       if(legacy){
@@ -4205,7 +4205,7 @@
       if(data?.id===project.id&&loadedSectionsFor(project.id,sourceOwner).has(section)){
         return projectSectionPayload(data,section);
       }
-      const localFallback=sourceOwner!=="local"
+      const localFallback=sourceOwner!=="local"&&window.indexedDB
         ?await readLocalProjectSection(project.id,section,"local")
         :null;
       if(localFallback)return localFallback.value;
@@ -4239,58 +4239,135 @@
       await firebaseDatabaseApi.set(workspaceIndexReference(user),index);
       return normalizeWorkspaceIndex(index);
     }
+    async function materializeSplitProject(user,summary) {
+      const project=normalizeNovel(summary);
+      for(const section of Object.keys(PROJECT_SECTIONS)){
+        const remoteRevision=Number(summary.sectionVersions?.[section]||0);
+        const localRecord=window.indexedDB
+          ?await readLocalProjectSection(project.id,section,user.uid)
+          :null;
+        if(localRecord&&Number(localRecord.revision||0)>remoteRevision){
+          Object.assign(project,localRecord.value);
+          continue;
+        }
+        const snapshot=await firebaseDatabaseApi.get(projectSectionReference(user,project.id,section));
+        if(snapshot.exists()){
+          Object.assign(project,normalizeProjectSection(summary,section,snapshot.val()));
+          continue;
+        }
+        if(localRecord){
+          Object.assign(project,localRecord.value);
+          continue;
+        }
+        const legacy=pendingLegacyProjectPayloads.get(legacyProjectKey(project.id,user.uid))||
+          pendingLegacyProjectPayloads.get(legacyProjectKey(project.id,"local"));
+        if(legacy){
+          const value=Object.fromEntries((PROJECT_SECTIONS[section]||[])
+            .filter(key=>Object.prototype.hasOwnProperty.call(legacy,key))
+            .map(key=>[key,legacy[key]]));
+          Object.assign(project,normalizeProjectSection(summary,section,value));
+          continue;
+        }
+        if(Number(summary.sectionVersions?.[section]||0)>0){
+          throw new Error(`ไม่พบข้อมูลส่วน ${section} ของนิยาย “${summary.title||"นิยายไม่มีชื่อ"}” จึงยังไม่เขียนทับข้อมูลคลาวด์`);
+        }
+      }
+      ["storageSchema","sectionVersions","characterCount","checklistStatus","chapterIndex"].forEach(key=>delete project[key]);
+      return normalizeNovel(project);
+    }
+    async function materializeCachedProject(user,source) {
+      if(source.storageSchema!==2||hasLegacyProjectContent(source))return normalizeNovel(source);
+      const project=normalizeNovel(source);
+      for(const section of Object.keys(PROJECT_SECTIONS)){
+        Object.assign(project,await readWorkspaceSectionForMigration(source,section,user.uid));
+      }
+      ["storageSchema","sectionVersions","characterCount","checklistStatus","chapterIndex"].forEach(key=>delete project[key]);
+      return normalizeNovel(project);
+    }
+    async function materializeCachedWorkspace(user,cached) {
+      const splitCache=cached.schemaVersion===2&&normalizeProjectRecords(cached.projects)
+        .some(project=>project.storageSchema===2&&!hasLegacyProjectContent(project));
+      const workspaceValue=splitCache?normalizeWorkspaceIndex(cached):normalizeMonolithicWorkspace(cached);
+      const projects=[];
+      for(const project of workspaceValue.projects){
+        projects.push(await materializeCachedProject(user,project));
+      }
+      return {
+        projects,
+        activeProjectId:projects.some(project=>project.id===workspaceValue.activeProjectId)?workspaceValue.activeProjectId:null,
+        assistantChats:sanitizeAssistantChats(workspaceValue.assistantChats)
+      };
+    }
     async function loadSignedInWorkspace(user,generation) {
-      const measurement=startFableMeasurement("cloud-workspace-load");
+      cloudProjectMetadataRecovered=false;
       const rootReference=workspaceRootReference(user);
       const indexSnapshot=await firebaseDatabaseApi.get(workspaceIndexReference(user));
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
-      let remoteIndex;
-      let legacyRootSnapshot=null;
+      let remoteWorkspace;
+      let migratedSplitWorkspace=false;
       if(indexSnapshot.exists()){
-        remoteIndex=await normalizeCloudWorkspaceIndex(user,indexSnapshot.val());
-      }else{
-        legacyRootSnapshot=await firebaseDatabaseApi.get(rootReference);
-        if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
-        const legacyValue=legacyRootSnapshot.exists()?legacyRootSnapshot.val():null;
-        if(legacyValue&&typeof legacyValue==="object"&&!Array.isArray(legacyValue)&&legacyValue.projects!==undefined){
-          rememberLegacyProjectPayloads(legacyValue.projects,user.uid);
-          const legacyWorkspace=normalizeCloudWorkspace(legacyValue);
-          remoteIndex=await publishWorkspaceToCloud(user,legacyWorkspace,user.uid);
-          if(firebaseDatabaseApi.remove){
-            await Promise.all([
-              firebaseDatabaseApi.remove(firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/projects`)),
-              firebaseDatabaseApi.remove(firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/activeProjectId`)),
-              firebaseDatabaseApi.remove(firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/assistantChats`))
-            ]);
+        const remoteIndex=await normalizeCloudWorkspaceIndex(user,indexSnapshot.val());
+        const projects=[];
+        for(const summary of remoteIndex.projects){
+          projects.push(await materializeSplitProject(user,summary));
+        }
+        const localCache=loadWorkspaceForAccount(user.uid);
+        const remoteIds=new Set(projects.map(project=>project.id));
+        for(const localProject of normalizeProjectRecords(localCache.projects)){
+          if(!remoteIds.has(localProject.id)){
+            projects.push(await materializeCachedProject(user,localProject));
           }
+        }
+        remoteWorkspace={
+          projects,
+          activeProjectId:remoteIndex.activeProjectId,
+          assistantChats:remoteIndex.assistantChats
+        };
+        migratedSplitWorkspace=true;
+      }else{
+        const rootSnapshot=await firebaseDatabaseApi.get(rootReference);
+        if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
+        const rootValue=rootSnapshot.exists()?rootSnapshot.val():null;
+        if(rootValue&&typeof rootValue==="object"&&!Array.isArray(rootValue)&&rootValue.projects!==undefined){
+          remoteWorkspace=normalizeMonolithicWorkspace(rootValue);
+        }else if(rootValue&&Object.keys(rootValue).length){
+          throw new Error("พบข้อมูลคลาวด์ที่ไม่รู้จักรูปแบบ จึงยังไม่เขียนทับข้อมูลเดิม");
         }else{
-          const localWorkspace=loadWorkspaceForAccount(user.uid);
-          remoteIndex=await publishWorkspaceToCloud(user,localWorkspace,user.uid);
+          const localWorkspace=await materializeCachedWorkspace(user,loadWorkspaceForAccount(user.uid));
+          remoteWorkspace=normalizeMonolithicWorkspace(localWorkspace);
+          await firebaseDatabaseApi.set(rootReference,{
+            projects:remoteWorkspace.projects,
+            activeProjectId:remoteWorkspace.activeProjectId,
+            assistantChats:remoteWorkspace.assistantChats
+          });
         }
       }
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
+      if(migratedSplitWorkspace){
+        await firebaseDatabaseApi.set(rootReference,{
+          projects:remoteWorkspace.projects,
+          activeProjectId:remoteWorkspace.activeProjectId,
+          assistantChats:remoteWorkspace.assistantChats
+        });
+      }
+      if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       cloudWorkspaceLoaded=true;
-      applyCloudWorkspace(remoteIndex);
+      applyCloudWorkspace(remoteWorkspace);
       if(!localStorage.getItem(LEGACY_CACHE_OWNER_KEY))localStorage.setItem(LEGACY_CACHE_OWNER_KEY,user.uid);
-      lastCloudWorkspace=cloneWorkspaceSnapshot(remoteIndex);
+      lastCloudWorkspace=cloneWorkspaceSnapshot(remoteWorkspace);
       if(stopWorkspaceListener)stopWorkspaceListener();
-      stopWorkspaceListener=firebaseDatabaseApi.onValue(workspaceIndexReference(user),async snapshot=>{
+      stopWorkspaceListener=firebaseDatabaseApi.onValue(rootReference,async snapshot=>{
         if(generation!==authGeneration||authenticatedUser?.uid!==user.uid||!snapshot.exists())return;
         try{
-          const remoteWorkspace=await normalizeCloudWorkspaceIndex(user,snapshot.val());
+          const nextWorkspace=normalizeMonolithicWorkspace(snapshot.val());
           const localWorkspace=workspaceSnapshot();
-          const remoteJson=JSON.stringify(remoteWorkspace);
+          const remoteJson=JSON.stringify(nextWorkspace);
           if(remoteJson===JSON.stringify(lastCloudWorkspace))return;
           if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
             await flushLocalWorkspaceChanges();
-            invalidateUpdatedProjectSections(lastCloudWorkspace,remoteWorkspace);
-            const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,remoteWorkspace);
-            for(const copy of merged.conflictCopies){
-              const copiedProject=merged.workspace.projects.find(project=>project.id===copy.targetId);
-              await copyCloudProjectSections(user,copy.sourceId,copy.targetId,copiedProject?.sectionVersions);
-            }
-            lastCloudWorkspace=cloneWorkspaceSnapshot(remoteWorkspace);
-            applyCloudWorkspace({...merged.workspace,schemaVersion:2});
+            const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,nextWorkspace);
+            lastCloudWorkspace=cloneWorkspaceSnapshot(nextWorkspace);
+            applyCloudWorkspace(merged.workspace);
             if(merged.conflicts){
               $("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
               save(0);
@@ -4298,32 +4375,20 @@
               save(0);
             }
           }else{
-            invalidateUpdatedProjectSections(lastCloudWorkspace,remoteWorkspace);
-            const previous=lastCloudWorkspace;
-            const activeId=data?.id;
-            const previousActive=previous.projects.find(project=>project.id===activeId);
-            const nextActive=remoteWorkspace.projects.find(project=>project.id===activeId);
-            if(previousActive&&nextActive){
-              const loaded=loadedSectionsFor(activeId);
-              Object.keys(PROJECT_SECTIONS).forEach(section=>{
-                if(Number(nextActive.sectionVersions?.[section]||0)>Number(previousActive.sectionVersions?.[section]||0)){
-                  loaded.delete(section);
-                }
-              });
-            }
-            lastCloudWorkspace=cloneWorkspaceSnapshot(remoteWorkspace);
-            applyCloudWorkspace(remoteWorkspace);
+            lastCloudWorkspace=cloneWorkspaceSnapshot(nextWorkspace);
+            applyCloudWorkspace(nextWorkspace);
           }
         }catch(error){
           reportCloudError(error);
         }
       },reportCloudError);
-      $("#save-label").textContent="ซิงก์ข้อมูลแล้ว";
+      $("#save-label").textContent=cloudProjectMetadataRecovered
+        ?"กู้คืนเนื้อหาแล้ว—กรุณาตรวจชื่อเรื่อง"
+        :"ซิงก์ข้อมูลแล้ว";
       updateChapterWordDriveButton();
       document.body.classList.remove("auth-required");
       $("#auth-gate").hidden=true;
       if(document.querySelector(".page.active")?.id==="chapters")void renderChapterWordArchive();
-      endFableMeasurement(measurement,{projectCount:remoteIndex.projects.length,legacyMigration:Boolean(legacyRootSnapshot?.exists())});
     }
     async function handleAuthStateChange(user) {
       const generation=++authGeneration;
@@ -4385,13 +4450,13 @@
       }
       const user=authenticatedUser;
       try{
-        const saved=await firebaseDatabaseApi.get(workspaceIndexReference(user));
+        const saved=await firebaseDatabaseApi.get(workspaceRootReference(user));
         if(authenticatedUser?.uid!==user.uid)return;
         if(!saved.exists()){
           await loadSignedInWorkspace(user,authGeneration);
           return;
         }
-        const remoteWorkspace=await normalizeCloudWorkspaceIndex(user,saved.val());
+        const remoteWorkspace=normalizeMonolithicWorkspace(saved.val());
         let localWorkspace=workspaceSnapshot();
         if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
           await flushLocalWorkspaceChanges();
@@ -4400,11 +4465,7 @@
         let workspaceToSave=remoteWorkspace;
         if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
           const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,remoteWorkspace);
-          for(const copy of merged.conflictCopies){
-            const copiedProject=merged.workspace.projects.find(project=>project.id===copy.targetId);
-            await copyCloudProjectSections(user,copy.sourceId,copy.targetId,copiedProject?.sectionVersions);
-          }
-          workspaceToSave={...merged.workspace,schemaVersion:2};
+          workspaceToSave=merged.workspace;
           if(merged.conflicts)$("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
         }
         applyCloudWorkspace(workspaceToSave);
@@ -4520,13 +4581,6 @@
       }
     }
     async function flushLocalWorkspaceChanges() {
-      for(const pending of pendingProjectSectionWrites.values()){
-        if(pending.localSaved)continue;
-        await writeLocalProjectSection(
-          pending.projectId,pending.section,pending.value,pending.owner,pending.revision
-        );
-        pending.localSaved=true;
-      }
       cacheWorkspaceLocally();
       if(authenticatedUser)$("#save-label").textContent="บันทึกในเครื่องแล้ว—รอซิงก์คลาวด์";
       else if(data)$("#save-label").textContent="บันทึกในเครื่องแล้ว";
@@ -4537,7 +4591,7 @@
       saveTimer=null;
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer=null;
-      if(localSavePending||pendingProjectSectionWrites.size)await flushLocalWorkspaceChanges();
+      if(localSavePending)await flushLocalWorkspaceChanges();
       if(authenticatedUser){
         await cloudWriteQueue;
         await queueCloudWorkspaceSave();
@@ -4548,18 +4602,8 @@
       if(!user||!firebaseDatabaseApi)return Promise.resolve();
       cloudWriteQueue=cloudWriteQueue.then(async()=>{
         if(authenticatedUser?.uid!==user.uid)return;
-        const pending=[...pendingProjectSectionWrites.values()].filter(item=>item.owner===user.uid);
-        for(const item of pending){
-          await firebaseDatabaseApi.set(projectSectionReference(user,item.projectId,item.section),item.value);
-          if(pendingProjectSectionWrites.get(item.key)?.revision===item.revision){
-            pendingProjectSectionWrites.delete(item.key);
-          }
-        }
         const snapshot=workspaceSnapshot();
-        await firebaseDatabaseApi.set(
-          firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspace/index`),
-          snapshot
-        );
+        await firebaseDatabaseApi.set(workspaceRootReference(user),snapshot);
         if(authenticatedUser?.uid===user.uid){
           lastCloudWorkspace=cloneWorkspaceSnapshot(snapshot);
           $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
@@ -4597,37 +4641,18 @@
       if(!PROJECT_SECTIONS[section])throw new RangeError(`Unknown project section: ${section}`);
       const project=workspace.projects.find(item=>item.id===projectId);
       if(!project)return;
-      const owner=authenticatedUser?.uid||"local";
-      const key=projectSectionKey(projectId,section,owner);
-      const revision=Math.max(Date.now(),Number(project.sectionVersions?.[section]||0)+1);
       const normalized=normalizeProjectSection(project,section,value);
-      project.sectionVersions={...project.sectionVersions,[section]:revision};
-      if(section==="characters")project.characterCount=normalized.characters.length;
-      if(section==="chapters")project.chapterIndex=normalized.chapters.map(chapter=>({id:chapter.id,title:chapter.title||""}));
-      if(section==="overview"){
-        const overview={...project,...normalized};
-        delete overview.checklistStatus;
-        project.checklistStatus=projectChecklistStatus(overview);
-      }
-      const pending={key,projectId,section,value:normalized,owner,revision,localSaved:false};
-      pendingProjectSectionWrites.set(key,pending);
-      projectSectionCache.set(key,{key,projectId,section,value:normalized,revision,updatedAt:Date.now()});
+      Object.assign(project,normalized);
+      if(data?.id===projectId)Object.assign(data,normalized);
       scheduleWorkspaceSave(delay);
     }
     function save(delay=250) {
       if(data){
-        const page=document.querySelector(".page.active")?.id||"";
-        const sections=PAGE_PROJECT_SECTIONS[page]||[];
-        const loaded=loadedSectionsFor(data.id);
-        if(data.storageSchema!==2)Object.keys(PROJECT_SECTIONS).forEach(section=>loaded.add(section));
-        sections.forEach(section=>{
-          if(loaded.has(section))persistProjectSectionChange(data.id,section,data,delay);
-        });
-        if(!sections.length)scheduleWorkspaceSave(delay);
-        $("#save-label").textContent=authenticatedUser?"กำลังบันทึกในเครื่อง...":"กำลังบันทึก…";
-        return;
+        const index=workspace.projects.findIndex(project=>project.id===data.id);
+        if(index>=0)workspace.projects[index]=data;
       }
       scheduleWorkspaceSave(delay);
+      $("#save-label").textContent=authenticatedUser?"กำลังบันทึกในเครื่อง...":"กำลังบันทึก…";
     }
     const deleteConfirmDialog=$("#delete-confirm-dialog");
     function requestDeleteConfirmation(message,action,title="ยืนยันการลบ",confirmLabel="ยืนยันการลบ") {
@@ -5955,7 +5980,6 @@
     }
     function showPage(page) {
       if (page !== "library" && !data) page = "library";
-      const measurement=startFableMeasurement(`tool-open:${page}`);
       if(page!=="phrases")cancelPhraseRenderQueue();
       if(page!=="chapters")cancelSpellingScan();
       $(".app").classList.toggle("assistant-mode",page==="assistant");
@@ -6026,21 +6050,10 @@
           if(document.querySelector(".page.active")?.id===page&&data?.id===projectId)showProjectLoadError(page,error);
         }).finally(()=>{
           pageContainer?.removeAttribute("aria-busy");
-          endFableMeasurement(measurement,{
-            projectCount:workspace.projects.length,
-            sectionCount:requiredSections.length,
-            characterCount:data?.characters?.length||0,
-            chapterCount:data?.chapters?.length||0
-          });
         });
         return;
       }
       renderPage();
-      endFableMeasurement(measurement,{
-        projectCount:workspace.projects.length,
-        characterCount:data?.characters?.length||0,
-        chapterCount:data?.chapters?.length||0
-      });
     }
     const PROJECT_TOOL_ORDER_KEY="fable-project-tool-order-v1";
     function applyProjectToolOrder(order) {
@@ -6184,21 +6197,21 @@
       if(data.storageSchema!==2)Object.keys(PROJECT_SECTIONS).forEach(section=>loadedSectionsFor(id).add(section));
       activeMapPlaceId=null;
       workspace.activeProjectId = data.id;
-      const measurement=startFableMeasurement("open-novel");
       try{
         await ensureActiveProjectSections(id,["overview"]);
         if(generation!==openNovelGeneration)return;
       }catch(error){
         console.error("Could not open novel data:",error);
         showProjectLoadError("overview",error);
-        endFableMeasurement(measurement,{projectId:id,failed:true});
         return;
       }
-      endFableMeasurement(measurement,{projectCount:workspace.projects.length});
       showPage("overview");
       save(0);
     }
     async function loadFullProjectForBackup(summary) {
+      if(summary.storageSchema!==2||hasLegacyProjectContent(summary)){
+        return normalizeNovel(summary);
+      }
       const project=normalizeNovel(summary);
       for(const section of Object.keys(PROJECT_SECTIONS)){
         Object.assign(project,await readProjectSection(summary,section));
@@ -6243,26 +6256,14 @@
           throw new Error("ไฟล์นี้ไม่ใช่ข้อมูลสำรอง Fable ที่รองรับ");
         }
         const imported=projects.map(normalizeNovel);
-        const owner=authenticatedUser?.uid||"local";
-        for(const project of imported){
-          const sectionVersions={};
-          for(const section of Object.keys(PROJECT_SECTIONS)){
-            const revision=Date.now();
-            const value=projectSectionPayload(project,section);
-            await writeLocalProjectSection(project.id,section,value,owner,revision);
-            if(authenticatedUser&&firebaseDatabaseApi){
-              await firebaseDatabaseApi.set(projectSectionReference(authenticatedUser,project.id,section),value);
-            }
-            sectionVersions[section]=revision;
-          }
-          project.sectionVersions=sectionVersions;
-          loadedSectionsFor(project.id).clear();
-        }
         const merged=new Map(workspace.projects.map(project=>[project.id,project]));
-        imported.forEach(project=>merged.set(project.id,summarizeProject(project)));
+        imported.forEach(project=>merged.set(project.id,project));
         workspace.projects=[...merged.values()];
         const activeId=backup.workspace.activeProjectId;
         if(imported.some(project=>project.id===activeId))workspace.activeProjectId=activeId;
+        if(data&&imported.some(project=>project.id===data.id)){
+          data=workspace.projects.find(project=>project.id===data.id)||null;
+        }
         cacheWorkspaceLocally();
         if(authenticatedUser)await queueCloudWorkspaceSave();
         renderLibrary();
@@ -14812,9 +14813,9 @@
         archiveCleanupError=error;
       }
       try{
-        await deleteLocalProjectSections(project.id,"local");
+        if(window.indexedDB)await deleteLocalProjectSections(project.id,"local");
         if(authenticatedUser){
-          await deleteLocalProjectSections(project.id,authenticatedUser.uid);
+          if(window.indexedDB)await deleteLocalProjectSections(project.id,authenticatedUser.uid);
           if(firebaseDatabaseApi.remove)await firebaseDatabaseApi.remove(projectContentReference(authenticatedUser,project.id));
         }
       }catch(error){
@@ -14822,9 +14823,6 @@
         window.alert(`ลบนิยายไม่สำเร็จ: ${error.message||"ลบข้อมูลที่แยกเก็บไว้ไม่ได้"}`);
         confirmButton.disabled=false;
         return;
-      }
-      for(const key of [...pendingProjectSectionWrites.keys()]){
-        if(key.includes(`:${project.id}:`))pendingProjectSectionWrites.delete(key);
       }
       pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id));
       if(authenticatedUser)pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id,authenticatedUser.uid));
@@ -14849,7 +14847,6 @@
     refreshAllCustomSelects();
     workspace.activeProjectId = null;
     showPage("library");
-    void migratePendingLegacyProjects();
     $("#auth-retry").addEventListener("click",()=>{
       void retryCloudSync();
     });
