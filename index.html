@@ -894,8 +894,11 @@
     .assistant-compose button { width:40px; height:40px; display:grid; place-items:center; align-self:end; border-radius:50%; padding:0; font-size:20px; line-height:1; }
     .assistant-composer-note { margin:7px auto 0; color:#7f8880; text-align:center; font-size:9px; }
     .assistant-status { width:min(100%,800px); min-height:18px; margin:0 auto 5px; color:var(--muted); font-size:10px; }
-    .assistant-model-row { width:min(100%,800px); display:flex; align-items:center; gap:6px; margin:0 auto 6px; color:var(--muted); font-size:10px; }
-    .assistant-model-row strong { color:var(--text); font-weight:500; }
+    .assistant-model-row { width:min(100%,800px); display:flex; align-items:center; gap:8px; margin:0 auto 6px; color:var(--muted); font-size:10px; }
+    .assistant-model-row label { flex:none; }
+    .assistant-model-select { min-width:0; max-width:100%; flex:1; height:30px; border:1px solid #414841; border-radius:8px; background:#202421; color:var(--text); padding:4px 8px; font:inherit; font-size:10px; }
+    .assistant-model-select:focus { outline:none; border-color:#77896a; }
+    .assistant-model-select:disabled { opacity:.65; }
     .assistant-panel .assistant-messages { min-height:0; gap:12px; padding:16px 18px 20px; background:#1b1c1e; }
     .assistant-panel .assistant-message { width:100%; max-width:100%; margin:0; padding:8px 2px; color:#e3e5e8; font-size:13px; line-height:1.65; }
     .assistant-panel .assistant-message.user { width:fit-content; max-width:88%; margin:2px 0 5px auto; padding:9px 13px; border:0; border-radius:12px; background:#303134; color:#f0f1f3; }
@@ -908,6 +911,7 @@
     .assistant-panel .assistant-disclosure { padding:8px 10px; font-size:10px; }
     .assistant-panel .assistant-status { width:100%; min-height:16px; margin:0 0 4px; padding:0; font-size:9px; }
     .assistant-panel .assistant-model-row { width:100%; margin-bottom:5px; font-size:9px; }
+    .assistant-panel .assistant-model-select { height:26px; font-size:9px; }
     @media (max-width: 600px) {
       .app.assistant-mode { display:flex; min-height:0; flex-direction:column; overflow:hidden; }
       .app.assistant-mode .sidebar { position:relative; width:100%; flex:0 0 auto; }
@@ -1596,7 +1600,14 @@
               <div class="assistant-messages" id="assistant-page-messages" role="log" aria-live="polite"></div>
               <div class="assistant-composer-dock">
                 <div class="assistant-status" id="assistant-page-status" role="status" aria-live="polite">กำลังตรวจสอบการเชื่อมต่อ…</div>
-                <div class="assistant-model-row">โมเดล <strong>Gemini 3.8 Flash</strong></div>
+                <div class="assistant-model-row">
+                  <label for="assistant-page-model">โมเดล</label>
+                  <select class="assistant-model-select" id="assistant-page-model" aria-label="เลือกรุ่น Gemini">
+                    <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite · เบาและเร็ว</option>
+                    <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite · เบาและเร็ว</option>
+                  </select>
+                </div>
                 <form class="assistant-compose" id="assistant-page-form">
                   <textarea id="assistant-page-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="ถามเรื่องพล็อต ตัวละคร หรือส่งข้อความที่เขียนติดอยู่…"></textarea>
                   <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
@@ -1638,7 +1649,14 @@
             </div>
             <div class="assistant-widget-composer">
               <div class="assistant-status" id="assistant-widget-status" role="status" aria-live="polite"></div>
-              <div class="assistant-model-row">โมเดล <strong>Gemini 3.8 Flash</strong></div>
+              <div class="assistant-model-row">
+                <label for="assistant-widget-model">โมเดล</label>
+                <select class="assistant-model-select" id="assistant-widget-model" aria-label="เลือกรุ่น Gemini">
+                  <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite · เบาและเร็ว</option>
+                  <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite · เบาและเร็ว</option>
+                </select>
+              </div>
               <form class="assistant-compose" id="assistant-widget-form">
                 <textarea id="assistant-widget-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="เริ่มคุยปรึกษา"></textarea>
                 <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
@@ -2389,7 +2407,13 @@
     let assistantChatMessages=[];
     let assistantChatBusy=false;
     let assistantRenameChatId=null;
-    const ASSISTANT_MODEL="gemini-3.8-flash";
+    const ASSISTANT_MODEL_STORAGE_KEY="fable-assistant-model-v1";
+    const ASSISTANT_MODEL_LABELS={
+      "gemini-3.8-flash":"Gemini 3.8 Flash",
+      "gemini-3.5-flash-lite":"Gemini 3.5 Flash-Lite",
+      "gemini-3.1-flash-lite":"Gemini 3.1 Flash-Lite"
+    };
+    let assistantSelectedModel="gemini-3.8-flash";
     function activeAssistantChat(projectId=data?.id) {
       const state=workspace.assistantChats?.[projectId];
       return state?.chats?.find(chat=>chat.id===state.activeChatId)||null;
@@ -2900,6 +2924,32 @@
       if(!response.ok)throw new Error(result.error||`คำขอไม่สำเร็จ (HTTP ${response.status})`);
       return result;
     }
+    function setAssistantModel(model) {
+      if(!Object.hasOwn(ASSISTANT_MODEL_LABELS,model))return;
+      assistantSelectedModel=model;
+      document.querySelectorAll(".assistant-model-select").forEach(select=>{
+        select.value=model;
+      });
+      try{
+        localStorage.setItem(ASSISTANT_MODEL_STORAGE_KEY,model);
+      }catch(error){
+        console.error("Could not save assistant model preference:",error);
+        setAssistantStatus("เลือกรุ่นแล้ว แต่บันทึกค่าที่เลือกในเบราว์เซอร์ไม่ได้");
+      }
+    }
+    function initializeAssistantModelControls() {
+      try{
+        const savedModel=localStorage.getItem(ASSISTANT_MODEL_STORAGE_KEY);
+        if(Object.hasOwn(ASSISTANT_MODEL_LABELS,savedModel))assistantSelectedModel=savedModel;
+      }catch(error){
+        console.error("Could not read assistant model preference:",error);
+      }
+      document.querySelectorAll(".assistant-model-select").forEach(select=>{
+        select.value=assistantSelectedModel;
+        select.addEventListener("change",()=>setAssistantModel(select.value));
+      });
+    }
+    initializeAssistantModelControls();
     async function checkAssistantConnection() {
       try{
         const response=await fetch("/api/health",{headers:{Accept:"application/json"}});
@@ -2942,8 +2992,9 @@
       });
       assistantChatBusy=true;
       document.querySelectorAll(".assistant-compose button").forEach(button=>button.disabled=true);
+      document.querySelectorAll(".assistant-model-select").forEach(select=>select.disabled=true);
       renderAssistantChat();
-      setAssistantStatus("กำลังอ่านข้อมูลนิยายด้วย Gemini 3.8 Flash…");
+      setAssistantStatus(`กำลังอ่านข้อมูลนิยายด้วย ${ASSISTANT_MODEL_LABELS[assistantSelectedModel]}…`);
       try{
         const response=await fetch("/api/chat",{
           method:"POST",
@@ -2951,7 +3002,7 @@
           body:JSON.stringify({
             message:question,
             memories,
-            model:ASSISTANT_MODEL
+            model:assistantSelectedModel
           })
         });
         const result=await readAssistantApiResponse(response);
@@ -2975,6 +3026,7 @@
       }finally{
         assistantChatBusy=false;
         document.querySelectorAll(".assistant-compose button").forEach(button=>button.disabled=false);
+        document.querySelectorAll(".assistant-model-select").forEach(select=>select.disabled=false);
         renderAssistantChat();
       }
     }
