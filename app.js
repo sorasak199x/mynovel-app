@@ -2132,7 +2132,6 @@
       const remoteProjects=new Map(remote.projects.map(project=>[project.id,project]));
       const projectIds=new Set([...localProjects.keys(),...remoteProjects.keys(),...baseProjects.keys()]);
       const mergedProjects=[];
-      const conflictCopies=[];
       let conflicts=0;
       projectIds.forEach(id=>{
         const baseProject=baseProjects.get(id)||null;
@@ -2144,51 +2143,47 @@
           if(baseProject)mergedProjects.push(baseProject);
           return;
         }
-        const baseVersions=baseProject?.sectionVersions||{};
-        const localVersions=localProject?.sectionVersions||{};
-        const remoteVersions=remoteProject?.sectionVersions||{};
-        const localChangedSections=new Set(Object.keys(PROJECT_SECTIONS).filter(section=>
-          Number(localVersions[section]||0)!==Number(baseVersions[section]||0)
-        ));
-        const remoteChangedSections=new Set(Object.keys(PROJECT_SECTIONS).filter(section=>
-          Number(remoteVersions[section]||0)!==Number(baseVersions[section]||0)
-        ));
-        const sameSectionChangedOnBoth=[...localChangedSections].some(section=>remoteChangedSections.has(section)&&localVersions[section]!==remoteVersions[section]);
-        const fields=new Set([
-          ...Object.keys(baseProject||{}),
-          ...Object.keys(localProject||{}),
-          ...Object.keys(remoteProject||{})
-        ]);
-        fields.delete("sectionVersions");
-        const values=new Map();
-        for(const field of fields)values.set(field,mergeWorkspaceField(baseProject?.[field],localProject?.[field],remoteProject?.[field]));
-        const conflictingFields=[...values.values()].includes(unresolvedEdit);
-        if(localChanged&&remoteChanged&&!sameWorkspaceValue(localProject,remoteProject)&&
-          (sameSectionChangedOnBoth||conflictingFields)){
-          if(localProject)mergedProjects.push(localProject);
-          if(remoteProject){
-            const copyId=`${id}-copy-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
-            mergedProjects.push({...remoteProject,id:copyId,title:`${remoteProject.title||"นิยายไม่มีชื่อ"} (สำเนาจากอุปกรณ์อื่น)`});
-            if(remote.assistantChats?.[id])remote.assistantChats[copyId]=remote.assistantChats[id];
-            conflictCopies.push({sourceId:id,targetId:copyId});
-          }
-          conflicts++;
-          return;
-        }
-        if(!localChanged&&!remoteChanged)return;
         if(!localProject||!remoteProject){
-          const chosen=localChanged?localProject:remoteProject;
-          if(chosen)mergedProjects.push(chosen);
+          if(localChanged&&remoteChanged){
+            // Keep the edited novel when a deletion races an edit.
+            mergedProjects.push(localProject||remoteProject);
+          }else{
+            const chosen=localChanged?localProject:remoteProject;
+            if(chosen)mergedProjects.push(chosen);
+          }
           return;
         }
         const mergedProject={};
-        for(const [field,value] of values)if(value!==undefined)mergedProject[field]=value;
-        if(Object.keys(baseVersions).length||Object.keys(remoteVersions).length||Object.keys(localVersions).length){
-          mergedProject.sectionVersions={...baseVersions,...remoteVersions,...localVersions};
+        const fields=new Set([...Object.keys(baseProject||{}),...Object.keys(localProject),...Object.keys(remoteProject)]);
+        fields.delete("syncConflictBackups");
+        fields.delete("sectionVersions");
+        const backups=[...(localProject.syncConflictBackups||[])];
+        for(const backup of remoteProject.syncConflictBackups||[]){
+          if(!backups.some(saved=>sameWorkspaceValue(saved,backup)))backups.push(backup);
         }
-        remoteChangedSections.forEach(section=>{
-          if(!localChangedSections.has(section))mergedProject.sectionVersions[section]=remoteVersions[section];
-        });
+        const disputedFields=[];
+        for(const field of fields){
+          let value=mergeWorkspaceField(baseProject?.[field],localProject[field],remoteProject[field]);
+          if(value===unresolvedEdit){
+            disputedFields.push(field);
+            value=localProject[field];
+          }
+          if(value!==undefined)Object.defineProperty(mergedProject,field,{value,enumerable:true,writable:true,configurable:true});
+        }
+        if(disputedFields.length){
+          const backup={
+            fields:disputedFields.sort(),
+            values:Object.fromEntries(disputedFields.filter(field=>remoteProject[field]!==undefined).map(field=>[field,remoteProject[field]]))
+          };
+          if(!backups.some(saved=>sameWorkspaceValue(saved,backup)))backups.push(backup);
+          conflicts++;
+        }
+        if(backups.length)mergedProject.syncConflictBackups=backups;
+        const versions={...baseProject?.sectionVersions,...remoteProject.sectionVersions,...localProject.sectionVersions};
+        for(const section of Object.keys(versions)){
+          versions[section]=Math.max(Number(localProject.sectionVersions?.[section]||0),Number(remoteProject.sectionVersions?.[section]||0));
+        }
+        if(Object.keys(versions).length)mergedProject.sectionVersions=versions;
         mergedProjects.push(mergedProject);
       });
       const baseActiveId=base?.activeProjectId||null;
@@ -2225,8 +2220,7 @@
       });
       return {
         workspace:{projects:mergedProjects,activeProjectId,assistantChats},
-        conflicts,
-        conflictCopies
+        conflicts
       };
     }
     function cacheWorkspaceLocally() {
@@ -2488,16 +2482,16 @@
         if(generation!==authGeneration||authenticatedUser?.uid!==user.uid||!snapshot.exists())return;
         try{
           const nextWorkspace=normalizeMonolithicWorkspace(snapshot.val());
-          const localWorkspace=workspaceSnapshot();
           if(sameWorkspaceValue(nextWorkspace,lastCloudWorkspace)||
             (pendingCloudWrite?.generation===generation&&sameWorkspaceValue(nextWorkspace,pendingCloudWrite.snapshot)))return;
+          const localWorkspace=normalizeMonolithicWorkspace(workspaceSnapshot());
           if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
             cacheWorkspaceLocally();
             const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,nextWorkspace);
             lastCloudWorkspace=cloneWorkspaceSnapshot(nextWorkspace);
             applyCloudWorkspace(merged.workspace);
             if(merged.conflicts){
-              $("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
+              $("#save-label").textContent="พบการแก้ไขพร้อมกัน—ดาวน์โหลดข้อมูลอีกเวอร์ชันได้จากคลังนิยาย";
               save(0);
             }else if(!sameWorkspaceValue(merged.workspace,nextWorkspace)){
               save(0);
@@ -2585,16 +2579,16 @@
           return;
         }
         const remoteWorkspace=normalizeMonolithicWorkspace(saved.val());
-        let localWorkspace=workspaceSnapshot();
+        let localWorkspace=normalizeMonolithicWorkspace(workspaceSnapshot());
         if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
           await flushLocalWorkspaceChanges();
-          localWorkspace=workspaceSnapshot();
+          localWorkspace=normalizeMonolithicWorkspace(workspaceSnapshot());
         }
         let workspaceToSave=remoteWorkspace;
         if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
           const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,remoteWorkspace);
           workspaceToSave=merged.workspace;
-          if(merged.conflicts)$("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
+          if(merged.conflicts)$("#save-label").textContent="พบการแก้ไขพร้อมกัน—ดาวน์โหลดข้อมูลอีกเวอร์ชันได้จากคลังนิยาย";
         }
         applyCloudWorkspace(workspaceToSave);
         if(authenticatedUser?.uid!==user.uid)return;
@@ -3141,7 +3135,8 @@
     function openCartographer() {
       const frame=$("#cartographer-frame");
       if(!frame.getAttribute("src")){
-        frame.onload=()=>{if(data&&$("#maps").classList.contains("active"))openCartographer();};
+        frame.cartographerReady=()=>{if(data&&$("#maps").classList.contains("active"))openCartographer();};
+        frame.onload=frame.cartographerReady;
         frame.src="cartographer.html";
         return;
       }
@@ -3149,7 +3144,7 @@
       if(!editor?.loadCartographer)return;
       const project=data;
       const saved=project.cartographer;
-      if(frame.projectOwner===project&&frame.savedAtlas===saved)return;
+      if(frame.projectOwner===project&&sameWorkspaceValue(frame.savedAtlas,saved))return;
       frame.projectOwner=project;
       frame.savedAtlas=saved;
       editor.loadCartographer(saved,state=>{
@@ -3168,10 +3163,21 @@
           </button>
           <details class="novel-options">
             <summary aria-label="ตัวเลือกเพิ่มเติมสำหรับ ${escapeHTML(project.title || "นิยายไม่มีชื่อ")}" title="ตัวเลือกเพิ่มเติม">⋯</summary>
-            <div class="novel-options-menu"><button type="button" data-delete-novel="${escapeHTML(project.id)}">ลบนิยายถาวร</button></div>
+            <div class="novel-options-menu">${project.syncConflictBackups?.length?`<button type="button" data-download-sync-backup="${escapeHTML(project.id)}">ดาวน์โหลดข้อมูลที่ซิงก์ขัดกัน</button>`:""}<button type="button" data-delete-novel="${escapeHTML(project.id)}">ลบนิยายถาวร</button></div>
           </details>
         </article>`).join("") : `<div class="library-empty"><strong>ยังไม่มีนิยายในพื้นที่ทำงาน</strong>สร้างนิยายเรื่องแรกเพื่อเริ่มวางโครงเรื่องและเก็บไอเดีย</div>`;
       $("#novel-grid").querySelectorAll("[data-open-novel]").forEach(card => card.addEventListener("click", () => openNovel(card.dataset.openNovel)));
+      $("#novel-grid").querySelectorAll("[data-download-sync-backup]").forEach(button=>button.onclick=()=>{
+        const project=workspace.projects.find(item=>item.id===button.dataset.downloadSyncBackup);
+        if(!project?.syncConflictBackups?.length)return;
+        const backup={title:project.title,projectId:project.id,versions:project.syncConflictBackups};
+        const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
+        const link=document.createElement("a");
+        link.href=url;
+        link.download="novel-sync-backup.json";
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      });
       $("#novel-grid").querySelectorAll("[data-delete-novel]").forEach(button => button.addEventListener("click", () => {
         const project=workspace.projects.find(item=>item.id===button.dataset.deleteNovel);
         if(!project)return;
