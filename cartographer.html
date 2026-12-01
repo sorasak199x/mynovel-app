@@ -36,8 +36,8 @@ function stamp(g,index,x,y,size){
   g.drawImage(markerArt,(index%4)*sw,Math.floor(index/4)*sh,sw,sh,x-size/2,y-size/2,size,size);g.restore();
   return true;
 }
-const modes={select:"เลือก / ย้าย",biome:"วาดไบโอม",paint:"ระบายพื้น",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
-const instructions={select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกไบโอมและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากจากต้นทางไปยังปลายทาง",river:"ลากตามทางน้ำ",pan:"ลากเพื่อเลื่อนมุมมอง"};
+const modes={select:"เลือก / ย้าย",biome:"วาดไบโอม",paint:"ระบายพื้น",erase:"ยางลบ",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
+const instructions={erase:"ลากเพื่อลบภาพภูมิประเทศและสีที่วาดไว้",select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกไบโอมและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากจากต้นทางไปยังปลายทาง",river:"ลากตามทางน้ำ",pan:"ลากเพื่อเลื่อนมุมมอง"};
 let atlas,active,commit,mode="select",brush=3,radius=3,icon=0,selected=null,zoom=1,ox=0,oy=0,gesture=null,history=[],future=[],base;
 const uid=()=>crypto.randomUUID();
 function world(title,preset){return {id:uid(),title,preset,seed:Math.floor(Math.random()*1000000),paint:{},pins:[],lines:[]}}
@@ -113,17 +113,16 @@ function renderDab(g,x,y,r,color){
 function renderRelief(g){
   const w=current();
   g.save();
-  g.drawImage(base.ground,0,0,W,H);
   let marks=base.marks.slice();
   for(const [key,color] of Object.entries(w.paint||{})){
     const cell=Number(key.slice(1));renderDab(g,cell%C*8+4,Math.floor(cell/C)*8+4,7,terrain[color][1]);
   }
   for(const stroke of w.strokes||[]){
-    const r=stroke.width/2,color=terrain[stroke.color][1];
+    const r=stroke.width/2,color=terrain[stroke.color]?.[1];
     const bins=new Map(),cellSize=Math.max(16,r);
     const dabs=[];
     const add=(x,y)=>{
-      renderDab(g,x,y,r,color);
+      if(!stroke.erase&&color)renderDab(g,x,y,r,color);
       const key=Math.floor(x/cellSize)+","+Math.floor(y/cellSize);
       if(!bins.has(key))bins.set(key,[]);
       bins.get(key).push([x,y]);dabs.push([x,y]);
@@ -137,7 +136,20 @@ function renderRelief(g){
       carry=(carry+length)%spacing;previous=point;
     }
     if(previous&&dabs.length&&Math.hypot(previous[0]-dabs.at(-1)[0],previous[1]-dabs.at(-1)[1])>1)add(...previous);
-    marks=marks.filter(m=>{
+    if(stroke.erase){
+      g.save();
+      g.globalCompositeOperation="destination-out";
+      g.beginPath();
+      for(const [x,y] of dabs){g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2)}
+      g.fill();
+      g.restore();
+      // Remove the entire touched sprite to avoid leaving clipped fragments.
+      marks=marks.filter(m=>!dabs.some(([x,y])=>
+        Math.hypot(x-m.x,y-(m.y-m.width*.35))<=r+m.width*.43
+      ));
+      continue;
+    }
+    if(color)marks=marks.filter(m=>{
       const cx=Math.floor(m.x/cellSize),cy=Math.floor(m.y/cellSize);
       for(let yy=cy-1;yy<=cy+1;yy++)for(let xx=cx-1;xx<=cx+1;xx++){
         if(bins.get(xx+","+yy)?.some(([x,y])=>Math.hypot(m.x-x,m.y-y)<=r))return false;
@@ -154,6 +166,8 @@ function renderRelief(g){
   }
   marks.sort((a,b)=>a.y-b.y);
   for(const m of marks)drawAsset(g,m.kind,m.variant,m.x,m.y,m.width);
+  g.globalCompositeOperation="destination-over";
+  g.drawImage(base.ground,0,0,W,H);
   g.restore();
 }
 // Keep coordinates stable when fullscreen or zoom reveals more ocean.
@@ -227,7 +241,14 @@ function biomePalette(pal){
   const size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;
   size.oninput=()=>radius=+size.value;label.append(size);variants.append(label);
 }
-function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){biomePalette(pal)}if(mode==="paint"){terrain.forEach(([name,color],i)=>{let b=button(name,()=>{brush=i;toolbar()},brush===i),dot=document.createElement("i");dot.className="swatch";dot.style.background=color;b.prepend(dot);pal.append(b)});let size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;size.setAttribute("aria-label","ขนาดแปรง");size.oninput=()=>radius=+size.value;pal.append(size)}if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
+function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){biomePalette(pal)}if(mode==="erase"){
+  const label=document.createElement("label");
+  label.textContent="ขนาดยางลบ ";
+  const size=document.createElement("input");
+  size.type="range";size.min=1;size.max=9;size.value=radius;
+  size.oninput=()=>radius=+size.value;
+  label.append(size);pal.append(label);
+}if(mode==="paint"){terrain.forEach(([name,color],i)=>{let b=button(name,()=>{brush=i;toolbar()},brush===i),dot=document.createElement("i");dot.className="swatch";dot.style.background=color;b.prepend(dot);pal.append(b)});let size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;size.setAttribute("aria-label","ขนาดแปรง");size.oninput=()=>radius=+size.value;pal.append(size)}if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
   if(stamp(pic.getContext("2d"),i,22,22,44)){pic.style.cssText="display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";b.prepend(pic)}else b.prepend(glyph+" ");
   pal.append(b);
@@ -245,7 +266,9 @@ function point(e){
 function paint(x,y){
   base.cache=null;
   if(!gesture.stroke){
-    gesture.stroke={color:mode==="biome"?biomeAssets[assetKind].color:brush,width:radius*16,points:[]};
+    gesture.stroke={width:radius*16,points:[]};
+    if(mode==="paint")gesture.stroke.color=brush;
+    if(mode==="erase")gesture.stroke.erase=true;
     if(mode==="biome")Object.assign(gesture.stroke,{asset:assetKind,variant:assetVariant,seed:Math.floor(Math.random()*1000000)});
     (current().strokes??=[]).push(gesture.stroke);
   }
@@ -253,7 +276,7 @@ function paint(x,y){
   const last=points[points.length-1];
   if(!last||Math.hypot(x-last[0],y-last[1])>=1)points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="paint"||mode==="biome")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,points:[[x,y]]};w.lines.push(gesture.line)}refresh()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="paint"||mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,points:[[x,y]]};w.lines.push(gesture.line)}refresh()};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
