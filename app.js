@@ -2092,15 +2092,19 @@
     function cloneWorkspaceSnapshot(value) {
       return JSON.parse(JSON.stringify(value));
     }
+    // Realtime Database omits nulls and recursively empty containers on readback.
+    function emptyCloudNode(value) {
+      return value==null || (typeof value==="object" && Object.values(value).every(emptyCloudNode));
+    }
     function sameWorkspaceValue(left,right) {
       if(left===right)return true;
-      if(!left||!right||typeof left!=="object"||typeof right!=="object")return false;
-      if(Array.isArray(left)!==Array.isArray(right))return false;
-      if(Array.isArray(left)&&left.length!==right.length)return false;
-      const keys=Object.keys(left);
-      return keys.length===Object.keys(right).length&&keys.every(key=>
-        Object.prototype.hasOwnProperty.call(right,key)&&sameWorkspaceValue(left[key],right[key])
-      );
+      if(left==null || right==null)return emptyCloudNode(left)&&emptyCloudNode(right);
+      if(typeof left!=="object" || typeof right!=="object")return false;
+      const keys=new Set([...Object.keys(left),...Object.keys(right)]);
+      for(const key of keys){
+        if(!sameWorkspaceValue(left[key],right[key]))return false;
+      }
+      return true;
     }
     function mergeConcurrentWorkspaces(base, local, remote) {
       const baseProjects=new Map((base?.projects||[]).map(project=>[project.id,project]));
@@ -2129,7 +2133,7 @@
         const remoteChangedSections=new Set(Object.keys(PROJECT_SECTIONS).filter(section=>
           Number(remoteVersions[section]||0)!==Number(baseVersions[section]||0)
         ));
-        const sameSectionChangedOnBoth=[...localChangedSections].some(section=>remoteChangedSections.has(section));
+        const sameSectionChangedOnBoth=[...localChangedSections].some(section=>remoteChangedSections.has(section)&&localVersions[section]!==remoteVersions[section]);
         const fields=new Set([
           ...Object.keys(baseProject||{}),
           ...Object.keys(localProject||{}),
