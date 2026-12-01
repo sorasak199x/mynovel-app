@@ -79,23 +79,25 @@ const biomeAssets=[
   {name:"ป่าแห้งแล้ง",variants:["ป่าไม้ไหม้","ป่าซากไม้ซีด"],width:64},
   {name:"ดินแดนปีศาจ",variants:["หินบะซอลต์ร้าว","ลานเถ้าทมิฬ"],width:64},
   {name:"หาดทรายล้วน",variants:["ทรายละเอียด","ทรายชื้นเป็นริ้ว"],width:64},
-  {name:"คลื่นทะเล",variants:["ระลอกคลื่น","คลื่นแตกฟอง"],width:70}
+  {name:"คลื่นทะเล",variants:["ระลอกคลื่น","คลื่นแตกฟอง"],width:70},
+  {name:"ทุ่งหญ้าล้วน",variants:["หญ้าสั้น"],width:52}
 ];
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
-const shoreSheet=new Image();
+const shoreSheet=new Image(),meadowSheet=new Image();
 const routeDots=new Image();
 const imagePaths=new Map([
   [routeDots,"route-dots.svg?v=2"],
-  [shoreSheet,"sand-and-surf.svg"],
+  [meadowSheet,"plain-meadow.svg"],[shoreSheet,"sand-and-surf.svg"],
   [bambooSheet,"bamboo-groves.svg"],[demonSheet,"demon-bamboo-brushes.svg"],
   [markerArt,"marker-art.svg"],[reliefSheet,"biome-relief.svg"],[surfaceSheet,"surface-brushes.svg"],
   [wildSheet,"wild-brushes.svg"],[aridSheet,"arid-brushes.svg"],[ocean,"ocean-water.svg"]
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
+  if(kind===17)return meadowSheet;
   if(kind===15||kind===16)return shoreSheet;
   if(kind===10)return bambooSheet;
   if(newBrushColumns.has(kind))return demonSheet;
@@ -146,6 +148,12 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
+  if(kind===17){
+    if(!meadowSheet.naturalWidth)return;
+    const height=width*meadowSheet.naturalHeight/meadowSheet.naturalWidth;
+    g.drawImage(meadowSheet,x-width/2,y-height*.9,width,height);
+    return;
+  }
   if(kind===15||kind===16){
     if(!shoreSheet.naturalWidth)return;
     const sw=shoreSheet.naturalWidth/2,sh=shoreSheet.naturalHeight/2,height=width*sh/sw;
@@ -539,7 +547,7 @@ function restore(from,to){
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
 function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";queueMapDraw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
-const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7],[8,4],[9,3],[12,13,14],[11]];
+const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7,17],[8,4],[9,3],[12,13,14],[11]];
 function biomePalette(pal){
   const currentGroup=brushGroups.find(group=>group.includes(assetKind));
   const choose=i=>{if(assetKind!==i)assetVariant=0;assetKind=i;toolbar()};
@@ -555,7 +563,9 @@ function biomePalette(pal){
     pal.append(types);
   }
   const variants=document.createElement("div");variants.className="variants";pal.append(variants);
-  variants.append(button("สลับสองรูปแบบ",()=>{assetVariant=-1;toolbar()},assetVariant===-1));
+  if(biomeAssets[assetKind].variants.length>1){
+    variants.append(button("สลับสองรูปแบบ",()=>{assetVariant=-1;toolbar()},assetVariant===-1));
+  }
   biomeAssets[assetKind].variants.forEach((name,i)=>{
     const b=button(name,()=>{assetVariant=i;toolbar()},assetVariant===i);
     const preview=document.createElement("canvas");preview.width=84;preview.height=62;
