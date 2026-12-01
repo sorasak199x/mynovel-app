@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="theme-color" content="#202321">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <title>Fable — พื้นที่เขียนนิยาย</title>
   <style>
     :root {
@@ -11899,10 +11900,9 @@
       let expectedPageText=null;
       chapterPendingTextEdit=null;
       chapterPendingPastedFormatting=null;
-      const domContent=getChapterContentEditableText();
       const nextContent=isSimpleInsertion&&typeof event?.data==="string"
         ?source.value.slice(0,pendingEdit.start)+event.data+source.value.slice(pendingEdit.end)
-        :domContent;
+        :getChapterContentEditableText();
       if(isSimpleInsertion&&typeof event?.data==="string"){
         const page=chapterPageRanges[pageIndex];
         if(page){
@@ -11936,7 +11936,6 @@
       }
       if(isSimpleInsertion){
         guardChapterPageTrailingWhitespace(editor);
-        updateChapterPageRangesFromEditors();
         const overflowing=editor.scrollHeight>editor.clientHeight+1;
         if(expectedPageText)restoreChapterPageTrailingWhitespace(editor,expectedPageText);
         updateChapterPageRangesFromEditors();
