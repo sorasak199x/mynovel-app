@@ -1,9 +1,23 @@
 <!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>หอแผนที่</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#151f20;color:#f1ead5;font:15px/1.5 system-ui,sans-serif}header,nav,.bar,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{padding:12px 16px;justify-content:space-between;border-bottom:1px solid #49605a}h1{font:600 25px Georgia,serif;margin:0}button,input,select,textarea{font:inherit;color:inherit;background:#263737;border:1px solid #4c6460;border-radius:6px;padding:6px 9px}button{cursor:pointer}button:disabled{opacity:.4}button[aria-pressed=true]{background:#d5bc80;color:#192323}main{display:grid;grid-template-columns:minmax(0,1fr) 225px}article{min-width:0}nav,.bar,aside{padding:10px}aside{border-left:1px solid #49605a}label{display:grid;gap:3px;margin:9px 0}select,input,textarea{max-width:100%}canvas{display:block;width:100%;aspect-ratio:8/5;background:#295663;touch-action:none;cursor:crosshair}.bar{justify-content:space-between;color:#c9d5c8;font-size:13px}#palette{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px 10px}.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}fieldset{border:0;padding:0}legend{font-weight:700;color:#dec68c}#places{width:100%}[hidden]{display:none!important}#status{min-height:1.5em}@media(max-width:760px){main{display:block}aside{border-left:none;border-top:1px solid #49605a}header,nav{padding:7px}button{min-height:38px}}
+#map-stage{display:grid;place-items:center;background:#142a32}
+#paper{object-fit:contain}
+@media(min-width:761px){
+  body{height:100dvh;display:flex;flex-direction:column;overflow:auto}
+  main{flex:1;min-height:0}
+  article{display:flex;flex-direction:column;min-height:0}
+  aside{overflow:auto}
+  #map-stage{flex:1;min-height:100px;container-type:size}
+  #paper{width:min(100cqw,160cqh);height:auto}
+}
+@media(max-width:760px){
+  :fullscreen #map-stage{height:52dvh;container-type:size}
+  :fullscreen #paper{width:min(100cqw,160cqh);height:auto}
+}
 </style>
-<header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="png">ส่งออก PNG</button></div></header>
-<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><canvas id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
+<header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
+<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage"><canvas id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas></div><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
 <aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
 <dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><button value="ok">สร้าง</button><button type="button" id="cancel">ยกเลิก</button></form></dialog>
 <script>
@@ -29,10 +43,104 @@ function world(title,preset){return {id:uid(),title,preset,seed:Math.floor(Math.
 function current(){return atlas.find(w=>w.id===active)}
 function hash(x,y,s){let n=Math.imul(x+1,374761393)^Math.imul(y+1,668265263)^s;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 function noise(x,y,k,s){x/=k;y/=k;const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const a=hash(i,j,s),b=hash(i+1,j,s),c=hash(i,j+1,s),d=hash(i+1,j+1,s);return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v}
-function biome(x,y,w){if(w.preset==="water")return 0;const nx=(x-C/2)/(C*.53),ny=(y-R/2)/(R*.58),n=noise(x,y,22,w.seed)*.58+noise(x,y,9,w.seed)*.3+noise(x,y,3,w.seed)*.12;let h=n-(nx*nx+ny*ny)*.34+(w.preset==="islands"?-.12:.08);return h<.22?0:h<.27?1:h<.30?2:h<.46?3:h<.59?(y>R*.62?7:4):h<.73?5:6}
-function tile(x,y){const w=current(),id=w.paint["t"+(y*C+x)]??biome(x,y,w),g=base.getContext("2d"),px=x*8,py=y*8,n=hash(x,y,w.seed);g.fillStyle=terrain[id][1];g.fillRect(px,py,8,8);g.fillStyle=n>.5?"rgba(255,246,203,.07)":"rgba(26,47,42,.055)";g.fillRect(px,py,8,8);if(id===4&&n>.58||id===5&&n>.42){g.fillStyle=id===4?"#325e4c":"#625e54";g.beginPath();g.moveTo(px,py+7);g.lineTo(px+4,py+1);g.lineTo(px+8,py+7);g.fill()}else if(id===0&&n>.93){g.fillStyle="#61909c";g.fillRect(px+1,py+4,6,1)}}
-function rebuild(){base=document.createElement("canvas");base.width=W;base.height=H;for(let y=0;y<R;y++)for(let x=0;x<C;x++)tile(x,y)}
-function draw(g=ctx,screen=true){g.save();g.fillStyle="#213e49";g.fillRect(0,0,W,H);if(screen){g.translate(ox,oy);g.scale(zoom,zoom)}g.drawImage(base,0,0);g.lineCap="round";g.lineJoin="round";for(const l of current().lines){g.beginPath();l.points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=l.kind==="river"?"#4a92a8":"#674d37";g.lineWidth=l.kind==="river"?7:6;g.stroke();if(l.kind==="road"){g.strokeStyle="#e7ca8e";g.lineWidth=2;g.setLineDash([5,4]);g.stroke();g.setLineDash([])}}for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
+function elevation(x,y,w){
+  const nx=(x-C/2)/(C*.53),ny=(y-R/2)/(R*.58);
+  const detail=noise(x,y,22,w.seed)*.58+noise(x,y,9,w.seed)*.30+noise(x,y,3,w.seed)*.12;
+  return detail-(nx*nx+ny*ny)*.34+(w.preset==="islands"?-.12:.08);
+}
+function contour(path, triangle, level){
+  const clipped=[];
+  let previous=triangle[triangle.length-1];
+  for(const vertex of triangle){
+    if((previous.height>=level)!==(vertex.height>=level)){
+      const t=(level-previous.height)/(vertex.height-previous.height);
+      clipped.push([previous.x+t*(vertex.x-previous.x),previous.y+t*(vertex.y-previous.y)]);
+    }
+    if(vertex.height>=level)clipped.push([vertex.x,vertex.y]);
+    previous=vertex;
+  }
+  if(clipped.length<3)return;
+  path.moveTo(...clipped[0]);
+  for(const vertex of clipped.slice(1))path.lineTo(...vertex);
+  path.closePath();
+}
+function rebuild(){
+  const w=current();
+  const layers=[];
+  const marks=[];
+  if(w.preset!=="water"){
+    const mesh=Array.from({length:R/2+1},(_,j)=>Array.from({length:C/2+1},(_,i)=>({
+      height:elevation(i*2,j*2,w),x:i*16,y:j*16
+    })));
+    for(const [level,color,tint] of [[.22,1,"#63969a"],[.27,2,"#ccae78"],[.30,3,"#b9ac71"],[.46,4,"#a88356"],[.59,5,"#a78d6e"],[.73,6,"#cbd8d6"]]){
+      const path=new Path2D();
+      for(let j=1;j<mesh.length;j++)for(let i=1;i<mesh[j].length;i++){
+        const a=mesh[j-1][i-1],b=mesh[j-1][i],c=mesh[j][i],d=mesh[j][i-1];
+        contour(path,[a,b,c],level);
+        contour(path,[a,c,d],level);
+      }
+      layers.push({path,color,tint});
+    }
+    for(let y=3;y<R-3;y+=3)for(let x=3;x<C-3;x+=3){
+      const h=elevation(x,y,w),variation=hash(x,y,w.seed);
+      if(h>.47&&h<.73&&variation>.51)marks.push({x:x*8+variation*8,y:y*8,peak:h>.60,size:5+variation*5});
+    }
+  }
+  base={layers,marks};
+}
+function drawTerrain(g){
+  const w=current();
+  g.save();
+  g.beginPath();g.rect(0,0,W,H);g.clip();
+  const ocean=g.createLinearGradient(0,0,W,H);
+  ocean.addColorStop(0,"#224c62");ocean.addColorStop(1,"#467e87");
+  g.fillStyle=ocean;g.fillRect(0,0,W,H);
+  g.strokeStyle="#b4d2c844";g.lineWidth=1.4;
+  for(let y=28;y<H;y+=47)for(let x=21;x<W;x+=55){
+    const jitter=hash(x,y,w.seed)*27;
+    g.beginPath();g.moveTo(x+jitter,y);g.quadraticCurveTo(x+jitter+8,y-5,x+jitter+17,y);g.stroke();
+  }
+  for(const layer of base.layers){
+    const wash=g.createLinearGradient(0,0,400,H);
+    wash.addColorStop(0,terrain[layer.color][1]);wash.addColorStop(1,layer.tint);
+    g.fillStyle=wash;g.fill(layer.path);
+  }
+  for(const {x,y,peak,size} of base.marks){
+    g.beginPath();
+    if(peak){
+      g.moveTo(x-size,y+size*.6);g.quadraticCurveTo(x-size*.35,y,x,y-size);
+      g.quadraticCurveTo(x+size*.4,y,x+size,y+size*.6);
+      g.strokeStyle="#4b483f99";g.stroke();
+    }else{
+      g.moveTo(x,y-size);g.quadraticCurveTo(x-size*.5,y-size*.2,x-size*.62,y+size*.45);
+      g.quadraticCurveTo(x,y+size*.75,x+size*.62,y+size*.45);
+      g.quadraticCurveTo(x+size*.5,y-size*.2,x,y-size);
+      g.fillStyle="#234b447d";g.fill();
+    }
+  }
+  // Retain the appearance of brush edits saved before continuous strokes.
+  for(const [key,color] of Object.entries(w.paint||{})){
+    const cell=Number(key.slice(1));
+    g.fillStyle=terrain[color][1];
+    g.beginPath();g.arc(cell%C*8+4,Math.floor(cell/C)*8+4,5.7,0,Math.PI*2);g.fill();
+  }
+  g.lineJoin="round";g.lineCap="round";
+  for(const stroke of w.strokes||[]){
+    const points=stroke.points;
+    if(!points.length)continue;
+    g.fillStyle=g.strokeStyle=terrain[stroke.color][1];g.lineWidth=stroke.width;
+    g.beginPath();
+    if(points.length===1){g.arc(...points[0],stroke.width/2,0,Math.PI*2);g.fill();continue}
+    g.moveTo(...points[0]);
+    for(let i=1;i<points.length-1;i++){
+      const [x,y]=points[i], [nextX,nextY]=points[i+1];
+      g.quadraticCurveTo(x,y,(x+nextX)/2,(y+nextY)/2);
+    }
+    g.lineTo(...points[points.length-1]);g.stroke();
+  }
+  g.restore();
+}
+function draw(g=ctx,screen=true){g.save();g.fillStyle="#213e49";g.fillRect(0,0,W,H);if(screen){g.translate(ox,oy);g.scale(zoom,zoom)}drawTerrain(g);g.lineCap="round";g.lineJoin="round";for(const l of current().lines){g.beginPath();l.points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=l.kind==="river"?"#4a92a8":"#674d37";g.lineWidth=l.kind==="river"?7:6;g.stroke();if(l.kind==="road"){g.strokeStyle="#e7ca8e";g.lineWidth=2;g.setLineDash([5,4]);g.stroke();g.setLineDash([])}}for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
 function snapshot(){return JSON.stringify(current())}
 function persist(){commit?.({version:1,active,worlds:structuredClone(atlas)})}
 function finish(before){if(before===snapshot())return;history.push(before);if(history.length>35)history.shift();future=[];persist();refresh()}
@@ -40,7 +148,7 @@ function restore(from,to){if(!from.length)return;to.push(snapshot());atlas[atlas
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
 function refresh(){const w=current();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";draw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
-function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode];if(mode==="paint"){terrain.forEach(([name,color],i)=>{let b=button(name,()=>{brush=i;toolbar()},brush===i),dot=document.createElement("i");dot.className="swatch";dot.style.background=color;b.prepend(dot);pal.append(b)});let size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;size.setAttribute("aria-label","ขนาดแปรง");size.oninput=()=>radius=+size.value;pal.append(size)}if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
+function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม";if(mode==="paint"){terrain.forEach(([name,color],i)=>{let b=button(name,()=>{brush=i;toolbar()},brush===i),dot=document.createElement("i");dot.className="swatch";dot.style.background=color;b.prepend(dot);pal.append(b)});let size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;size.setAttribute("aria-label","ขนาดแปรง");size.oninput=()=>radius=+size.value;pal.append(size)}if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
   if(stamp(pic.getContext("2d"),i,22,22,44)){pic.style.cssText="display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";b.prepend(pic)}else b.prepend(glyph+" ");
   pal.append(b);
@@ -49,14 +157,57 @@ function openWorld(id){active=id;selected=null;history=[];future=[];zoom=1;ox=oy
 window.loadCartographer=(state,onSave)=>{commit=onSave;atlas=state?.worlds?.length?structuredClone(state.worlds):[world("โลกใบแรก","continent")];for(const w of atlas){w.paint=w.paint||{};w.pins=w.pins||[];w.lines=w.lines||[]}openWorld(atlas.some(w=>w.id===state?.active)?state.active:atlas[0].id);toolbar();if(!state?.worlds?.length)persist()};
 function coordinates(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
 function point(e){const [x,y]=coordinates(e);return [Math.max(0,Math.min(W-1,(x-ox)/zoom)),Math.max(0,Math.min(H-1,(y-oy)/zoom))]}
-function paint(x,y){const cx=Math.floor(x/8),cy=Math.floor(y/8);for(let j=Math.max(0,cy-radius);j<=Math.min(R-1,cy+radius);j++)for(let i=Math.max(0,cx-radius);i<=Math.min(C-1,cx+radius);i++)if((i-cx)**2+(j-cy)**2<=radius**2){current().paint["t"+(j*C+i)]=brush;tile(i,j)}}
+function paint(x,y){
+  if(!gesture.stroke){
+    gesture.stroke={color:brush,width:radius*16,points:[]};
+    (current().strokes??=[]).push(gesture.stroke);
+  }
+  const points=gesture.stroke.points;
+  const last=points[points.length-1];
+  if(!last||Math.hypot(x-last[0],y-last[1])>=1)points.push([x,y]);
+}
 canvas.onpointerdown=e=>{if(!atlas||gesture||e.button!==0)return;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="paint")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,points:[[x,y]]};w.lines.push(gesture.line)}refresh()};
-canvas.onpointermove=e=>{if(gesture?.id!==e.pointerId)return;const [x,y]=point(e),[lx,ly]=gesture.last;if(mode==="pan"){let s=coordinates(e);ox+=s[0]-gesture.screen[0];oy+=s[1]-gesture.screen[1];gesture.screen=s}else if(gesture.pin){gesture.pin.x=x;gesture.pin.y=y}else if(gesture.line){if(Math.hypot(x-lx,y-ly)<3)return;gesture.line.points.push([x,y])}else if(mode==="paint"){const steps=Math.max(1,Math.ceil(Math.hypot(x-lx,y-ly)/6));for(let i=1;i<=steps;i++)paint(lx+(x-lx)*i/steps,ly+(y-ly)*i/steps)}gesture.last=[x,y];draw()};
+canvas.onpointermove=e=>{if(gesture?.id!==e.pointerId)return;const [x,y]=point(e),[lx,ly]=gesture.last;if(mode==="pan"){let s=coordinates(e);ox+=s[0]-gesture.screen[0];oy+=s[1]-gesture.screen[1];clampView();gesture.screen=s}else if(gesture.pin){gesture.pin.x=x;gesture.pin.y=y}else if(gesture.line){if(Math.hypot(x-lx,y-ly)<3)return;gesture.line.points.push([x,y])}else if(mode==="paint"){paint(x,y)}gesture.last=[x,y];draw()};
 function end(e){if(gesture?.id!==e.pointerId)return;const g=gesture;gesture=null;if(g.line&&g.line.points.length<2)current().lines.pop();finish(g.before);draw()}canvas.onpointerup=end;canvas.onpointercancel=end;
 for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{const before=snapshot(),target=k==="title"?current():current().pins.find(p=>p.id===selected);if(target){target[k]=$(k).value.trim()||(["name","title"].includes(k)?target[k]:"");finish(before);refresh()}};
 $("remove").onclick=()=>{let before=snapshot();current().pins=current().pins.filter(p=>p.id!==selected);finish(before)};
 $("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=e=>{openWorld(e.target.value);persist()};
-function scale(z){let next=Math.max(.65,Math.min(4,z));ox=W/2-(W/2-ox)*next/zoom;oy=H/2-(H/2-oy)*next/zoom;zoom=next;refresh()}
+function clampView(){
+  ox=Math.max(W*(1-zoom),Math.min(0,ox));
+  oy=Math.max(H*(1-zoom),Math.min(0,oy));
+}
+function scale(value,anchorX=W/2,anchorY=H/2){
+  const next=Math.max(1,Math.min(4,value));
+  if(next===zoom)return;
+  ox=anchorX-(anchorX-ox)*next/zoom;
+  oy=anchorY-(anchorY-oy)*next/zoom;
+  zoom=next;
+  clampView();
+  $("fit").textContent=Math.round(zoom*100)+"%";
+  draw();
+}
+canvas.addEventListener("wheel",event=>{
+  if(!atlas||event.deltaY===0)return;
+  event.preventDefault();
+  if(gesture)return;
+  const units=event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1;
+  const delta=Math.max(-240,Math.min(240,event.deltaY*units));
+  scale(zoom*Math.exp(-delta*.0018),...coordinates(event));
+},{passive:false});
+$("fullscreen").onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    $("status").textContent="";
+  }catch{
+    $("status").textContent="เบราว์เซอร์ไม่อนุญาตให้เปิดเต็มหน้าจอ";
+  }
+};
+document.addEventListener("fullscreenchange",()=>{
+  const full=Boolean(document.fullscreenElement);
+  $("fullscreen").setAttribute("aria-pressed",String(full));
+  $("fullscreen").textContent=full?"ออกจากเต็มหน้าจอ":"เต็มหน้าจอ";
+});
 $("plus").onclick=()=>scale(zoom*1.3);$("minus").onclick=()=>scale(zoom/1.3);$("fit").onclick=()=>{ox=oy=0;zoom=1;refresh()};
 $("create").onclick=()=>{$("newTitle").value="โลกที่ "+(atlas.length+1);$("newWorld").returnValue="";$("newWorld").showModal()};$("cancel").onclick=()=>$("newWorld").close();$("newWorld").onclose=()=>{if($("newWorld").returnValue!=="ok")return;const w=world($("newTitle").value.trim()||"โลกใหม่",$("preset").value);atlas.push(w);openWorld(w.id);persist()};
 $("png").onclick=()=>{const img=document.createElement("canvas");img.width=W;img.height=H;draw(img.getContext("2d"),false);const a=document.createElement("a");a.download=current().title+".png";a.href=img.toDataURL();a.click()};
