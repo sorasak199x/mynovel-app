@@ -120,7 +120,7 @@ function renderRelief(g){
   }
   for(const stroke of w.strokes||[]){
     const r=stroke.width/2,color=terrain[stroke.color]?.[1];
-    const bins=new Map(),cellSize=Math.max(16,r);
+    const bins=new Map(),cellSize=Math.max(16,r+(stroke.erase?64:0));
     const dabs=[];
     const add=(x,y)=>{
       if(!stroke.erase&&color)renderDab(g,x,y,r,color);
@@ -140,14 +140,22 @@ function renderRelief(g){
     if(stroke.erase){
       g.save();
       g.globalCompositeOperation="destination-out";
+      g.fillStyle="#000";
       g.beginPath();
       for(const [x,y] of dabs){g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2)}
       g.fill();
       g.restore();
       // Remove the entire touched sprite to avoid leaving clipped fragments.
-      marks=marks.filter(m=>!dabs.some(([x,y])=>
-        Math.hypot(x-m.x,y-(m.y-m.width*.35))<=r+m.width*.43
-      ));
+      marks=marks.filter(m=>{
+        const centerY=m.y-m.width*.35;
+        const reach=r+m.width*.43;
+        for(let cy=Math.floor((centerY-reach)/cellSize);cy<=Math.floor((centerY+reach)/cellSize);cy++){
+          for(let cx=Math.floor((m.x-reach)/cellSize);cx<=Math.floor((m.x+reach)/cellSize);cx++){
+            if(bins.get(cx+","+cy)?.some(([x,y])=>Math.hypot(x-m.x,y-centerY)<=reach))return false;
+          }
+        }
+        return true;
+      });
       continue;
     }
     if(color)marks=marks.filter(m=>{
@@ -218,7 +226,7 @@ function draw(g=ctx,screen=true){g.save();if(screen){
   g.translate(ox,oy);g.scale(zoom,zoom);
   g.fillStyle="#143e54";
   g.fillRect((-fit.x/fit.scale-ox)/zoom,(-fit.y/fit.scale-oy)/zoom,canvas.width/fit.scale/zoom,canvas.height/fit.scale/zoom);
-}drawTerrain(g);g.lineCap="round";g.lineJoin="round";for(const l of current().lines){g.beginPath();l.points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=l.kind==="river"?"#4a92a8":"#674d37";g.lineWidth=l.kind==="river"?7:6;g.stroke();if(l.kind==="road"){g.strokeStyle="#e7ca8e";g.lineWidth=2;g.setLineDash([5,4]);g.stroke();g.setLineDash([])}}for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
+}drawTerrain(g);if(screen&&gesture?.stroke)drawStrokePreview(g,gesture.stroke);g.lineCap="round";g.lineJoin="round";for(const l of current().lines){g.beginPath();l.points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=l.kind==="river"?"#4a92a8":"#674d37";g.lineWidth=l.kind==="river"?7:6;g.stroke();if(l.kind==="road"){g.strokeStyle="#e7ca8e";g.lineWidth=2;g.setLineDash([5,4]);g.stroke();g.setLineDash([])}}for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
 function snapshot(){return JSON.stringify(current())}
 function persist(){commit?.({version:1,active,worlds:structuredClone(atlas)})}
 function finish(before){if(before===snapshot())return;history.push(before);if(history.length>35)history.shift();future=[];persist();refresh()}
@@ -262,18 +270,47 @@ function point(e){
   const visibleY=Math.max(minY,Math.min(H-minY,y));
   return [(visibleX-ox)/zoom,(visibleY-oy)/zoom];
 }
+// Keep the finished terrain cached while the pointer is moving.
+function drawStrokePreview(g,stroke){
+  const points=stroke.points;
+  if(!points.length)return;
+  g.save();
+  if(biomeAssets[stroke.asset]){
+    const asset=biomeAssets[stroke.asset];
+    const [x,y]=points.at(-1);
+    drawAsset(g,stroke.asset,Math.max(0,stroke.variant),x,y,asset.width);
+  }else{
+    const color=stroke.erase?"#143e54":terrain[stroke.color][1];
+    g.fillStyle=g.strokeStyle=color;
+    g.lineWidth=stroke.width;g.lineCap=g.lineJoin="round";
+    g.beginPath();g.arc(...points[0],stroke.width/2,0,Math.PI*2);g.fill();
+    if(points.length>1){
+      g.beginPath();g.moveTo(...points[0]);
+      for(let i=1;i<points.length;i++)g.lineTo(...points[i]);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+let mapDrawFrame=null;
+function queueMapDraw(){
+  if(mapDrawFrame!==null)return;
+  mapDrawFrame=requestAnimationFrame(()=>{
+    mapDrawFrame=null;
+    if(atlas)draw();
+  });
+}
 function paint(x,y){
-  base.cache=null;
   if(!gesture.stroke){
     gesture.stroke={width:radius*16,points:[]};
     if(mode==="paint")gesture.stroke.color=brush;
     if(mode==="erase")gesture.stroke.erase=true;
     if(mode==="biome")Object.assign(gesture.stroke,{asset:assetKind,variant:assetVariant,seed:Math.floor(Math.random()*1000000)});
-    (current().strokes??=[]).push(gesture.stroke);
+
   }
   const points=gesture.stroke.points;
   const last=points[points.length-1];
-  if(!last||Math.hypot(x-last[0],y-last[1])>=1)points.push([x,y]);
+  if(!last||Math.hypot(x-last[0],y-last[1])>=2)points.push([x,y]);
 }
 canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="paint"||mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,points:[[x,y]]};w.lines.push(gesture.line)}refresh()};
 canvas.onpointermove=e=>{
@@ -283,7 +320,7 @@ canvas.onpointermove=e=>{
     ox+=x-gesture.screen[0];oy+=y-gesture.screen[1];
     clampView();
     gesture.screen=[x,y];
-    draw();
+    queueMapDraw();
     return;
   }
   const [x,y]=point(e),[lx,ly]=gesture.last;
@@ -293,9 +330,22 @@ canvas.onpointermove=e=>{
     gesture.line.points.push([x,y]);
   }else if(gesture.stroke)paint(x,y);
   gesture.last=[x,y];
-  draw();
+  queueMapDraw();
 };
-function end(e){if(gesture?.id!==e.pointerId)return;const g=gesture;gesture=null;if(g.pan){canvas.classList.remove("panning");return}if(g.line&&g.line.points.length<2)current().lines.pop();finish(g.before);draw()}canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;canvas.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
+function end(e){
+  if(gesture?.id!==e.pointerId)return;
+  const completed=gesture;
+  if(completed.stroke&&e.type==="pointerup")paint(...point(e));
+  gesture=null;
+  if(completed.pan){canvas.classList.remove("panning");return}
+  if(mapDrawFrame!==null){cancelAnimationFrame(mapDrawFrame);mapDrawFrame=null}
+  if(completed.stroke){
+    (current().strokes??=[]).push(completed.stroke);
+    base.cache=null;
+  }
+  if(completed.line&&completed.line.points.length<2)current().lines.pop();
+  finish(completed.before);
+}canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;canvas.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
 for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{const before=snapshot(),target=k==="title"?current():current().pins.find(p=>p.id===selected);if(target){target[k]=$(k).value.trim()||(["name","title"].includes(k)?target[k]:"");finish(before);refresh()}};
 $("remove").onclick=()=>{let before=snapshot();current().pins=current().pins.filter(p=>p.id!==selected);finish(before)};
 $("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=e=>{openWorld(e.target.value);persist()};
