@@ -2740,6 +2740,7 @@
       });
       return cloudWriteQueue;
     }
+    const CLOUD_SAVE_IDLE_MS=15000;
     function scheduleWorkspaceSave(delay=250) {
       clearTimeout(saveTimer);
       saveTimer=window.setTimeout(()=>{
@@ -2761,7 +2762,7 @@
           if(!authenticatedUser)return;
           $("#save-label").textContent="กำลังซิงก์...";
           await queueCloudWorkspaceSave();
-        },1000);
+        },CLOUD_SAVE_IDLE_MS);
       }
     }
     function persistProjectSectionChange(projectId,section,value,delay=250) {
