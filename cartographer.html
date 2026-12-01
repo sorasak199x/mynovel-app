@@ -73,15 +73,16 @@ const biomeAssets=[
 ];
 let assetKind=1,assetVariant=-1;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
-const demonSheet=new Image();
-const newBrushColumns=new Map([[10,0],[13,1],[14,2]]);
+const demonSheet=new Image(),bambooSheet=new Image();
+const newBrushColumns=new Map([[13,1],[14,2]]);
 const imagePaths=new Map([
-  [demonSheet,"demon-bamboo-brushes.svg"],
+  [bambooSheet,"bamboo-groves.svg"],[demonSheet,"demon-bamboo-brushes.svg"],
   [markerArt,"marker-art.svg"],[reliefSheet,"biome-relief.svg"],[surfaceSheet,"surface-brushes.svg"],
   [wildSheet,"wild-brushes.svg"],[aridSheet,"arid-brushes.svg"],[ocean,"ocean-water.svg"]
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
+  if(kind===10)return bambooSheet;
   if(newBrushColumns.has(kind))return demonSheet;
   if(kind===12)return aridSheet;
   if(kind>=10)return wildSheet;
@@ -136,10 +137,11 @@ function drawAsset(g,kind,variant,x,y,width){
     g.drawImage(demonSheet,newBrushColumns.get(kind)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
     return;
   }
-  if(kind===12){
-    if(aridSheet.naturalWidth){
-      const sw=aridSheet.naturalWidth/2,sh=aridSheet.naturalHeight,h=width*sh/sw;
-      g.drawImage(aridSheet,variant*sw,0,sw,sh,x-width/2,y-h*.9,width,h);
+  if(kind===12||kind===10){
+    const sheet=assetSheet(kind);
+    if(sheet.naturalWidth){
+      const sw=sheet.naturalWidth/2,sh=sheet.naturalHeight,h=width*sh/sw;
+      g.drawImage(sheet,variant*sw,0,sw,sh,x-width/2,y-h*.9,width,h);
     }
     return;
   }
