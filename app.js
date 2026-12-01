@@ -174,6 +174,9 @@
             population:typeof item.population==="string"?item.population:"",
             climate:typeof item.climate==="string"?item.climate:"",
             governance:typeof item.governance==="string"?item.governance:"",
+            levels:typeof item.levels==="string"?item.levels:"",
+            quest:typeof item.quest==="string"?item.quest:"",
+            encounter:typeof item.encounter==="string"?item.encounter:"",
             description:typeof item.description==="string"?item.description:"",
             history:typeof item.history==="string"?item.history:"",
             significance:typeof item.significance==="string"?item.significance:"",
@@ -186,6 +189,7 @@
           id:typeof map.id==="string"&&map.id?map.id:`world-map-${Date.now()}-${index}`,
           name:typeof map.name==="string"&&map.name?map.name:`แผนที่ ${index+1}`,
           description:typeof map.description==="string"?map.description:"",
+          illustrated:map.illustrated===true,
           baseTerrainId:baseTerrainIds.includes(map.baseTerrainId)?map.baseTerrainId:"ocean",
           objects
         };
@@ -3170,6 +3174,10 @@
     }
     function renderMapBase(map) {
       const terrain=mapBaseTerrains.find(item=>item.id===map.baseTerrainId)||mapBaseTerrains[0];
+      const art=$("#atlas-art");
+      if(map.illustrated)art.setAttribute("href","assets/atlas-continent.svg");
+      else art.removeAttribute("href");
+      $("#atlas-illustrated").checked=Boolean(map.illustrated);
       $("#map-base-fill").setAttribute("fill",terrain.color);
       $("#map-base-pattern").setAttribute("fill",terrain.pattern||"none");
     }
@@ -3292,7 +3300,7 @@
     }
     function renderMapSymbol(group,item) {
       const color=item.color;
-      const shape=(tag,attributes)=>group.append(mapSvgElement(tag,{class:"map-symbol-shape",...attributes,fill:attributes.fill||color}));
+      const shape=(tag,attributes)=>group.append(mapSvgElement(tag,{class:"map-symbol-shape",...attributes,style:"fill:"+(attributes.fill||color)}));
       const detail=attributes=>group.append(mapSvgElement("path",{class:"map-symbol-detail",...attributes}));
       switch(item.symbolId){
         case "city":
@@ -3444,6 +3452,11 @@
         }
       }else if(item.kind==="symbol"){
         renderMapSymbol(group,item);
+        if(item.name){
+          const caption=mapSvgElement("text",{class:"atlas-caption",y:32,"text-anchor":"middle"});
+          caption.textContent=item.name;
+          group.append(caption);
+        }
       }
       return group;
     }
@@ -3465,7 +3478,7 @@
       activeMapObjectIds=new Set([...activeMapObjectIds].filter(id=>objects.some(item=>item.id===id)));
       if(activeMapPlaceId&&!objects.some(item=>item.id===activeMapPlaceId))activeMapPlaceId=null;
       objects.forEach(item=>layer.append(renderMapFeature(item)));
-      $("#map-empty-state").hidden=objects.length>0;
+      $("#map-empty-state").hidden=objects.length>0||Boolean(map?.illustrated);
       $("#map-object-count").textContent=`${objects.length} วัตถุ`;
       $("#map-place-count").textContent=`${objects.length} ชิ้น`;
       $("#map-undo").disabled=mapUndoStack.length===0;
@@ -3489,8 +3502,13 @@
     function renderMapSymbolPalette() {
       $("#map-symbol-palette").innerHTML=mapSymbols.map(symbol=>`
         <button type="button" class="map-symbol-choice${activeMapSymbol===symbol.id?" active":""}" data-map-symbol="${symbol.id}" aria-pressed="${activeMapSymbol===symbol.id}" title="เลือกสัญลักษณ์${symbol.name}">
-          <span class="map-symbol-choice-icon" aria-hidden="true">${symbol.icon}</span>${symbol.name}
+          <span class="map-symbol-choice-icon" aria-hidden="true"></span>${symbol.name}
         </button>`).join("");
+      $("#map-symbol-palette").querySelectorAll("[data-map-symbol]").forEach(button=>{
+        const preview=mapSvgElement("svg",{viewBox:"-26 -27 52 54",width:36,height:36});
+        renderMapSymbol(preview,{symbolId:button.dataset.mapSymbol,color:"#d1af74"});
+        button.firstElementChild.append(preview);
+      });
     }
     function renderMapTerrainPalette() {
         $("#map-terrain-palette").innerHTML=mapTerrains.map(terrain=>`
@@ -3518,7 +3536,7 @@
         <div class="field"><label for="map-place-${key}">${label}</label><textarea id="map-place-${key}" data-map-place-key="${key}" rows="${rows}" maxlength="1600" placeholder="${placeholder}">${escapeHTML(value)}</textarea></div>`;
       panel.innerHTML=`
         <div class="field"><label for="map-place-name">ชื่อ</label><input id="map-place-name" data-map-place-key="name" maxlength="80" value="${escapeHTML(place.name)}" placeholder="ตั้งชื่อ${mapObjectKindLabel(place.kind)}"></div>
-        ${place.kind==="city"||place.kind==="place"?`
+        ${["city","place","symbol"].includes(place.kind)?`
           ${input("region","แคว้น / ภูมิภาค",place.region,"เช่น ดินแดนตอนเหนือ")}
           <div class="two-fields">${input("population","ประชากร",place.population,"จำนวนหรือประมาณการ",80)}${input("climate","ภูมิอากาศ",place.climate,"เช่น หนาวชื้น",100)}</div>
           ${input("governance","ผู้ปกครอง / ผู้มีอิทธิพล",place.governance,"เช่น สภานคร, ตระกูล…")}
@@ -3529,6 +3547,11 @@
           ${textarea("secrets","ความลับ / รายละเอียดสำหรับผู้เขียน",place.secrets,"ข้อมูลที่อาจเปิดเผยภายหลังในเรื่อง",2)}`:
           textarea("description","บันทึก / รายละเอียด",place.description,"รายละเอียด ภูมิประเทศ หรือข้อมูลสำหรับผู้เขียน")}
         ${place.kind==="symbol"?`
+          <fieldset class="atlas-encounter"><legend>ข้อมูลโซนผจญภัย</legend>
+            ${input("levels","ช่วงเลเวล",place.levels||"","เช่น 20–35",40)}
+            ${textarea("quest","เควสต์ / เงื่อนไขปลดล็อก",place.quest||"","ผู้มอบเควสต์ เป้าหมาย และรางวัล",2)}
+            ${textarea("encounter","มอนสเตอร์ / บอส",place.encounter||"","ศัตรูประจำโซนและกติกาการต่อสู้",2)}
+          </fieldset>
           <div class="field"><label for="map-place-symbol">ชนิดสัญลักษณ์</label><select id="map-place-symbol" data-map-place-key="symbolId">
             ${mapSymbols.map(symbol=>`<option value="${symbol.id}"${symbol.id===place.symbolId?" selected":""}>${symbol.icon} ${symbol.name}</option>`).join("")}
           </select></div>`:""}
@@ -4948,9 +4971,42 @@
       renderMapAreaPalette();
       save();
     });
-    $("#add-world-map").addEventListener("click",()=>{
+    $("#atlas-illustrated").addEventListener("change",event=>{
+      const map=currentWorldMap();
+      if(!map)return;
+      map.illustrated=event.target.checked;
+      renderMapBase(map);
+      renderWorldMapCanvas(map);
+      save();
+    });
+    const atlasDialog=$("#atlas-dialog");
+    $("#add-world-map").addEventListener("click",()=>atlasDialog.showModal());
+    $("#atlas-cancel").addEventListener("click",()=>atlasDialog.close());
+    atlasDialog.addEventListener("click",event=>{
+      const card=event.target.closest("[data-atlas-template]");
+      if(!card)return;
+      const template=card.dataset.atlasTemplate;
+      atlasDialog.close();
       if(!data)return;
       const map=makeWorldMap(`แผนที่ ${data.maps.items.length+1}`);
+      if(template!=="blank"){
+        const game=template==="raid";
+        map.illustrated=true;
+        map.name=game?"เส้นทางสู่รังมังกร":"อาณาจักรแห่งสายหมอก";
+        const sites=game?[
+          ["guild","เมืองนักเดินทาง",300,370,"1–10","รับตราสมาคมเพื่อเปิดประตูเหมือง"],
+          ["mine","เหมืองคริสตัล",490,310,"10–25","ตามหาคาราวานที่หายไป"],
+          ["dragonLair","รังมังกรเถ้าถ่าน",660,230,"25–40","รวบรวมกุญแจจากผู้พิทักษ์"]
+        ]:[
+          ["castle","นครหลวง",330,330,"",""],
+          ["shrine","ศาลเจ้าแห่งคำสาบาน",485,235,"",""],
+          ["harbor","ท่าเรือแสงสุดท้าย",700,395,"",""]
+        ];
+        map.objects.push({id:map.id+"-route",kind:"road",name:game?"เส้นทางผจญภัย":"ทางหลวงเก่า",color:"#deb67a",strokeWidth:4,points:sites.map(([, ,x,y])=>({x,y}))});
+        for(const [symbolId,name,x,y,levels,quest] of sites){
+          map.objects.push({id:map.id+"-"+symbolId,kind:"symbol",symbolId,name,x,y,levels,quest,color:"#e4bb77"});
+        }
+      }
       data.maps.items.push(map);
       data.maps.activeMapId=map.id;
       activeMapPlaceId=null;
