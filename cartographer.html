@@ -73,7 +73,7 @@ const biomeAssets=[
   {name:"หาดทรายล้วน",variants:["ทรายละเอียด","ทรายชื้นเป็นริ้ว"],width:64},
   {name:"คลื่นทะเล",variants:["ระลอกคลื่น","คลื่นแตกฟอง"],width:70}
 ];
-let assetKind=1,assetVariant=-1;
+let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
@@ -532,7 +532,7 @@ function button(label,fn,pressed){let b=document.createElement("button");b.textC
 const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7],[8,4],[9,3],[12,13,14],[11]];
 function biomePalette(pal){
   const currentGroup=brushGroups.find(group=>group.includes(assetKind));
-  const choose=i=>{assetKind=i;assetVariant=-1;toolbar()};
+  const choose=i=>{if(assetKind!==i)assetVariant=0;assetKind=i;toolbar()};
   for(const group of brushGroups){
     pal.append(button(biomeAssets[group[0]].name,()=>choose(group[0]),group===currentGroup));
   }
@@ -574,7 +574,8 @@ function point(e){
   return [(visibleX-ox)/zoom,(visibleY-oy)/zoom];
 }
 // Preview and replay advance the same distance along the sampled pointer path.
-function sampleBrush(stroke,state,emit){
+function sampleBrush(stroke,state,emit,live=false){
+  if(stroke.smooth)return sampleCurvedRoute(stroke,state,emit,live);
   const route=Boolean(stroke.kind),kind=stroke.asset;
   const width=stroke.stampWidth|| (route?(stroke.width||(stroke.kind==="river"?18:13)):biomeAssets[kind].width*(stroke.width/48)**.5);
   const spacing=Math.max(3,width*(route?.42:.38));
@@ -600,6 +601,49 @@ function sampleBrush(stroke,state,emit){
     state.last=[x,y];
   }
 }
+// Midpoint quadratics join adjacent pointer samples with a continuous tangent.
+function sampleCurvedRoute(stroke,state,emit,live){
+  const points=stroke.points,width=stroke.width,spacing=Math.max(2,width*.22);
+  if(points.length<2)return;
+  const start=points[0];
+  const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const stamp=(target,x,y,angle,output)=>{
+    const variant=(target.count+++(stroke.seed||0))%2;
+    output({route:stroke.kind,x,y,width,angle,variant});
+  };
+  const sample=(target,a,control,b,output)=>{
+    const length=Math.hypot(control[0]-a[0],control[1]-a[1])+Math.hypot(b[0]-control[0],b[1]-control[1]);
+    const steps=Math.max(1,Math.ceil(length/Math.max(1,spacing/3)));
+    let previous=a;
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,u=1-t;
+      const x=u*u*a[0]+2*u*t*control[0]+t*t*b[0],y=u*u*a[1]+2*u*t*control[1]+t*t*b[1];
+      const dx=x-previous[0],dy=y-previous[1],distance=Math.hypot(dx,dy);
+      for(let d=spacing-target.carry;d<=distance;d+=spacing){
+        stamp(target,previous[0]+dx*d/distance,previous[1]+dy*d/distance,Math.atan2(dy,dx),output);
+      }
+      target.carry=(target.carry+distance)%spacing;
+      previous=[x,y];
+    }
+  };
+  if(state.next==null){
+    state.next=1;state.count=0;state.carry=0;
+    const mid=midpoint(start,points[1]);
+    stamp(state,...start,Math.atan2(mid[1]-start[1],mid[0]-start[0]),emit);
+    sample(state,start,midpoint(start,mid),mid,emit);
+    state.mid=mid;
+  }
+  while(state.next+1<points.length){
+    const control=points[state.next],mid=midpoint(control,points[++state.next]);
+    sample(state,state.mid,control,mid,emit);
+    state.mid=mid;
+  }
+  const tail=live?{...state}:state,end=points.at(-1);
+  const output=live?mark=>state.tail.push(mark):emit;
+  if(live)state.tail=[];
+  sample(tail,state.mid,midpoint(state.mid,end),end,output);
+  if(tail.carry>1)stamp(tail,...end,Math.atan2(end[1]-state.mid[1],end[0]-state.mid[0]),output);
+}
 function drawMark(g,m){
   if(!m.route){drawAsset(g,m.kind,m.variant,m.x,m.y,m.width);return}
   if(!wildSheet.naturalWidth)return;
@@ -610,8 +654,9 @@ function drawMark(g,m){
 }
 function drawLive(g,stroke,view){
   const preview=gesture.preview??={scene:createScene(),state:{}};
-  sampleBrush(stroke,preview.state,mark=>addSceneMark(preview.scene,mark));
+  sampleBrush(stroke,preview.state,mark=>addSceneMark(preview.scene,mark),true);
   drawScene(g,preview.scene,view);
+  for(const mark of preview.state.tail||[])drawMark(g,mark);
 }
 let mapDrawFrame=null;
 function queueMapDraw(){
@@ -633,7 +678,7 @@ function paint(x,y){
   const last=points[points.length-1];
   if(!last||Math.hypot(x-last[0],y-last[1])>=2)points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
@@ -644,11 +689,14 @@ canvas.onpointermove=e=>{
     queueMapDraw();
     return;
   }
-  const [x,y]=point(e),[lx,ly]=gesture.last;
+  const [x,y]=point(e);
   if(gesture.pin){gesture.pin.x=x;gesture.pin.y=y}
   else if(gesture.line){
-    if(Math.hypot(x-lx,y-ly)<3)return;
-    gesture.line.points.push([x,y]);
+    const events=e.getCoalescedEvents?.()||[];
+    for(const sample of [...events,e]){
+      const next=point(sample),last=gesture.line.points.at(-1);
+      if(Math.hypot(next[0]-last[0],next[1]-last[1])>=2)gesture.line.points.push(next);
+    }
   }else if(gesture.stroke)paint(x,y);
   gesture.last=[x,y];
   queueMapDraw();
