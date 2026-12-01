@@ -78,7 +78,9 @@ const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),ari
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
 const shoreSheet=new Image();
+const routeDots=new Image();
 const imagePaths=new Map([
+  [routeDots,"route-dots.svg"],
   [shoreSheet,"sand-and-surf.svg"],
   [bambooSheet,"bamboo-groves.svg"],[demonSheet,"demon-bamboo-brushes.svg"],
   [markerArt,"marker-art.svg"],[reliefSheet,"biome-relief.svg"],[surfaceSheet,"surface-brushes.svg"],
@@ -120,7 +122,7 @@ function requestImage(image){
 function artworkImages(w){
   const images=new Set([ocean]);
   if(w.pins.length)images.add(markerArt);
-  if(w.lines.length)images.add(wildSheet);
+  if(w.lines.length)images.add(routeDots);
   for(const image of terrainImages(w))images.add(image);
   return images;
 }
@@ -556,7 +558,7 @@ function biomePalette(pal){
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal)}if(["erase","road","river"].includes(mode)){
   pal.append(sizeControl(mode,mode==="erase"?"ขนาดยางลบ":"ขนาดแปรง"));
-}if(mode==="road"||mode==="river")requestImage(wildSheet);
+}if(mode==="road"||mode==="river")requestImage(routeDots);
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
@@ -578,7 +580,7 @@ function sampleBrush(stroke,state,emit,live=false){
   if(stroke.smooth)return sampleCurvedRoute(stroke,state,emit,live);
   const route=Boolean(stroke.kind),kind=stroke.asset;
   const width=stroke.stampWidth|| (route?(stroke.width||(stroke.kind==="river"?18:13)):biomeAssets[kind].width*(stroke.width/48)**.5);
-  const spacing=Math.max(3,width*(route?.42:.38));
+  const spacing=Math.max(3,width*(route?.22:.38));
   state.next??=0;state.count??=0;state.distance??=0;
   const add=(x,y,angle)=>{
     const i=state.count++,seed=stroke.seed||0,n=hash(i,kind||0,seed);
@@ -646,11 +648,11 @@ function sampleCurvedRoute(stroke,state,emit,live){
 }
 function drawMark(g,m){
   if(!m.route){drawAsset(g,m.kind,m.variant,m.x,m.y,m.width);return}
-  if(!wildSheet.naturalWidth)return;
-  const sw=wildSheet.naturalWidth/4,sh=wildSheet.naturalHeight/2;
-  g.save();g.translate(m.x,m.y);g.rotate(m.angle);
-  g.drawImage(wildSheet,(m.route==="river"?3:2)*sw,m.variant*sh,sw,sh,-m.width*.7,-m.width*.5,m.width*1.4,m.width);
-  g.restore();
+  if(!routeDots.naturalWidth)return;
+  const sw=routeDots.naturalWidth/2,sh=routeDots.naturalHeight/2;
+  const left=(m.route==="river"?1:0)*sw,top=m.variant*sh;
+  const radius=m.width/2;
+  g.drawImage(routeDots,left,top,sw,sh,m.x-radius,m.y-radius,m.width,m.width);
 }
 function drawLive(g,stroke,view){
   const preview=gesture.preview??={scene:createScene(),state:{}};
