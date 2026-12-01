@@ -2106,6 +2106,26 @@
       }
       return true;
     }
+    const unresolvedEdit=Symbol("conflicting edits");
+    function mergeWorkspaceField(base,local,remote) {
+      if(sameWorkspaceValue(local,remote)||sameWorkspaceValue(remote,base))return local;
+      if(sameWorkspaceValue(local,base))return remote;
+      if(![base,local,remote].every(value=>value&&typeof value==="object"))return unresolvedEdit;
+      if([base,local,remote].some(Array.isArray)){
+        // Merge independent edits to existing records. Preserve reordered or replaced lists as conflicts.
+        if(![base,local,remote].every(Array.isArray)||base.length!==local.length||base.length!==remote.length)return unresolvedEdit;
+        if(!base.every((item,i)=>item?.id&&item.id===local[i]?.id&&item.id===remote[i]?.id))return unresolvedEdit;
+        const items=base.map((item,i)=>mergeWorkspaceField(item,local[i],remote[i]));
+        return items.includes(unresolvedEdit)?unresolvedEdit:items;
+      }
+      const merged={};
+      for(const key of new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)])){
+        const value=mergeWorkspaceField(base[key],local[key],remote[key]);
+        if(value===unresolvedEdit)return value;
+        if(value!==undefined)Object.defineProperty(merged,key,{value,enumerable:true,writable:true,configurable:true});
+      }
+      return merged;
+    }
     function mergeConcurrentWorkspaces(base, local, remote) {
       const baseProjects=new Map((base?.projects||[]).map(project=>[project.id,project]));
       const localProjects=new Map(local.projects.map(project=>[project.id,project]));
@@ -2140,11 +2160,9 @@
           ...Object.keys(remoteProject||{})
         ]);
         fields.delete("sectionVersions");
-        const conflictingFields=[...fields].some(field=>
-          !sameWorkspaceValue(localProject?.[field],baseProject?.[field])&&
-          !sameWorkspaceValue(remoteProject?.[field],baseProject?.[field])&&
-          !sameWorkspaceValue(localProject?.[field],remoteProject?.[field])
-        );
+        const values=new Map();
+        for(const field of fields)values.set(field,mergeWorkspaceField(baseProject?.[field],localProject?.[field],remoteProject?.[field]));
+        const conflictingFields=[...values.values()].includes(unresolvedEdit);
         if(localChanged&&remoteChanged&&!sameWorkspaceValue(localProject,remoteProject)&&
           (sameSectionChangedOnBoth||conflictingFields)){
           if(localProject)mergedProjects.push(localProject);
@@ -2164,16 +2182,7 @@
           return;
         }
         const mergedProject={};
-        fields.forEach(field=>{
-          if(field==="sectionVersions")return;
-          const baseValue=baseProject?.[field];
-          const localValue=localProject[field];
-          const remoteValue=remoteProject[field];
-          const localFieldChanged=!sameWorkspaceValue(localValue,baseValue);
-          const remoteFieldChanged=!sameWorkspaceValue(remoteValue,baseValue);
-          const chosenValue=localFieldChanged?localValue:remoteFieldChanged?remoteValue:baseValue;
-          if(chosenValue!==undefined)mergedProject[field]=chosenValue;
-        });
+        for(const [field,value] of values)if(value!==undefined)mergedProject[field]=value;
         if(Object.keys(baseVersions).length||Object.keys(remoteVersions).length||Object.keys(localVersions).length){
           mergedProject.sectionVersions={...baseVersions,...remoteVersions,...localVersions};
         }
