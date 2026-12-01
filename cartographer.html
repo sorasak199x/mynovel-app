@@ -37,7 +37,19 @@ function stamp(g,index,x,y,size){
 }
 const modes={select:"เลือก / ย้าย",biome:"วาดพื้นที่",erase:"ยางลบ",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
 const instructions={erase:"ลากลบพื้นที่ ถนน และแม่น้ำ",select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกภาพแปรงและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากจากต้นทางไปยังปลายทาง",river:"ลากตามทางน้ำ",pan:"ลากเพื่อเลื่อนมุมมอง"};
-let atlas,active,commit,mode="select",brush=3,radius=3,icon=0,selected=null,zoom=1,ox=0,oy=0,gesture=null,history=[],future=[],base;
+let atlas,active,commit,mode="select",icon=0,selected=null,zoom=1,ox=0,oy=0,gesture=null,history=[],future=[],base;
+const brushSizes=new Map();
+function brushSize(key=mode==="biome"?assetKind:mode){
+  return brushSizes.get(key)||3;
+}
+function sizeControl(key,labelText){
+  const label=document.createElement("label"),input=document.createElement("input");
+  label.textContent=labelText;
+  input.type="range";input.min=1;input.max=9;input.value=brushSize(key);
+  input.oninput=()=>brushSizes.set(key,Number(input.value));
+  label.append(input);
+  return label;
+}
 const uid=()=>crypto.randomUUID();
 function world(title,preset){return {id:uid(),title,preset,seed:Math.floor(Math.random()*1000000),paint:{},pins:[],lines:[]}}
 function current(){return atlas.find(w=>w.id===active)}
@@ -75,9 +87,11 @@ function requestImage(image){
     if(image===ocean)oceanTile=ctx.createPattern(ocean,"repeat");
     if(!base)return;
     if(image!==ocean&&image!==markerArt){
-      base.scene=releaseScene(base.scene);
-      if(image===wildSheet)base.routes=releaseScene(base.routes);
-      if(gesture?.preview){releaseScene(gesture.preview.scene);delete gesture.preview;}
+      for(const scene of [base.scene,base.routes,gesture?.preview?.scene]){
+        if(!scene)continue;
+        for(const {layer,context} of scene.cache.values())context.clearRect(0,0,layer.width,layer.height);
+        scene.cache.forEach(tile=>{tile.count=0;tile.dirty=true});
+      }
     }
     if((image===markerArt&&mode==="pin")||(mode==="biome"&&image===assetSheet(assetKind))){
       if(toolbarFrame===null)toolbarFrame=requestAnimationFrame(()=>{toolbarFrame=null;toolbar()});
@@ -107,7 +121,7 @@ function terrainImages(w){
   return images;
 }
 function updateExportButton(){
-  $("png").disabled=!base.ready||[...artworkImages(current())].some(image=>!image.complete);
+  $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
   if(kind===12){
@@ -153,13 +167,14 @@ function rebuild(){
   if(base?.preset===preset&&base.seed===seed){
     base.scene=releaseScene(base.scene);
     base.routes=releaseScene(base.routes);
+    base.build=null;base.loading=true;
     return;
   }
   if(terrainPending){
     terrainWorker?.terminate();terrainWorker=null;terrainPending.resolve(null);terrainPending=null;
   }
   releaseScene(base?.scene);releaseScene(base?.routes);
-  const next={preset,seed,marks:[],ready:preset==="water"};
+  const next={preset,seed,marks:[],loading:true,ready:preset==="water"};
   base=next;
   if(next.ready)return;
   calculateTerrain(preset,seed).then(result=>{
@@ -183,14 +198,17 @@ function renderDab(g,x,y,r,color){
   wash.addColorStop(0,color);wash.addColorStop(.58,color+"eb");wash.addColorStop(1,color+"00");
   g.fillStyle=wash;g.fillRect(x-r,y-r,r*2,r*2);
 }
-function buildTerrainScene(){
-  const w=current(),scene=createScene();
-  let marks=base.marks.slice();
+function* buildTerrainScene(w,scene,originalMarks){
+  let marks=originalMarks.slice();
+  const ordered=[];
   for(const [key,color] of Object.entries(w.paint||{})){
     const cell=Number(key.slice(1));
     if(terrain[color])addGroundDab(scene,cell%C*8+4,Math.floor(cell/C)*8+4,7,terrain[color][1]);
+    yield;
   }
   for(const stroke of w.strokes||[]){
+    yield;
+    if(stroke.mask||stroke.layer){ordered.push(stroke);continue}
     if(stroke.imageBrush){
       sampleBrush(stroke,{},mark=>marks.push(mark));
       continue;
@@ -243,8 +261,25 @@ function buildTerrainScene(){
       }
     }
   }
-  for(const mark of marks)addSceneMark(scene,mark);
-  return scene;
+  marks.sort((a,b)=>a.y-b.y);
+  for(const mark of marks){addSceneMark(scene,mark);yield}
+  for(const stroke of ordered){applyTerrainStroke(scene,stroke);yield}
+} 
+function applyTerrainStroke(scene,stroke){
+  if(stroke.mask)applyMask(scene,stroke);
+  else sampleBrush(stroke,{},mark=>addSceneMark(scene,mark));
+}
+function* buildRouteScene(w,scene){
+  const lines=w.lines;
+  const strokes=w.strokes||[];
+  let next=0;
+  for(let i=0;i<=strokes.length;i++){
+    while(next<lines.length&&(lines[next].strokeIndex||0)<=i){
+      sampleBrush(lines[next++],{},mark=>addSceneMark(scene,mark));
+      yield;
+    }
+    if(strokes[i]?.mask){applyMask(scene,strokes[i]);yield}
+  }
 }
 const TILE_SIZE=256,MAX_CACHED_TILES=48;
 function createScene(){
@@ -261,10 +296,10 @@ function indexFeature(scene,type,feature,padding){
       const key=col+","+row;
       let bucket=scene.buckets.get(key);
       if(!bucket){
-        bucket={marks:[],ground:[]};
+        bucket={ops:[]};
         scene.buckets.set(key,bucket);
       }
-      bucket[type].push(feature);
+      bucket.ops.push({type,feature});
       const cached=scene.cache.get(key);
       if(cached)cached.dirty=true;
     }
@@ -276,57 +311,85 @@ function addSceneMark(scene,mark){
 function addGroundDab(scene,x,y,r,color){
   indexFeature(scene,"ground",{x,y,r,color},r+2);
 }
-function paintSceneTile(g,tileX,tileY,bucket,ground){
+function applyMask(scene,stroke){
+  const radius=stroke.width/2;
+  for(let i=0;i<stroke.points.length;i++){
+    const a=stroke.points[Math.max(0,i-1)],b=stroke.points[i];
+    const padding=radius+2;
+    const left=Math.floor((Math.min(a[0],b[0])-padding)/TILE_SIZE);
+    const right=Math.floor((Math.max(a[0],b[0])+padding)/TILE_SIZE);
+    const top=Math.floor((Math.min(a[1],b[1])-padding)/TILE_SIZE);
+    const bottom=Math.floor((Math.max(a[1],b[1])+padding)/TILE_SIZE);
+    const feature={a,b,width:stroke.width};
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      const key=col+","+row;
+      let bucket=scene.buckets.get(key);
+      if(!bucket){bucket={ops:[]};scene.buckets.set(key,bucket)}
+      bucket.ops.push({type:"mask",feature});
+      const tile=scene.cache.get(key);
+      if(tile)tile.dirty=true;
+    }
+  }
+}
+function drawMask(g,points,width){
   g.save();
-  g.translate(-tileX,-tileY);
-  if(ground)g.drawImage(ground,0,0,W,H);
-  if(bucket){
-    let erasing=false;
-    function finishErase(){
-      if(!erasing)return;
-      g.globalCompositeOperation="destination-out";g.fillStyle="#000";g.fill();g.globalCompositeOperation="source-over";
-      erasing=false;
-    }
-    for(const dab of bucket.ground){
-      const {x,y,r,color}=dab;
-      if(color){
-        finishErase();
-        renderDab(g,x,y,r,color);
-      }else{
-        if(!erasing){g.beginPath();erasing=true}
-        g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2);
-      }
-    }
-    finishErase();
-    const marks=ground||bucket.marks.some(mark=>!mark.route)
-      ?bucket.marks.slice().sort((a,b)=>a.y-b.y):bucket.marks;
-    for(const mark of marks)drawMark(g,mark);
+  g.globalCompositeOperation="destination-out";
+  g.strokeStyle=g.fillStyle="#000";
+  g.lineWidth=width;g.lineCap=g.lineJoin="round";
+  g.beginPath();
+  g.arc(points[0][0],points[0][1],width/2,0,Math.PI*2);g.fill();
+  if(points.length>1){
+    g.beginPath();g.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)g.lineTo(...points[i]);
+    g.stroke();
   }
   g.restore();
 }
-function drawScene(g,scene,view,ground=null){
+function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
+  g.save();
+  g.translate(-tileX,-tileY);
+  if(!start&&ground)g.drawImage(ground,0,0,W,H);
+  const ops=bucket?.ops||[];
+  let i=start;
+  for(;i<ops.length;i++){
+    if(i>start&&i%32===0&&performance.now()>=deadline)break;
+    const {type,feature}=ops[i];
+    if(type==="marks"){drawMark(g,feature);continue}
+    if(type==="mask"){drawMask(g,[feature.a,feature.b],feature.width);continue}
+    const {x,y,r,color}=feature;
+    if(color)renderDab(g,x,y,r,color);
+    else drawMask(g,[[x,y]],r*2);
+  }
+  g.restore();
+  return i;
+}
+function drawScene(g,scene,view,ground=null,deadline=Infinity){
   const cache=scene.cache;
   for(let row=Math.floor(view.top/TILE_SIZE);row<Math.ceil((view.top+view.height)/TILE_SIZE);row++){
     for(let col=Math.floor(view.left/TILE_SIZE);col<Math.ceil((view.left+view.width)/TILE_SIZE);col++){
       const key=col+","+row,bucket=scene.buckets.get(key);
       const x=col*TILE_SIZE,y=row*TILE_SIZE;
       if(!bucket&&!(ground&&x<W&&x+TILE_SIZE>0&&y<H&&y+TILE_SIZE>0))continue;
+      if(!cache.has(key)&&performance.now()>=deadline){queueMapDraw();continue}
       let tile=cache.get(key);
       if(tile){
         cache.delete(key);
       }else if(cache.size>=MAX_CACHED_TILES){
         const oldest=cache.keys().next().value;
         tile=cache.get(oldest);cache.delete(oldest);
-        tile.dirty=true;
+        tile.context.clearRect(0,0,TILE_SIZE,TILE_SIZE);
+        tile.count=0;tile.dirty=true;
       }else{
         const layer=document.createElement("canvas");
         layer.width=layer.height=TILE_SIZE;
-        tile={layer,context:layer.getContext("2d"),dirty:true};
+        tile={layer,context:layer.getContext("2d"),dirty:true,count:0};
       }
       if(tile.dirty){
-        tile.context.clearRect(0,0,TILE_SIZE,TILE_SIZE);
-        paintSceneTile(tile.context,x,y,bucket,ground);
-        tile.dirty=false;
+        if(performance.now()<deadline){
+          tile.count=paintSceneTile(tile.context,x,y,bucket,ground,tile.count,deadline);
+          tile.dirty=tile.count<(bucket?.ops.length||0);
+        }
+        if(tile.dirty)queueMapDraw();
       }
       cache.set(key,tile);
       g.drawImage(tile.layer,x,y);
@@ -350,16 +413,28 @@ function artworkBounds(){
   left=Math.floor(left);top=Math.floor(top);
   return {left,top,width:Math.ceil(right)-left,height:Math.ceil(bottom)-top};
 }
-function drawTerrain(g,view){
+function advanceScene(){
   if(!base.ready)return;
   if(!base.scene){
-    if([...terrainImages(current())].some(image=>!image.complete)){
-      if(base.ground)g.drawImage(base.ground,0,0,W,H);
-      return;
-    }
-    base.scene=buildTerrainScene();
+    base.scene=createScene();
+    base.routes=createScene();
+    const w=current(),{scene,routes,marks}=base;
+    base.build=(function*(){
+      yield* buildTerrainScene(w,scene,marks);
+      yield* buildRouteScene(w,routes);
+    })();
   }
-  drawScene(g,base.scene,view,base.ground);
+  if(base.build){
+    const deadline=performance.now()+5;
+    do{
+      if(base.build.next().done){
+        base.build=null;
+        updateExportButton();
+        break;
+      }
+    }while(performance.now()<deadline);
+    if(base.build)queueMapDraw();
+  }
 }
 function screenFit(){
   const scale=Math.min(canvas.width/W,canvas.height/H);
@@ -376,6 +451,7 @@ new ResizeObserver(()=>{
 }).observe(canvas);
 function draw(g=ctx,screen=true,view){
   g.save();
+  const liveErase=screen&&gesture?.stroke?.erase;
   if(screen){
     const fit=screenFit(),scale=fit.scale*zoom;
     if(!scale){g.restore();return}
@@ -383,22 +459,25 @@ function draw(g=ctx,screen=true,view){
       left:(-fit.x/fit.scale-ox)/zoom,top:(-fit.y/fit.scale-oy)/zoom,
       width:canvas.width/scale,height:canvas.height/scale
     };
+    g.clearRect(0,0,canvas.width,canvas.height);
     g.translate(fit.x,fit.y);g.scale(fit.scale,fit.scale);
     g.translate(ox,oy);g.scale(zoom,zoom);
+  }
+  advanceScene();
+  const deadline=screen&&base.loading?performance.now()+5:Infinity;
+  if(base.scene)drawScene(g,base.scene,view,base.ground,deadline);
+  if(screen&&gesture?.stroke?.imageBrush)drawLive(g,gesture.stroke,view);
+  if(base.routes)drawScene(g,base.routes,view,null,deadline);
+  if(!base.build&&base.loading&&(!screen||performance.now()<deadline))base.loading=false;
+  if(screen&&gesture?.line)drawLive(g,gesture.line,view);
+  if(liveErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
+  if(screen){
+    g.globalCompositeOperation="destination-over";
     g.fillStyle=oceanTile||"#143e54";
     g.fillRect(view.left,view.top,view.width,view.height);
+    g.globalCompositeOperation="source-over";
   }
-  drawTerrain(g,view);
-  if(screen&&gesture?.stroke?.imageBrush)drawLive(g,gesture.stroke,view);
-  if(current().lines.length&&wildSheet.naturalWidth){
-    if(!base.routes){
-      base.routes=createScene();
-      for(const line of current().lines)sampleBrush(line,{},mark=>addSceneMark(base.routes,mark));
-    }
-    drawScene(g,base.routes,view);
-  }
-  if(screen&&gesture?.line)drawLive(g,gesture.line,view);
-if(screen&&gesture?.stroke?.erase)drawStrokePreview(g,gesture.stroke);for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
+  for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
 // Committed stroke and route points are immutable, so history shares their geometry.
 function snapshot(w=current()){
   const copy={...w,lines:w.lines.slice(),pins:w.pins.map(pin=>({...pin}))};
@@ -438,17 +517,10 @@ function biomePalette(pal){
     drawAsset(preview.getContext("2d"),assetKind,i,42,57,61);
     preview.className="biome-preview";b.prepend(preview);variants.append(b);
   });
-  const label=document.createElement("label");label.textContent="ขนาดแปรง";
-  const size=document.createElement("input");size.type="range";size.min=1;size.max=9;size.value=radius;
-  size.oninput=()=>radius=+size.value;label.append(size);variants.append(label);
+  variants.append(sizeControl(assetKind,"ขนาดแปรง"));
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal)}if(["erase","road","river"].includes(mode)){
-  const label=document.createElement("label");
-  label.textContent=mode==="erase"?"ขนาดยางลบ ":"ขนาดแปรง ";
-  const size=document.createElement("input");
-  size.type="range";size.min=1;size.max=9;size.value=radius;
-  size.oninput=()=>radius=+size.value;
-  label.append(size);pal.append(label);
+  pal.append(sizeControl(mode,mode==="erase"?"ขนาดยางลบ":"ขนาดแปรง"));
 }if(mode==="road"||mode==="river")requestImage(wildSheet);
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
@@ -506,27 +578,6 @@ function drawLive(g,stroke,view){
   sampleBrush(stroke,preview.state,mark=>addSceneMark(preview.scene,mark));
   drawScene(g,preview.scene,view);
 }
-function drawStrokePreview(g,stroke){
-  const points=stroke.points;
-  if(!points.length)return;
-  g.save();
-  if(biomeAssets[stroke.asset]){
-    const asset=biomeAssets[stroke.asset];
-    const [x,y]=points.at(-1);
-    drawAsset(g,stroke.asset,Math.max(0,stroke.variant),x,y,asset.width);
-  }else{
-    const color=stroke.erase?"#143e54":terrain[stroke.color][1];
-    g.fillStyle=g.strokeStyle=color;
-    g.lineWidth=stroke.width;g.lineCap=g.lineJoin="round";
-    g.beginPath();g.arc(...points[0],stroke.width/2,0,Math.PI*2);g.fill();
-    if(points.length>1){
-      g.beginPath();g.moveTo(...points[0]);
-      for(let i=1;i<points.length;i++)g.lineTo(...points[i]);
-      g.stroke();
-    }
-  }
-  g.restore();
-}
 let mapDrawFrame=null;
 function queueMapDraw(){
   if(mapDrawFrame!==null)return;
@@ -537,9 +588,9 @@ function queueMapDraw(){
 }
 function paint(x,y){
   if(!gesture.stroke){
-    gesture.stroke={width:radius*16,points:[]};
-    if(mode==="erase")gesture.stroke.erase=true;
-    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,stampWidth:radius*16,asset:assetKind,variant:assetVariant,seed:Math.floor(Math.random()*1000000)});
+    gesture.stroke={width:brushSize()*16,points:[]};
+    if(mode==="erase")Object.assign(gesture.stroke,{erase:true,mask:true});
+    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:brushSize()*16,asset:assetKind,variant:assetVariant,seed:Math.floor(Math.random()*1000000)});
 
   }
   x=Math.round(x*4)/4;y=Math.round(y*4)/4;
@@ -547,7 +598,7 @@ function paint(x,y){
   const last=points[points.length-1];
   if(!last||Math.hypot(x-last[0],y-last[1])>=2)points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,width:radius*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}refresh()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
@@ -567,57 +618,6 @@ canvas.onpointermove=e=>{
   gesture.last=[x,y];
   queueMapDraw();
 };
-// Intersect a route segment with the capsule swept by one eraser movement.
-function erasedIntervals(a,b,c,d,r){
-  const dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
-  if(!length2)return [];
-  const ranges=[];
-  for(const p of [c,d]){
-    const x=a[0]-p[0],y=a[1]-p[1],dot=x*dx+y*dy;
-    const disc=dot*dot-length2*(x*x+y*y-r*r);
-    if(disc>0)ranges.push([(-dot-Math.sqrt(disc))/length2,(-dot+Math.sqrt(disc))/length2]);
-  }
-  const ex=d[0]-c[0],ey=d[1]-c[1],len=Math.hypot(ex,ey);
-  if(len){
-    const ux=ex/len,uy=ey/len,x=a[0]-c[0],y=a[1]-c[1];
-    let lo=0,hi=1;
-    for(const [origin,delta,min,max] of [[x*ux+y*uy,dx*ux+dy*uy,0,len],[-x*uy+y*ux,-dx*uy+dy*ux,-r,r]]){
-      if(!delta){if(origin<min||origin>max)hi=-1;continue}
-      const t=(min-origin)/delta,u=(max-origin)/delta;
-      lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));
-    }
-    if(hi>lo)ranges.push([lo,hi]);
-  }
-  return ranges.map(([lo,hi])=>[Math.max(0,lo),Math.min(1,hi)]).filter(([lo,hi])=>hi>lo);
-}
-function eraseRoutes(lines,stroke){
-  const result=[];
-  for(const line of lines){
-    let run=[];
-    const flush=()=>{if(run.length>1)result.push({...line,points:run});run=[]};
-    for(let i=1;i<line.points.length;i++){
-      const a=line.points[i-1],b=line.points[i],cuts=[];
-      if(a[0]===b[0]&&a[1]===b[1])continue;
-      for(let j=0;j<stroke.points.length;j++){
-        const c=stroke.points[Math.max(0,j-1)],d=stroke.points[j],r=stroke.width/2;
-        if(Math.max(a[0],b[0])+r<Math.min(c[0],d[0])||Math.min(a[0],b[0])-r>Math.max(c[0],d[0])||
-           Math.max(a[1],b[1])+r<Math.min(c[1],d[1])||Math.min(a[1],b[1])-r>Math.max(c[1],d[1]))continue;
-        cuts.push(...erasedIntervals(a,b,c,d,r));
-      }
-      const at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-      const keep=(lo,hi)=>{if(!run.length)run.push(at(lo));run.push(at(hi))};
-      let t=0;
-      for(const [lo,hi] of cuts.sort((x,y)=>x[0]-y[0])){
-        if(hi<=t)continue;
-        if(lo>t)keep(t,lo);
-        flush();t=hi;
-      }
-      if(t<1)keep(t,1);
-    }
-    flush();
-  }
-  return result;
-}
 function end(e){
   if(gesture?.id!==e.pointerId)return;
   const completed=gesture;
@@ -627,10 +627,11 @@ function end(e){
   if(completed.pan){canvas.classList.remove("panning");return}
   if(mapDrawFrame!==null){cancelAnimationFrame(mapDrawFrame);mapDrawFrame=null}
   if(completed.stroke){
-    if(completed.stroke.erase)current().lines=eraseRoutes(current().lines,completed.stroke);
     (current().strokes??=[]).push(completed.stroke);
-    if(completed.stroke.erase)base.scene=releaseScene(base.scene);
-    else if(base.scene)sampleBrush(completed.stroke,{},mark=>addSceneMark(base.scene,mark));
+    if(base.scene&&!base.build){
+      applyTerrainStroke(base.scene,completed.stroke);
+      if(completed.stroke.mask)applyMask(base.routes,completed.stroke);
+    }
   }
   if(completed.line){
     if(e.type==="pointerup"){
@@ -638,11 +639,16 @@ function end(e){
       if(Math.hypot(x-last[0],y-last[1])>=1)completed.line.points.push([x,y]);
     }
     if(completed.line.points.length>1){
+      completed.line.strokeIndex=current().strokes?.length||0;
       current().lines.push(completed.line);
-      if(base.routes)sampleBrush(completed.line,{},mark=>addSceneMark(base.routes,mark));
+      if(base.routes&&!base.build)sampleBrush(completed.line,{},mark=>addSceneMark(base.routes,mark));
     }
   }
-  if(completed.stroke?.erase)base.routes=releaseScene(base.routes);
+  if(base.build&&(completed.stroke||completed.line?.points.length>1)){
+    base.build=null;
+    base.scene=releaseScene(base.scene);
+    base.routes=releaseScene(base.routes);
+  }
   const oldPin=completed.before.pins.find(pin=>pin.id===completed.pin?.id);
   const moved=oldPin&&(oldPin.x!==completed.pin.x||oldPin.y!==completed.pin.y);
   finish(completed.before,Boolean(moved||completed.stroke||completed.line?.points.length>1||
@@ -709,4 +715,3 @@ $("png").onclick=()=>{
 };
 window.frameElement?.cartographerReady?.();
 </script></html>
-
