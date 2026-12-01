@@ -132,7 +132,7 @@
       const map=makeWorldMap();
       return {items:[map],activeMapId:map.id};
     };
-    function normalizeMaps(savedMaps) {
+    function normalizeMaps(savedMaps,projectId) {
       const raw=Array.isArray(savedMaps?.items)?savedMaps.items:[];
       const baseTerrainIds=["ocean","land","plains","forest","mountain","desert","snow","swamp"];
       const items=raw.filter(map=>map&&typeof map==="object").map((map,index)=>{
@@ -147,7 +147,7 @@
         const objects=rawObjects.filter(item=>item&&typeof item==="object").map((item,itemIndex)=>{
           const points=Array.isArray(item.points)?item.points.filter(point=>point&&Number.isFinite(point.x)&&Number.isFinite(point.y)).map(point=>({x:Math.min(1000,Math.max(0,point.x)),y:Math.min(620,Math.max(0,point.y))})):[];
           return {
-            id:typeof item.id==="string"&&item.id?item.id:`map-object-${Date.now()}-${index}-${itemIndex}`,
+            id:typeof item.id==="string"&&item.id?item.id:`map-object-legacy-${index}-${itemIndex}`,
             kind:["land","terrain","river","road","city","place","label","symbol"].includes(item.kind)?item.kind:"city",
             terrainId:item.kind==="land"
               ?(["ocean","land"].includes(item.terrainId)?item.terrainId:"land")
@@ -186,7 +186,7 @@
           };
         });
         return {
-          id:typeof map.id==="string"&&map.id?map.id:`world-map-${Date.now()}-${index}`,
+          id:typeof map.id==="string"&&map.id?map.id:`world-map-legacy-${index}`,
           name:typeof map.name==="string"&&map.name?map.name:`แผนที่ ${index+1}`,
           description:typeof map.description==="string"?map.description:"",
           illustrated:map.illustrated===true,
@@ -194,7 +194,7 @@
           objects
         };
       });
-      if(!items.length)items.push(makeWorldMap());
+      if(!items.length)items.push({id:`world-map-${projectId}-main`,name:"แผนที่หลัก",description:"",illustrated:false,baseTerrainId:"ocean",objects:[]});
       const activeMapId=items.some(map=>map.id===savedMaps?.activeMapId)?savedMaps.activeMapId:items[0].id;
       return {items,activeMapId};
     }
@@ -202,18 +202,18 @@
       const saved=novel.worldbuilding&&typeof novel.worldbuilding==="object"?novel.worldbuilding:{};
       const savedFields=saved.fields&&typeof saved.fields==="object"?saved.fields:{};
       const savedSections=Array.isArray(saved.customSections)?saved.customSections.filter(section=>section&&typeof section==="object").map((section,index)=>({
-        id:typeof section.id==="string"&&section.id?section.id:`worldbuilding-section-${Date.now()}-${index}`,
+        id:typeof section.id==="string"&&section.id?section.id:`worldbuilding-section-legacy-${index}`,
         title:typeof section.title==="string"?section.title:"",
         content:typeof section.content==="string"?section.content:"",
         details:Array.isArray(section.details)?section.details.filter(detail=>detail&&typeof detail==="object").map((detail,detailIndex)=>({
-          id:typeof detail.id==="string"&&detail.id?detail.id:`worldbuilding-detail-${Date.now()}-${index}-${detailIndex}`,
+          id:typeof detail.id==="string"&&detail.id?detail.id:`worldbuilding-detail-legacy-${index}-${detailIndex}`,
           title:typeof detail.title==="string"?detail.title:"",
           content:typeof detail.content==="string"?detail.content:"",
           aliases:Array.isArray(detail.aliases)?[...new Set(detail.aliases.filter(alias=>typeof alias==="string"&&alias.trim()).map(alias=>alias.trim()))]:[]
         })):[]
       })):[];
       const savedLinkedPages=Array.isArray(saved.linkedPages)?saved.linkedPages.filter(page=>page&&typeof page==="object").map((page,index)=>({
-        id:typeof page.id==="string"&&page.id?page.id:`worldbuilding-page-${Date.now()}-${index}`,
+        id:typeof page.id==="string"&&page.id?page.id:`worldbuilding-page-legacy-${index}`,
         title:typeof page.title==="string"?page.title:"",
         content:typeof page.content==="string"?page.content:"",
         aliases:Array.isArray(page.aliases)?[...new Set(page.aliases.filter(alias=>typeof alias==="string"&&alias.trim()).map(alias=>alias.trim()))]:[],
@@ -233,13 +233,13 @@
       legacyFields.forEach(([key,title])=>{
         const content=savedFields[key];
         if(typeof content==="string"&&content.trim())savedSections.push({
-          id:`worldbuilding-section-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title,content,details:[]
+          id:`worldbuilding-section-legacy-field-${key}`,title,content,details:[]
         });
       });
       [["world","โลกและแนวคิดหลัก"],["era","ยุคสมัย"],["place","สถานที่และภูมิศาสตร์"]].forEach(([key,title])=>{
         const content=novel[key];
         if(typeof content==="string"&&content.trim())savedSections.push({
-          id:`worldbuilding-section-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title,content,details:[]
+          id:`worldbuilding-section-legacy-novel-${key}`,title,content,details:[]
         });
       });
       return {
@@ -261,10 +261,10 @@
     }
     function normalizePhraseLibrary(savedLibrary) {
       const categories=Array.isArray(savedLibrary?.categories)?savedLibrary.categories.filter(category=>category&&typeof category==="object").map((category,index)=>({
-        id:typeof category.id==="string"&&category.id?category.id:`phrase-category-${Date.now()}-${index}`,
+        id:typeof category.id==="string"&&category.id?category.id:`phrase-category-legacy-${index}`,
         name:typeof category.name==="string"?category.name:"",
         entries:Array.isArray(category.entries)?category.entries.filter(entry=>entry&&typeof entry==="object").map((entry,entryIndex)=>({
-          id:typeof entry.id==="string"&&entry.id?entry.id:`phrase-entry-${Date.now()}-${index}-${entryIndex}`,
+          id:typeof entry.id==="string"&&entry.id?entry.id:`phrase-entry-legacy-${index}-${entryIndex}`,
           text:typeof entry.text==="string"?entry.text:"",
           tags:Array.isArray(entry.tags)?parsePhraseTags(entry.tags.filter(tag=>typeof tag==="string").join(",")):typeof entry.tags==="string"?parsePhraseTags(entry.tags):[]
         })): []
@@ -277,7 +277,7 @@
       const entries=Array.isArray(savedDictionary?.entries)?savedDictionary.entries.filter(entry=>entry&&typeof entry==="object").map((entry,index)=>{
         const correct=typeof entry.correct==="string"?entry.correct.trim().normalize("NFC").slice(0,80):"";
         return {
-          id:typeof entry.id==="string"&&entry.id?entry.id:`spelling-${Date.now()}-${index}`,
+          id:typeof entry.id==="string"&&entry.id?entry.id:`spelling-legacy-${index}`,
           correct
         };
       }).filter(entry=>{
@@ -377,6 +377,7 @@
     const colorFor = index => palette[index % palette.length];
     const safeColor = (value,fallback) => /^#[0-9a-f]{6}$/i.test(value || "") ? value : fallback;
     function normalizeNovel(novel) {
+      const projectId=novel.id||"legacy";
       const characterFieldDefinitions=[];
       const fieldDefinitionByLabel=new Map();
       const addFieldDefinition=(label,id)=>{
@@ -384,7 +385,7 @@
         if(!cleanLabel)return null;
         const key=cleanLabel.toLocaleLowerCase();
         if(fieldDefinitionByLabel.has(key))return fieldDefinitionByLabel.get(key);
-        const fieldId=typeof id==="string"&&id?id:`character-field-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+        const fieldId=typeof id==="string"&&id?id:`character-field-legacy-${encodeURIComponent(key)}`;
         const definition={id:fieldId,label:cleanLabel};
         characterFieldDefinitions.push(definition);
         fieldDefinitionByLabel.set(key,definition);
@@ -426,27 +427,27 @@
       })) : [];
       const rawMaps = Array.isArray(novel.characterMaps) ? novel.characterMaps : null;
       const characterMaps = rawMaps?.length ? rawMaps.map((map,index) => ({
-        id:map.id || `map-${Date.now()}-${index}`,
+        id:map.id || `map-legacy-${index}`,
         name:map.name || `แผนผัง ${index+1}`,
         description:map.description || "",
         positions:map.positions && typeof map.positions === "object" ? map.positions : {},
-        edges:Array.isArray(map.edges) ? map.edges.filter(edge => edge && edge.from && edge.to && edge.from !== edge.to).map(edge => ({
-          id:edge.id || `edge-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+        edges:Array.isArray(map.edges) ? map.edges.filter(edge => edge && edge.from && edge.to && edge.from !== edge.to).map((edge,edgeIndex) => ({
+          id:edge.id || `edge-legacy-${index}-${edgeIndex}`,
           from:edge.from, to:edge.to, label:edge.label || "", details:edge.details || "",
           curve:edge.curve && Number.isFinite(edge.curve.x) && Number.isFinite(edge.curve.y)
             ? {x:edge.curve.x,y:edge.curve.y}
             : null
         })) : []
-      })) : [makeCharacterMap("แผนผังหลัก","แผนผังความสัมพันธ์ของตัวละคร",characters.filter(person=>person.parent).map(person=>({
+      })) : [{id:`map-${projectId}-main`,name:"แผนผังหลัก",description:"แผนผังความสัมพันธ์ของตัวละคร",positions:{},edges:characters.filter(person=>person.parent).map(person=>({
         id:`edge-${person.id}`, from:person.parent, to:person.id, label:person.relation || "", details:""
-      })))];
+      }))}];
       if (!rawMaps?.length) characters.forEach(person => {
         if (person.position) characterMaps[0].positions[person.id] = { ...person.position };
       });
       return {
         ...makeNovel(novel.title || "นิยายไม่มีชื่อ"),
         ...novel,
-        id:novel.id || `novel-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+        id:projectId,
         tagline:typeof novel.tagline==="string"?novel.tagline:"",
         world:"",
         era:"",
@@ -461,7 +462,7 @@
           ...emptyTreatment(),
           ...(novel.treatment || {}),
           episodes:Array.isArray(novel.treatment?.episodes) ? novel.treatment.episodes.map((episode,index)=>({
-            id:episode.id||`treatment-${Date.now()}-${index}`,
+            id:episode.id||`treatment-legacy-${index}`,
             title:episode.title||"",
             timeSpan:episode.timeSpan||"",
             details:episode.details||"",
@@ -469,11 +470,11 @@
           })) : [],
           timelines:Array.isArray(novel.treatment?.timelines)&&novel.treatment.timelines.length
             ? novel.treatment.timelines.map((timeline,index)=>({
-              id:timeline.id||`timeline-${Date.now()}-${index}`,
+              id:timeline.id||`timeline-legacy-${index}`,
               name:timeline.name||`ไทม์ไลน์ ${index+1}`,
               events:Array.isArray(timeline.events)?timeline.events.map((item,eventIndex)=>({
                 ...item,
-                id:item.id||`event-${timeline.id||index}-${eventIndex}`,
+                id:item.id||`event-${timeline.id||`timeline-legacy-${index}`}-${eventIndex}`,
                 date:item.date||"",
                 era:typeof item.era==="string"&&item.era?item.era:(typeof timeline.era?.name==="string"?timeline.era.name:""),
                 when:item.when||"",
@@ -487,7 +488,7 @@
               })):[] 
             }))
             : [{
-              id:`timeline-${novel.id||Date.now()}-main`,
+              id:`timeline-${projectId}-main`,
               name:"ไทม์ไลน์หลัก",
               events:Array.isArray(novel.treatment?.timeline)?novel.treatment.timeline.map((item,eventIndex)=>({
                 ...item,
@@ -504,11 +505,11 @@
                   : item.treatmentEpisodeId?[item.treatmentEpisodeId]:[]
               })):[]
             }],
-          activeTimelineId:novel.treatment?.timelines?.some(timeline=>timeline.id===novel.treatment?.activeTimelineId)
+          activeTimelineId:novel.treatment?.activeTimelineId&&novel.treatment?.timelines?.some((timeline,index)=>(timeline.id||`timeline-legacy-${index}`)===novel.treatment.activeTimelineId)
             ? novel.treatment.activeTimelineId
-            : (novel.treatment?.timelines?.[0]?.id||`timeline-${novel.id||Date.now()}-main`)
+            : (novel.treatment?.timelines?.[0]?.id||(novel.treatment?.timelines?.length?"timeline-legacy-0":`timeline-${projectId}-main`))
         },
-        maps:normalizeMaps(novel.maps),
+        maps:normalizeMaps(novel.maps,projectId),
         cartographer:novel.cartographer?.version===1?novel.cartographer:null,
         checklist:novel.checklist && Array.isArray(novel.checklist.items) ? novel.checklist : emptyChecklist(),
         chapters:Array.isArray(novel.chapters) ? novel.chapters : [],
@@ -662,6 +663,7 @@
     let authGeneration = 0;
     let cloudWorkspaceLoaded = false;
     let lastCloudWorkspace = null;
+    let pendingCloudWrite = null;
     let cloudProjectMetadataRecovered=false;
     let pendingDeleteAction = null;
     let pendingChapterWordDiscardAction = null;
@@ -2090,6 +2092,16 @@
     function cloneWorkspaceSnapshot(value) {
       return JSON.parse(JSON.stringify(value));
     }
+    function sameWorkspaceValue(left,right) {
+      if(left===right)return true;
+      if(!left||!right||typeof left!=="object"||typeof right!=="object")return false;
+      if(Array.isArray(left)!==Array.isArray(right))return false;
+      if(Array.isArray(left)&&left.length!==right.length)return false;
+      const keys=Object.keys(left);
+      return keys.length===Object.keys(right).length&&keys.every(key=>
+        Object.prototype.hasOwnProperty.call(right,key)&&sameWorkspaceValue(left[key],right[key])
+      );
+    }
     function mergeConcurrentWorkspaces(base, local, remote) {
       const baseProjects=new Map((base?.projects||[]).map(project=>[project.id,project]));
       const localProjects=new Map(local.projects.map(project=>[project.id,project]));
@@ -2102,8 +2114,8 @@
         const baseProject=baseProjects.get(id)||null;
         const localProject=localProjects.get(id)||null;
         const remoteProject=remoteProjects.get(id)||null;
-        const localChanged=JSON.stringify(localProject)!==JSON.stringify(baseProject);
-        const remoteChanged=JSON.stringify(remoteProject)!==JSON.stringify(baseProject);
+        const localChanged=!sameWorkspaceValue(localProject,baseProject);
+        const remoteChanged=!sameWorkspaceValue(remoteProject,baseProject);
         if(!localChanged&&!remoteChanged){
           if(baseProject)mergedProjects.push(baseProject);
           return;
@@ -2125,11 +2137,11 @@
         ]);
         fields.delete("sectionVersions");
         const conflictingFields=[...fields].some(field=>
-          JSON.stringify(localProject?.[field])!==JSON.stringify(baseProject?.[field])&&
-          JSON.stringify(remoteProject?.[field])!==JSON.stringify(baseProject?.[field])&&
-          JSON.stringify(localProject?.[field])!==JSON.stringify(remoteProject?.[field])
+          !sameWorkspaceValue(localProject?.[field],baseProject?.[field])&&
+          !sameWorkspaceValue(remoteProject?.[field],baseProject?.[field])&&
+          !sameWorkspaceValue(localProject?.[field],remoteProject?.[field])
         );
-        if(localChanged&&remoteChanged&&JSON.stringify(localProject)!==JSON.stringify(remoteProject)&&
+        if(localChanged&&remoteChanged&&!sameWorkspaceValue(localProject,remoteProject)&&
           (sameSectionChangedOnBoth||conflictingFields)){
           if(localProject)mergedProjects.push(localProject);
           if(remoteProject){
@@ -2153,12 +2165,14 @@
           const baseValue=baseProject?.[field];
           const localValue=localProject[field];
           const remoteValue=remoteProject[field];
-          const localFieldChanged=JSON.stringify(localValue)!==JSON.stringify(baseValue);
-          const remoteFieldChanged=JSON.stringify(remoteValue)!==JSON.stringify(baseValue);
+          const localFieldChanged=!sameWorkspaceValue(localValue,baseValue);
+          const remoteFieldChanged=!sameWorkspaceValue(remoteValue,baseValue);
           const chosenValue=localFieldChanged?localValue:remoteFieldChanged?remoteValue:baseValue;
           if(chosenValue!==undefined)mergedProject[field]=chosenValue;
         });
-        mergedProject.sectionVersions={...baseVersions,...remoteVersions,...localVersions};
+        if(Object.keys(baseVersions).length||Object.keys(remoteVersions).length||Object.keys(localVersions).length){
+          mergedProject.sectionVersions={...baseVersions,...remoteVersions,...localVersions};
+        }
         remoteChangedSections.forEach(section=>{
           if(!localChangedSections.has(section))mergedProject.sectionVersions[section]=remoteVersions[section];
         });
@@ -2182,8 +2196,8 @@
           const baseChat=baseById.get(chatId)||null;
           const localChat=localById.get(chatId)||null;
           const remoteChat=remoteById.get(chatId)||null;
-          const localChanged=JSON.stringify(localChat)!==JSON.stringify(baseChat);
-          const remoteChanged=JSON.stringify(remoteChat)!==JSON.stringify(baseChat);
+          const localChanged=!sameWorkspaceValue(localChat,baseChat);
+          const remoteChanged=!sameWorkspaceValue(remoteChat,baseChat);
           const chosen=localChanged?localChat:remoteChat;
           if(chosen)chats.push(chosen);
         });
@@ -2218,7 +2232,7 @@
     function applyCloudWorkspace(value) {
       const page=document.querySelector(".page.active")?.id||"library";
       const currentProjectId=data?.id||null;
-      const cloudWorkspace=normalizeMonolithicWorkspace(value);
+      const cloudWorkspace=cloneWorkspaceSnapshot(value);
       workspace.projects=cloudWorkspace.projects;
       workspace.activeProjectId=cloudWorkspace.activeProjectId;
       workspace.assistantChats=cloudWorkspace.assistantChats;
@@ -2457,22 +2471,22 @@
       if(!localStorage.getItem(LEGACY_CACHE_OWNER_KEY))localStorage.setItem(LEGACY_CACHE_OWNER_KEY,user.uid);
       lastCloudWorkspace=cloneWorkspaceSnapshot(remoteWorkspace);
       if(stopWorkspaceListener)stopWorkspaceListener();
-      stopWorkspaceListener=firebaseDatabaseApi.onValue(rootReference,async snapshot=>{
+      stopWorkspaceListener=firebaseDatabaseApi.onValue(rootReference,snapshot=>{
         if(generation!==authGeneration||authenticatedUser?.uid!==user.uid||!snapshot.exists())return;
         try{
           const nextWorkspace=normalizeMonolithicWorkspace(snapshot.val());
           const localWorkspace=workspaceSnapshot();
-          const remoteJson=JSON.stringify(nextWorkspace);
-          if(remoteJson===JSON.stringify(lastCloudWorkspace))return;
-          if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
-            await flushLocalWorkspaceChanges();
+          if(sameWorkspaceValue(nextWorkspace,lastCloudWorkspace)||
+            (pendingCloudWrite?.generation===generation&&sameWorkspaceValue(nextWorkspace,pendingCloudWrite.snapshot)))return;
+          if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
+            cacheWorkspaceLocally();
             const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,nextWorkspace);
             lastCloudWorkspace=cloneWorkspaceSnapshot(nextWorkspace);
             applyCloudWorkspace(merged.workspace);
             if(merged.conflicts){
               $("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
               save(0);
-            }else if(JSON.stringify(merged.workspace)!==remoteJson){
+            }else if(!sameWorkspaceValue(merged.workspace,nextWorkspace)){
               save(0);
             }
           }else{
@@ -2559,12 +2573,12 @@
         }
         const remoteWorkspace=normalizeMonolithicWorkspace(saved.val());
         let localWorkspace=workspaceSnapshot();
-        if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
+        if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
           await flushLocalWorkspaceChanges();
           localWorkspace=workspaceSnapshot();
         }
         let workspaceToSave=remoteWorkspace;
-        if(JSON.stringify(localWorkspace)!==JSON.stringify(lastCloudWorkspace)){
+        if(!sameWorkspaceValue(localWorkspace,lastCloudWorkspace)){
           const merged=mergeConcurrentWorkspaces(lastCloudWorkspace,localWorkspace,remoteWorkspace);
           workspaceToSave=merged.workspace;
           if(merged.conflicts)$("#save-label").textContent="พบการแก้ไขพร้อมกัน—เก็บสำเนาไว้แล้ว";
@@ -2703,11 +2717,23 @@
       if(!user||!firebaseDatabaseApi)return Promise.resolve();
       cloudWriteQueue=cloudWriteQueue.then(async()=>{
         if(authenticatedUser?.uid!==user.uid)return;
-        const snapshot=workspaceSnapshot();
-        await firebaseDatabaseApi.set(workspaceRootReference(user),snapshot);
-        if(authenticatedUser?.uid===user.uid){
-          lastCloudWorkspace=cloneWorkspaceSnapshot(snapshot);
+        const snapshot=cloneWorkspaceSnapshot(workspaceSnapshot());
+        const generation=authGeneration;
+        const previousCloud=lastCloudWorkspace;
+        const write={generation,snapshot:normalizeMonolithicWorkspace(snapshot)};
+        if(sameWorkspaceValue(write.snapshot,previousCloud)){
           $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
+          return;
+        }
+        pendingCloudWrite=write;
+        try{
+          await firebaseDatabaseApi.set(workspaceRootReference(user),snapshot);
+          if(authenticatedUser?.uid===user.uid&&generation===authGeneration){
+            if(lastCloudWorkspace===previousCloud)lastCloudWorkspace=write.snapshot;
+            $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
+          }
+        }finally{
+          if(pendingCloudWrite===write)pendingCloudWrite=null;
         }
       }).catch(error=>{
         reportCloudError(error);
