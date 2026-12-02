@@ -2224,6 +2224,7 @@
       };
     }
     function cacheWorkspaceLocally() {
+      if(authenticatedUser && !cloudWorkspaceLoaded)return;
       try{
         const snapshot=workspaceSnapshot();
         const cacheKey=authenticatedUser?ACCOUNT_CACHE_PREFIX+authenticatedUser.uid:STORAGE_KEY;
@@ -2418,17 +2419,86 @@
         assistantChats:sanitizeAssistantChats(workspaceValue.assistantChats)
       };
     }
+    // Only names enter this view. Keep them outside the editable workspace and its save queue.
+    let dismissLibraryPreview = null;
+    function chooseLibraryEntry(user, projects) {
+      return new Promise(resolve => {
+        const preview = document.createElement("main");
+        preview.className = "content";
+        const heading = document.createElement("h1");
+        heading.textContent = "นิยายของฉัน";
+        const account = document.createElement("p");
+        account.className = "subtitle";
+        account.textContent = user.email || user.displayName || "";
+        const grid = document.createElement("div");
+        grid.className = "novel-grid";
+        const finish = id => {
+          preview.remove();
+          dismissLibraryPreview = null;
+          resolve(id);
+        };
+        for (const project of projects) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "novel-card";
+          card.textContent = project.title || "นิยายไม่มีชื่อ";
+          card.onclick = () => finish(project.id);
+          grid.append(card);
+        }
+        const library = document.createElement("button");
+        library.type = "button";
+        library.className = "button";
+        library.textContent = "เปิดเครื่องมือคลังนิยาย";
+        library.onclick = () => finish(null);
+        preview.append(heading, account, grid, library);
+        document.body.append(preview);
+        dismissLibraryPreview = () => finish(null);
+        $("#auth-gate").hidden = true;
+        preview.scrollIntoView();
+        (grid.firstElementChild || library).focus();
+      });
+    }
+    function libraryListing(projects) {
+      return projects.map(({id,title}) => ({id,title:title || "นิยายไม่มีชื่อ"}));
+    }
+    function workspaceWithListing(snapshot) {
+      if (!snapshot.projects.length) return snapshot;
+      return {...snapshot, libraryListing:{version:1, entries:libraryListing(snapshot.projects)}};
+    }
     async function loadSignedInWorkspace(user,generation) {
       cloudProjectMetadataRecovered=false;
       const rootReference=workspaceRootReference(user);
-      const indexSnapshot=await firebaseDatabaseApi.get(workspaceIndexReference(user));
+      const current = () => generation === authGeneration && authenticatedUser?.uid === user.uid;
+      // Read one small node on modern accounts. Older clients replace the root and
+      // automatically invalidate this listing, so the fallback can recover their format.
+      const listing = (await firebaseDatabaseApi.get(firebaseDatabaseApi.child(rootReference,"libraryListing"))).val();
+      if (!current()) return;
+      let requestedId = null;
+      async function offerProjects(projects) {
+        if (!projects.length || !current()) return;
+        document.body.classList.add("auth-required");
+        $(".app").style.display = "none";
+        try {
+          requestedId = await chooseLibraryEntry(user, projects);
+        } finally {
+          if (current()) $(".app").style.removeProperty("display");
+        }
+        if (current()) updateAuthGate("กำลังเปิดพื้นที่ทำงาน...");
+      }
+      const hasListing = listing?.version === 1 && Array.isArray(listing.entries)
+        && listing.entries.every(entry => entry && typeof entry.id === "string" && typeof entry.title === "string");
+      if (hasListing) await offerProjects(listing.entries);
+      if (!current()) return;
+      const indexSnapshot = hasListing ? null : await firebaseDatabaseApi.get(workspaceIndexReference(user));
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       let remoteWorkspace;
       let migratedSplitWorkspace=false;
-      if(indexSnapshot.exists()){
+      if(indexSnapshot?.exists()){
         // Older split workspaces can still need the original local recovery data.
         loadWorkspace();
         const remoteIndex=await normalizeCloudWorkspaceIndex(user,indexSnapshot.val());
+        await offerProjects(remoteIndex.projects);
+        if (!current()) return;
         const projects=[];
         for(const summary of remoteIndex.projects){
           projects.push(await materializeSplitProject(user,summary));
@@ -2447,6 +2517,36 @@
         };
         migratedSplitWorkspace=true;
       }else{
+        if (!hasListing) {
+          // Existing monolithic accounts can have very large maps but no listing yet.
+          // Fetch only project keys and labels to build the first screen on a new device.
+          try {
+            const projectsRef = firebaseDatabaseApi.child(rootReference, "projects");
+            const url = new URL(projectsRef.toString());
+            url.pathname += ".json";
+            url.searchParams.set("shallow", "true");
+            url.searchParams.set("auth", await user.getIdToken());
+            const response = await fetch(url, {cache:"no-store", referrerPolicy:"no-referrer"});
+            if (response.ok && current()) {
+              const keys = Object.keys(await response.json() || {});
+              const entries = [];
+              for (let offset = 0; offset < keys.length && current(); offset += 8) {
+                const batch = await Promise.all(keys.slice(offset,offset+8).map(async key => {
+                  const project = firebaseDatabaseApi.child(projectsRef,key);
+                  const [id,title] = await Promise.all(["id","title"].map(field =>
+                    firebaseDatabaseApi.get(firebaseDatabaseApi.child(project,field)).then(snapshot => snapshot.val())
+                  ));
+                  return {id:id || key,title};
+                }));
+                entries.push(...batch);
+              }
+              await offerProjects(entries);
+            }
+          } catch {
+            // A blocked REST request must not prevent the existing SDK recovery path.
+          }
+          if (!current()) return;
+        }
         const rootSnapshot=await firebaseDatabaseApi.get(rootReference);
         if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
         const rootValue=rootSnapshot.exists()?rootSnapshot.val():null;
@@ -2457,26 +2557,26 @@
         }else{
           const localWorkspace=await materializeCachedWorkspace(user,loadWorkspaceForAccount(user.uid));
           remoteWorkspace=normalizeMonolithicWorkspace(localWorkspace);
-          await firebaseDatabaseApi.set(rootReference,{
+          await firebaseDatabaseApi.set(rootReference,workspaceWithListing({
             projects:remoteWorkspace.projects,
             activeProjectId:remoteWorkspace.activeProjectId,
             assistantChats:remoteWorkspace.assistantChats
-          });
+          }));
         }
       }
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       if(migratedSplitWorkspace){
-        await firebaseDatabaseApi.set(rootReference,{
+        await firebaseDatabaseApi.set(rootReference,workspaceWithListing({
           projects:remoteWorkspace.projects,
           activeProjectId:remoteWorkspace.activeProjectId,
           assistantChats:remoteWorkspace.assistantChats
-        });
+        }));
       }
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       cloudWorkspaceLoaded=true;
       applyCloudWorkspace(remoteWorkspace);
       if(!localStorage.getItem(LEGACY_CACHE_OWNER_KEY))localStorage.setItem(LEGACY_CACHE_OWNER_KEY,user.uid);
-      lastCloudWorkspace=cloneWorkspaceSnapshot(remoteWorkspace);
+      lastCloudWorkspace=remoteWorkspace;
       if(stopWorkspaceListener)stopWorkspaceListener();
       stopWorkspaceListener=firebaseDatabaseApi.onValue(rootReference,snapshot=>{
         if(generation!==authGeneration||authenticatedUser?.uid!==user.uid||!snapshot.exists())return;
@@ -2510,11 +2610,16 @@
       updateChapterWordDriveButton();
       document.body.classList.remove("auth-required");
       $("#auth-gate").hidden=true;
+      if(requestedId && workspace.projects.some(project => project.id === requestedId)) await openNovel(requestedId);
       if(document.querySelector(".page.active")?.id==="chapters")void renderChapterWordArchive();
     }
     async function handleAuthStateChange(user) {
       const generation=++authGeneration;
+      dismissLibraryPreview?.();
+      $(".app").style.removeProperty("display");
       if(authenticatedUser?.uid!==user?.uid){
+        clearTimeout(saveTimer);
+        saveTimer=null;
         clearTimeout(cloudSaveTimer);
         cloudSaveTimer=null;
         cloudWorkspaceLoaded=false;
@@ -2553,6 +2658,12 @@
       updateChapterWordDriveButton();
       updateAuthGate("กำลังโหลดข้อมูลของบัญชี...");
       try{
+        if(!firebaseDatabase){
+          const api=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
+          if(generation!==authGeneration)return;
+          firebaseDatabaseApi=api;
+          firebaseDatabase=api.getDatabase(firebaseAuth.app);
+        }
         await loadSignedInWorkspace(user,generation);
         if(generation===authGeneration&&authenticatedUser?.uid===user.uid){
           void restoreChapterWordDriveAccess(user,generation);
@@ -2609,16 +2720,13 @@
         return;
       }
       try{
-        const [appApi,authApi,databaseApi]=await Promise.all([
+        const [appApi,authApi]=await Promise.all([
           import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
-          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js")
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js")
         ]);
         firebaseAuthApi=authApi;
-        firebaseDatabaseApi=databaseApi;
         const app=appApi.initializeApp(config);
         firebaseAuth=authApi.getAuth(app);
-        firebaseDatabase=databaseApi.getDatabase(app);
         await authApi.setPersistence(firebaseAuth,authApi.browserLocalPersistence);
         const provider=new authApi.GoogleAuthProvider();
         provider.setCustomParameters({prompt:"select_account"});
@@ -2676,7 +2784,7 @@
           document.body.classList.add("auth-required");
           updateAuthGate("กำลังบันทึกข้อมูลก่อนออกจากระบบ...");
           try{
-              await flushPendingWorkspaceSave();
+            if(cloudWorkspaceLoaded)await flushPendingWorkspaceSave();
             await cloudWriteQueue;
             await authApi.signOut(firebaseAuth);
           }catch(error){
@@ -2721,7 +2829,7 @@
     }
     function queueCloudWorkspaceSave() {
       const user=authenticatedUser;
-      if(!user||!firebaseDatabaseApi)return Promise.resolve();
+      if(!user||!firebaseDatabaseApi||!cloudWorkspaceLoaded)return Promise.resolve();
       cloudWriteQueue=cloudWriteQueue.then(async()=>{
         if(authenticatedUser?.uid!==user.uid)return;
         const snapshot=cloneWorkspaceSnapshot(workspaceSnapshot());
@@ -2734,7 +2842,7 @@
         }
         pendingCloudWrite=write;
         try{
-          await firebaseDatabaseApi.set(workspaceRootReference(user),snapshot);
+          await firebaseDatabaseApi.set(workspaceRootReference(user),workspaceWithListing(snapshot));
           if(authenticatedUser?.uid===user.uid&&generation===authGeneration){
             if(lastCloudWorkspace===previousCloud)lastCloudWorkspace=write.snapshot;
             $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
@@ -2749,6 +2857,7 @@
     }
     const CLOUD_SAVE_IDLE_MS=15000;
     function scheduleWorkspaceSave(delay=250) {
+      if(authenticatedUser && !cloudWorkspaceLoaded)return;
       clearTimeout(saveTimer);
       saveTimer=window.setTimeout(()=>{
         saveTimer=null;
@@ -2782,6 +2891,7 @@
       scheduleWorkspaceSave(delay);
     }
     function save(delay=250) {
+      if(authenticatedUser && !cloudWorkspaceLoaded)return;
       if(data){
         const index=workspace.projects.findIndex(project=>project.id===data.id);
         if(index>=0)workspace.projects[index]=data;
@@ -3402,7 +3512,7 @@
       const selectedProject=workspace.projects.find(project => project.id === id);
       if(!selectedProject)return;
       const generation=++openNovelGeneration;
-      if(data&&data.id!==id){
+      if(data?.storageSchema===2&&data.id!==id){
         const previousIndex=workspace.projects.findIndex(project=>project.id===data.id);
         if(previousIndex>=0)workspace.projects[previousIndex]=summarizeProject(data);
         loadedSectionsFor(data.id).clear();
