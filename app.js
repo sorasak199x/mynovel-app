@@ -2366,7 +2366,7 @@
       await firebaseDatabaseApi.set(workspaceIndexReference(user),index);
       return normalizeWorkspaceIndex(index);
     }
-    async function materializeSplitProject(user,summary) {
+    async function materializeSplitProject(user,summary,cachedSections) {
       const project=normalizeNovel(summary);
       const sections=await Promise.all(Object.keys(PROJECT_SECTIONS).map(async section=>{
         const remoteRevision=Number(summary.sectionVersions?.[section]||0);
@@ -2376,7 +2376,8 @@
         if(localRecord&&Number(localRecord.revision||0)>remoteRevision){
           return localRecord.value;
         }
-        const snapshot=await firebaseDatabaseApi.get(projectSectionReference(user,project.id,section));
+        const cached=cachedSections?.child(section);
+        const snapshot=cached?.exists()?cached:await firebaseDatabaseApi.get(projectSectionReference(user,project.id,section));
         if(snapshot.exists())return normalizeProjectSection(summary,section,snapshot.val());
         if(localRecord)return localRecord.value;
         const legacy=pendingLegacyProjectPayloads.get(legacyProjectKey(project.id,user.uid))||
@@ -2419,89 +2420,41 @@
         assistantChats:sanitizeAssistantChats(workspaceValue.assistantChats)
       };
     }
-    // Only names enter this view. Keep them outside the editable workspace and its save queue.
-    let dismissLibraryPreview = null;
-    function chooseLibraryEntry(user, projects) {
-      return new Promise(resolve => {
-        const preview = document.createElement("main");
-        preview.className = "content";
-        const heading = document.createElement("h1");
-        heading.textContent = "นิยายของฉัน";
-        const account = document.createElement("p");
-        account.className = "subtitle";
-        account.textContent = user.email || user.displayName || "";
-        const grid = document.createElement("div");
-        grid.className = "novel-grid";
-        const finish = id => {
-          preview.remove();
-          dismissLibraryPreview = null;
-          resolve(id);
-        };
-        for (const project of projects) {
-          const card = document.createElement("button");
-          card.type = "button";
-          card.className = "novel-card";
-          card.textContent = project.title || "นิยายไม่มีชื่อ";
-          card.onclick = () => finish(project.id);
-          grid.append(card);
-        }
-        const library = document.createElement("button");
-        library.type = "button";
-        library.className = "button";
-        library.textContent = "เปิดเครื่องมือคลังนิยาย";
-        library.onclick = () => finish(null);
-        preview.append(heading, account, grid, library);
-        document.body.append(preview);
-        dismissLibraryPreview = () => finish(null);
-        $("#auth-gate").hidden = true;
-        preview.scrollIntoView();
-        (grid.firstElementChild || library).focus();
-      });
+    function libraryCardCacheKey(uid) {
+      return ACCOUNT_CACHE_PREFIX + uid + ":library-cards";
     }
-    function libraryListing(projects) {
-      return projects.map(({id,title}) => ({id,title:title || "นิยายไม่มีชื่อ"}));
+    function setLibraryLoading(loading) {
+      $("#library .heading-actions").inert = loading;
+      $("#library-calendar").inert = loading;
+      $("#novel-grid").setAttribute("aria-busy", String(loading));
     }
-    function workspaceWithListing(snapshot) {
-      if (!snapshot.projects.length) return snapshot;
-      return {...snapshot, libraryListing:{version:1, entries:libraryListing(snapshot.projects)}};
+    function showLibraryWhileLoading() {
+      setLibraryLoading(true);
+      showPage("library");
+      $("#auth-gate").hidden = true;
+      document.body.classList.remove("auth-required");
+      $("#save-label").textContent = "กำลังโหลดคลังนิยาย…";
     }
     async function loadSignedInWorkspace(user,generation) {
       cloudProjectMetadataRecovered=false;
       const rootReference=workspaceRootReference(user);
-      const current = () => generation === authGeneration && authenticatedUser?.uid === user.uid;
-      // Read one small node on modern accounts. Older clients replace the root and
-      // automatically invalidate this listing, so the fallback can recover their format.
-      const listing = (await firebaseDatabaseApi.get(firebaseDatabaseApi.child(rootReference,"libraryListing"))).val();
-      if (!current()) return;
-      let requestedId = null;
-      async function offerProjects(projects) {
-        if (!projects.length || !current()) return;
-        document.body.classList.add("auth-required");
-        $(".app").style.display = "none";
-        try {
-          requestedId = await chooseLibraryEntry(user, projects);
-        } finally {
-          if (current()) $(".app").style.removeProperty("display");
-        }
-        if (current()) updateAuthGate("กำลังเปิดพื้นที่ทำงาน...");
-      }
-      const hasListing = listing?.version === 1 && Array.isArray(listing.entries)
-        && listing.entries.every(entry => entry && typeof entry.id === "string" && typeof entry.title === "string");
-      if (hasListing) await offerProjects(listing.entries);
-      if (!current()) return;
-      const indexSnapshot = hasListing ? null : await firebaseDatabaseApi.get(workspaceIndexReference(user));
+      const rootSnapshot=await firebaseDatabaseApi.get(rootReference);
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
+      const indexSnapshot=rootSnapshot.child("index");
       let remoteWorkspace;
       let migratedSplitWorkspace=false;
-      if(indexSnapshot?.exists()){
+      if(indexSnapshot.exists()){
         // Older split workspaces can still need the original local recovery data.
         loadWorkspace();
-        const remoteIndex=await normalizeCloudWorkspaceIndex(user,indexSnapshot.val());
-        await offerProjects(remoteIndex.projects);
-        if (!current()) return;
+        const rawIndex=indexSnapshot.val();
+        const remoteIndex=await normalizeCloudWorkspaceIndex(user,rawIndex);
+        if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
         const projects=[];
+        const retained=rawIndex?.schemaVersion===2 && Array.isArray(rawIndex.projects) &&
+          rawIndex.projects.length>0 && !rawIndex.projects.some(hasLegacyProjectContent);
         for(const summary of remoteIndex.projects){
-          projects.push(await materializeSplitProject(user,summary));
+          const sections=retained?rootSnapshot.child("content/"+firebaseSafeKey(summary.id)):null;
+          projects.push(await materializeSplitProject(user,summary,sections));
         }
         const localCache=loadWorkspaceForAccount(user.uid);
         const remoteIds=new Set(projects.map(project=>project.id));
@@ -2517,38 +2470,6 @@
         };
         migratedSplitWorkspace=true;
       }else{
-        if (!hasListing) {
-          // Existing monolithic accounts can have very large maps but no listing yet.
-          // Fetch only project keys and labels to build the first screen on a new device.
-          try {
-            const projectsRef = firebaseDatabaseApi.child(rootReference, "projects");
-            const url = new URL(projectsRef.toString());
-            url.pathname += ".json";
-            url.searchParams.set("shallow", "true");
-            url.searchParams.set("auth", await user.getIdToken());
-            const response = await fetch(url, {cache:"no-store", referrerPolicy:"no-referrer"});
-            if (response.ok && current()) {
-              const keys = Object.keys(await response.json() || {});
-              const entries = [];
-              for (let offset = 0; offset < keys.length && current(); offset += 8) {
-                const batch = await Promise.all(keys.slice(offset,offset+8).map(async key => {
-                  const project = firebaseDatabaseApi.child(projectsRef,key);
-                  const [id,title] = await Promise.all(["id","title"].map(field =>
-                    firebaseDatabaseApi.get(firebaseDatabaseApi.child(project,field)).then(snapshot => snapshot.val())
-                  ));
-                  return {id:id || key,title};
-                }));
-                entries.push(...batch);
-              }
-              await offerProjects(entries);
-            }
-          } catch {
-            // A blocked REST request must not prevent the existing SDK recovery path.
-          }
-          if (!current()) return;
-        }
-        const rootSnapshot=await firebaseDatabaseApi.get(rootReference);
-        if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
         const rootValue=rootSnapshot.exists()?rootSnapshot.val():null;
         if(rootValue&&typeof rootValue==="object"&&!Array.isArray(rootValue)&&rootValue.projects!==undefined){
           remoteWorkspace=normalizeMonolithicWorkspace(rootValue);
@@ -2556,24 +2477,26 @@
           throw new Error("พบข้อมูลคลาวด์ที่ไม่รู้จักรูปแบบ จึงยังไม่เขียนทับข้อมูลเดิม");
         }else{
           const localWorkspace=await materializeCachedWorkspace(user,loadWorkspaceForAccount(user.uid));
+          if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
           remoteWorkspace=normalizeMonolithicWorkspace(localWorkspace);
-          await firebaseDatabaseApi.set(rootReference,workspaceWithListing({
+          await firebaseDatabaseApi.set(rootReference,{
             projects:remoteWorkspace.projects,
             activeProjectId:remoteWorkspace.activeProjectId,
             assistantChats:remoteWorkspace.assistantChats
-          }));
+          });
         }
       }
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       if(migratedSplitWorkspace){
-        await firebaseDatabaseApi.set(rootReference,workspaceWithListing({
+        await firebaseDatabaseApi.set(rootReference,{
           projects:remoteWorkspace.projects,
           activeProjectId:remoteWorkspace.activeProjectId,
           assistantChats:remoteWorkspace.assistantChats
-        }));
+        });
       }
       if(generation!==authGeneration||authenticatedUser?.uid!==user.uid)return;
       cloudWorkspaceLoaded=true;
+      setLibraryLoading(false);
       applyCloudWorkspace(remoteWorkspace);
       if(!localStorage.getItem(LEGACY_CACHE_OWNER_KEY))localStorage.setItem(LEGACY_CACHE_OWNER_KEY,user.uid);
       lastCloudWorkspace=remoteWorkspace;
@@ -2610,13 +2533,11 @@
       updateChapterWordDriveButton();
       document.body.classList.remove("auth-required");
       $("#auth-gate").hidden=true;
-      if(requestedId && workspace.projects.some(project => project.id === requestedId)) await openNovel(requestedId);
       if(document.querySelector(".page.active")?.id==="chapters")void renderChapterWordArchive();
     }
     async function handleAuthStateChange(user) {
       const generation=++authGeneration;
-      dismissLibraryPreview?.();
-      $(".app").style.removeProperty("display");
+      setLibraryLoading(false);
       if(authenticatedUser?.uid!==user?.uid){
         clearTimeout(saveTimer);
         saveTimer=null;
@@ -2656,7 +2577,7 @@
       $("#account-avatar").textContent=accountName.slice(0,1).toUpperCase();
       $("#signout-button").hidden=false;
       updateChapterWordDriveButton();
-      updateAuthGate("กำลังโหลดข้อมูลของบัญชี...");
+      if(!cloudWorkspaceLoaded)showLibraryWhileLoading();
       try{
         if(!firebaseDatabase){
           const api=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
@@ -2842,7 +2763,7 @@
         }
         pendingCloudWrite=write;
         try{
-          await firebaseDatabaseApi.set(workspaceRootReference(user),workspaceWithListing(snapshot));
+          await firebaseDatabaseApi.set(workspaceRootReference(user),snapshot);
           if(authenticatedUser?.uid===user.uid&&generation===authGeneration){
             if(lastCloudWorkspace===previousCloud)lastCloudWorkspace=write.snapshot;
             $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
@@ -3265,17 +3186,32 @@
       });
     }
     function renderLibrary() {
-      $("#novel-grid").innerHTML = workspace.projects.length ? workspace.projects.map(project => `
+      const loading=Boolean(authenticatedUser && !cloudWorkspaceLoaded);
+      let cards=workspace.projects;
+      if(authenticatedUser){
+        const key=libraryCardCacheKey(authenticatedUser.uid);
+        if(loading){
+          cards=[];
+          try{
+            const saved=JSON.parse(localStorage.getItem(key));
+            if(Array.isArray(saved))cards=saved.filter(card=>card && typeof card.id==="string" && typeof card.title==="string");
+          }catch{}
+        }else{
+          const summary=cards.map(({id,title,genre,characters,characterCount})=>({id,title,genre,characterCount:characterCount??characters?.length??0}));
+          try{localStorage.setItem(key,JSON.stringify(summary));}catch{}
+        }
+      }
+      $("#novel-grid").innerHTML = cards.length ? cards.map(project => `
         <article class="novel-card">
-          <button type="button" class="novel-open-button" data-open-novel="${escapeHTML(project.id)}">
+          <button type="button" class="novel-open-button" data-open-novel="${escapeHTML(project.id)}" ${loading?"disabled":""}>
             <span class="novel-card-top"><span><span class="novel-title">${escapeHTML(project.title || "นิยายไม่มีชื่อ")}</span><span class="novel-genre">${escapeHTML(project.genre || "ยังไม่ได้ระบุแนวเรื่อง")}</span></span><span class="novel-cover">${escapeHTML((project.title || "น").slice(0,1))}</span></span>
-            <span class="novel-meta"><span>${escapeHTML(checklistStatus(project))}</span><span>${project.characterCount??project.characters?.length??0} ตัวละคร</span></span>
+            <span class="novel-meta"><span>${loading?"กำลังโหลด…":escapeHTML(checklistStatus(project))}</span><span>${Number(project.characterCount??project.characters?.length)||0} ตัวละคร</span></span>
           </button>
-          <details class="novel-options">
+          ${loading?"":`<details class="novel-options">
             <summary aria-label="ตัวเลือกเพิ่มเติมสำหรับ ${escapeHTML(project.title || "นิยายไม่มีชื่อ")}" title="ตัวเลือกเพิ่มเติม">⋯</summary>
             <div class="novel-options-menu">${project.syncConflictBackups?.length?`<button type="button" data-download-sync-backup="${escapeHTML(project.id)}">ดาวน์โหลดข้อมูลที่ซิงก์ขัดกัน</button>`:""}<button type="button" data-delete-novel="${escapeHTML(project.id)}">ลบนิยายถาวร</button></div>
-          </details>
-        </article>`).join("") : `<div class="library-empty"><strong>ยังไม่มีนิยายในพื้นที่ทำงาน</strong>สร้างนิยายเรื่องแรกเพื่อเริ่มวางโครงเรื่องและเก็บไอเดีย</div>`;
+          </details>`}
+        </article>`).join("") : loading ? `<div class="library-empty" role="status">กำลังโหลดรายชื่อนิยาย…</div>` : `<div class="library-empty"><strong>ยังไม่มีนิยายในพื้นที่ทำงาน</strong>สร้างนิยายเรื่องแรกเพื่อเริ่มวางโครงเรื่องและเก็บไอเดีย</div>`;
       $("#novel-grid").querySelectorAll("[data-open-novel]").forEach(card => card.addEventListener("click", () => openNovel(card.dataset.openNovel)));
       $("#novel-grid").querySelectorAll("[data-download-sync-backup]").forEach(button=>button.onclick=()=>{
         const project=workspace.projects.find(item=>item.id===button.dataset.downloadSyncBackup);
