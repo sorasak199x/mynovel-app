@@ -10,6 +10,36 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js" crossorigin>
   <script src="firebase-config.js" defer></script>
   <script src="app.js?v=map-layers-1" defer></script>
+  <script>
+    (() => {
+      const key="fable.appearance.theme";
+      const themes={original:"#202321",midnight:"#161e30",amber:"#2a201d"};
+      function apply(value){
+        const theme=Object.hasOwn(themes,value)?value:"original";
+        if(theme==="original")delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme=theme;
+        document.querySelector('meta[name="theme-color"]').content=themes[theme];
+        return theme;
+      }
+      let selected=apply("original");
+      try { selected=apply(localStorage.getItem(key)); } catch {}
+      document.addEventListener("DOMContentLoaded",()=>{
+        const dialog=document.getElementById("appearance-dialog");
+        const options=dialog.querySelectorAll('input[name="appearance-theme"]');
+        const sync=()=>options.forEach(option=>option.checked=option.value===selected);
+        sync();
+        document.getElementById("appearance-open").onclick=()=>dialog.showModal();
+        dialog.addEventListener("change",event=>{
+          if(event.target.name!=="appearance-theme")return;
+          selected=apply(event.target.value);
+          try { localStorage.setItem(key,selected); } catch {}
+        });
+        window.addEventListener("storage",event=>{
+          if(event.key===key||event.key===null){selected=apply(event.newValue);sync()}
+        });
+      });
+    })();
+  </script>
   <title>Fable — พื้นที่เขียนนิยาย</title>
   <style>
     :root {
@@ -1251,6 +1281,29 @@
     #atlas-dialog[open] .atlas-options button:nth-child(2) {background-position:center 75%}
     .atlas-options button:hover,.atlas-options button:focus-visible {outline:2px solid #ddbc78}
     .atlas-options strong {font-size:19px}
+  
+    :root[data-theme="midnight"] {
+      --bg:#161e30; --sidebar:#101729; --panel:#202b42; --panel-soft:#2a3750;
+      --line:#43546d; --text:#e7effc; --muted:#adbad0; --accent:#9dd7ec; --accent-ink:#142637;
+    }
+    :root[data-theme="amber"] {
+      --bg:#2a201d; --sidebar:#211918; --panel:#382b26; --panel-soft:#46352d;
+      --line:#645046; --text:#f7e9da; --muted:#c5b1a2; --accent:#e9b67c; --accent-ink:#332215;
+    }
+    :root[data-theme] :is(.auth-card,dialog,.assistant-history-sidebar,.writing-tip,.custom-select-menu) {background-color:var(--panel);border-color:var(--line)}
+    :root[data-theme] :is(.field input,.field select,.custom-select-trigger,.field textarea,.button,.account-drive-connect,.assistant-compose textarea) {background-color:var(--panel-soft);color:var(--text);border-color:var(--line)}
+    :root[data-theme] .chapter-editor .chapter-page-input {background-color:transparent}
+    :root[data-theme] :is(.button.primary,.google-signin) {background:var(--accent);color:var(--accent-ink)}
+    :root[data-theme] .nav button:is(:hover,.active) {background:var(--panel-soft);color:var(--accent)}
+    :root[data-theme] :is(.sidebar,.topbar) {border-color:var(--line)}
+    #appearance-dialog {padding:22px;background:var(--panel);border-color:var(--line)}
+    #appearance-dialog h2 {margin:0 0 12px}
+    #appearance-dialog fieldset {margin:0 0 16px;padding:0;border:0}
+    #appearance-dialog legend {margin-bottom:8px;color:var(--muted)}
+    .theme-option {display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+    .theme-option:has(:checked) {border-color:var(--accent)}
+    .theme-option input {accent-color:var(--accent)}
+    .theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
   </style>
 </head>
 <body class="auth-required">
@@ -1263,6 +1316,7 @@
       <div class="workspace-label">พื้นที่ทำงาน</div>
       <nav class="nav" aria-label="เมนูพื้นที่ทำงาน">
         <button class="active" id="library-link" data-action="library"><span class="nav-icon">▤</span><span class="nav-text">นิยายของฉัน</span></button>
+        <button type="button" id="appearance-open" aria-label="ตั้งค่า" title="ตั้งค่า" aria-haspopup="dialog" aria-controls="appearance-dialog"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">ตั้งค่า</span></button>
       </nav>
       <div class="nav-label" id="project-nav-label" hidden>เครื่องมือในนิยาย</div>
       <nav class="nav nested" id="project-nav" aria-label="เครื่องมือในนิยาย" hidden>
@@ -1738,5 +1792,16 @@
       <a class="auth-setup-hint" id="auth-setup-hint" href="FIREBASE_SETUP.md" hidden>ดูขั้นตอนตั้งค่า Firebase</a>
     </section>
   </div>
+  <dialog id="appearance-dialog" aria-labelledby="appearance-title">
+    <form method="dialog">
+      <h2 id="appearance-title">ตั้งค่า</h2>
+      <fieldset><legend>ธีมของเว็บไซต์</legend>
+        <label class="theme-option"><input type="radio" name="appearance-theme" value="original">สวนมอส · ธีมเดิม<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#202321;--sample-accent:#c4d2a0"></span></label>
+        <label class="theme-option"><input type="radio" name="appearance-theme" value="midnight">หอสมุดเที่ยงคืน<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#161e30;--sample-accent:#9dd7ec"></span></label>
+        <label class="theme-option"><input type="radio" name="appearance-theme" value="amber">แสงตะเกียง<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#2a201d;--sample-accent:#e9b67c"></span></label>
+      </fieldset>
+      <button class="button" type="submit">ปิด</button>
+    </form>
+  </dialog>
 </body>
 </html>
