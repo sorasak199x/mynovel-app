@@ -523,6 +523,7 @@ function draw(g=ctx,screen=true,view){
   for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
 // Committed stroke and route points are immutable, so history shares their geometry.
 function snapshot(w=current()){
+  if(w.fableWorldRef)return {id:w.id,title:w.title,fableWorldRef:w.fableWorldRef};
   const copy={...w,lines:w.lines.slice(),pins:w.pins.map(pin=>({...pin}))};
   if(w.strokes)copy.strokes=w.strokes.slice();
   return copy;
@@ -583,8 +584,20 @@ if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   if(stamp(pic.getContext("2d"),i,22,22,44)){pic.style.cssText="display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";b.prepend(pic)}else b.prepend(glyph+" ");
   pal.append(b);
 })}
-function openWorld(id){$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];zoom=1;ox=oy=0;for(const image of artworkImages(current()))requestImage(image);rebuild();refresh()}
-window.loadCartographer=(state,onSave)=>{releaseScene(gesture?.preview?.scene);gesture=null;commit=onSave;atlas=state?.worlds?.length?structuredClone(state.worlds):[world("โลกใบแรก","continent")];for(const w of atlas){w.paint=w.paint||{};w.pins=w.pins||[];w.lines=w.lines||[]}openWorld(atlas.some(w=>w.id===state?.active)?state.active:atlas[0].id);toolbar()};
+function openWorld(id){worldRequest++;$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];zoom=1;ox=oy=0;for(const image of artworkImages(current()))requestImage(image);rebuild();refresh()}
+let fetchWorld,worldRequest=0;
+async function prepareWorld(id){
+  const maps=atlas,request=++worldRequest,index=maps.findIndex(w=>w.id===id),entry=maps[index];
+  if(!entry?.fableWorldRef)return Boolean(entry);
+  try{
+    const value=await fetchWorld(entry.fableWorldRef);
+    if(maps!==atlas||request!==worldRequest||gesture)return false;
+    if(value?.id!==id)throw new Error("รหัสแผนที่ไม่ตรงกับรายการ");
+    maps[index]={...value,paint:value.paint||{},pins:value.pins||[],lines:value.lines||[]};
+    return true;
+  }catch(error){$("status").textContent=error.message;return false;}
+}
+window.loadCartographer=(state,onSave,loader)=>{fetchWorld=loader;worldRequest++;releaseScene(gesture?.preview?.scene);gesture=null;commit=onSave;atlas=state?.worlds?.length?structuredClone(state.worlds):[world("โลกใบแรก","continent")];for(const w of atlas){w.paint=w.paint||{};w.pins=w.pins||[];w.lines=w.lines||[]}openWorld(atlas.some(w=>w.id===state?.active)?state.active:atlas[0].id);toolbar()};
 function coordinates(e){const r=canvas.getBoundingClientRect();const fit=screenFit();return [((e.clientX-r.left)*canvas.width/r.width-fit.x)/fit.scale,((e.clientY-r.top)*canvas.height/r.height-fit.y)/fit.scale]}
 function point(e){
   const fit=screenFit(), [x,y]=coordinates(e);
@@ -760,7 +773,7 @@ function end(e){
 }canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;canvas.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
 for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{const before=snapshot(),target=k==="title"?current():current().pins.find(p=>p.id===selected);if(target){const old=target[k];target[k]=$(k).value.trim()||(["name","title"].includes(k)?old:"");finish(before,old!==target[k]);refresh()}};
 $("remove").onclick=()=>{let before=snapshot();current().pins=current().pins.filter(p=>p.id!==selected);finish(before,before.pins.length!==current().pins.length)};
-$("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=e=>{openWorld(e.target.value);persist()};
+$("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=async e=>{const id=e.target.value;e.target.value=active;if(await prepareWorld(id)){openWorld(id);persist()}};
 function clampView(){
   ox=Math.max(W*(.75-zoom),Math.min(W*.25,ox));
   oy=Math.max(H*(.75-zoom),Math.min(H*.25,oy));
@@ -808,12 +821,15 @@ $("deleteWorld").onclick=()=>{
   dialog.showModal();
 };
 $("cancelDeleteWorld").onclick=()=>$("deleteWorldDialog").close();
-$("deleteWorldForm").onsubmit=event=>{
+$("deleteWorldForm").onsubmit=async event=>{
   event.preventDefault();
   const dialog=$("deleteWorldDialog"),id=dialog.dataset.worldId;
   if(!dialog.open||active!==id||gesture)return;
   const index=atlas.findIndex(map=>map.id===id);
   if(index<0)return;
+  const next=atlas[index+1]||atlas[index-1];
+  if(next && !await prepareWorld(next.id))return;
+  if(active!==id||!dialog.open||gesture)return;
   atlas.splice(index,1);
   if(!atlas.length)atlas.push(world("โลกใหม่","water"));
   openWorld(atlas[Math.min(index,atlas.length-1)].id);
