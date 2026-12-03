@@ -17,6 +17,31 @@
 }
 .variants{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-basis:100%}.variants button{display:flex;align-items:center;gap:4px}.variants .biome-preview{width:54px;height:42px;background:transparent;cursor:inherit}.variants label{margin:0}
 </style>
+<link rel="stylesheet" href="appearance-palettes.css">
+<script>
+  (() => {
+    const root = document.documentElement;
+    const key = "fable.appearance.theme";
+    function apply(theme) {
+      if (theme && theme !== "original") root.dataset.theme = theme;
+      else delete root.dataset.theme;
+    }
+    if (window.parent !== window) {
+      try {
+        const parentRoot = window.parent.document.documentElement;
+        const sync = () => apply(parentRoot.dataset.theme);
+        sync();
+        new MutationObserver(sync).observe(parentRoot, { attributes: true, attributeFilter: ["data-theme"] });
+        return;
+      } catch {}
+    }
+    try { apply(localStorage.getItem(key)); } catch {}
+    window.addEventListener("storage", event => {
+      if (event.key === key || event.key === null) apply(event.newValue);
+    });
+  })();
+</script>
+<body class="map-interface">
 <header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="deleteWorld" type="button" disabled>ลบแผนที่</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
 <main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage"><canvas id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas></div><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
 <aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
