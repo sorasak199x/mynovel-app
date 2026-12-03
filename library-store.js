@@ -1,0 +1,337 @@
+let libraryStore=null;
+function catalogData(raw) {
+  if(raw?.version!==3)throw new Error("ดัชนีคลังนิยายไม่ถูกต้อง");
+  const projects=normalizeProjectRecords(raw.projects);
+  const ids=new Set();
+  for(const p of projects){
+    if(ids.has(p.id)||typeof p.title!=="string"||!p.parts ||
+      Object.keys(PROJECT_SECTIONS).some(k=>k!=="chapters" && typeof p.parts[k]!=="string")){
+      throw new Error("ข้อมูลในดัชนีนิยายไม่ครบ กรุณาตรวจข้อมูลก่อนบันทึก");
+    }
+    ids.add(p.id);
+  }
+  return {version:3,projects,activeProjectId:raw.activeProjectId||null,assistantChats:raw.assistantChats||{}};
+}
+// A save first writes immutable payloads, then atomically switches the small catalog.
+class LibraryStore {
+  constructor(user){
+    this.uid=user.uid;
+    this.root=firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspaceV3`);
+    this.index=firebaseDatabaseApi.child(this.root,"catalog");
+    this.rows=new WeakMap();
+    this.values=new Map();
+    this.pending=new Map();
+    this.chatRefs={};
+    this.reading=new Map();
+    this.base=catalogData({version:3});
+    this.queue=Promise.resolve();
+  }
+  current(){return libraryStore===this && authenticatedUser?.uid===this.uid}
+  enqueue(work){
+    const result=this.queue.then(()=>this.current()?work():undefined);
+    this.queue=result.catch(()=>{});
+    return result;
+  }
+  token(value,prior){
+    const text=JSON.stringify(value);
+    if(prior && this.values.get(prior)===text)return prior;
+    const key=crypto.randomUUID();
+    this.values.set(key,text);
+    this.pending.set(key,text);
+    return key;
+  }
+  async read(key){
+    if(!this.values.has(key)){
+      if(!this.reading.has(key)){
+        const fetchValue=async()=>{
+          const cached=window.indexedDB?await readLocalProjectSection("v3-record",key,this.uid).catch(()=>null):null;
+          let text=cached?.value;
+          if(typeof text!=="string"){
+            const result=await firebaseDatabaseApi.get(firebaseDatabaseApi.child(this.root,"records/"+key));
+            if(!result.exists())throw new Error("โหลดข้อมูลนิยายส่วนนี้ไม่ได้ กรุณาลองใหม่");
+            text=result.val().join("");
+            if(window.indexedDB)void writeLocalProjectSection("v3-record",key,text,this.uid).catch(()=>{});
+          }
+          this.values.set(key,text);
+        };
+        this.reading.set(key,fetchValue().finally(()=>this.reading.delete(key)));
+      }
+      await this.reading.get(key);
+    }
+    return JSON.parse(this.values.get(key));
+  }
+  packProject(p){
+    let state=this.rows.get(p);
+    if(!state){
+      state={entry:{id:p.id},loaded:new Set(Object.keys(PROJECT_SECTIONS))};
+      this.rows.set(p,state);
+    }
+    const old=state.entry,row={...old,id:p.id,title:p.title,genre:p.genre||"",parts:{...old.parts}};
+    for(const section of state.loaded){
+      if(section==="chapters"){
+        const earlier=new Map((old.chapters||[]).map(c=>[c.id,c.ref]));
+        row.chapters=p.chapters.map(c=>({id:c.id,title:c.title||"",ref:this.token(c,earlier.get(c.id))}));
+      }else{
+        let value=projectSectionPayload(p,section);
+        if(section==="overview"){
+          value={...p};
+          for(const keys of Object.values(PROJECT_SECTIONS))for(const field of keys)delete value[field];
+          for(const field of ["id","title","genre","storageSchema","sectionVersions","checklistStatus","chapterIndex","characterCount"])delete value[field];
+          value.checklist=p.checklist;
+          row.checklistStatus=projectChecklistStatus({...p,checklistStatus:undefined});
+        }
+        if(section==="characters")row.characterCount=p.characters?.length||0;
+        if(section==="maps" && value.cartographer){
+          const before=new Map((state.atlasRefs||[]).map(w=>[w.id,w.ref]));
+          const worlds=value.cartographer.worlds.map(w=>({id:w.id,title:w.title,ref:w.fableWorldRef && before.get(w.id)===w.fableWorldRef?w.fableWorldRef:this.token(w,before.get(w.id))}));
+          state.atlasRefs=worlds;
+          row.worlds=worlds;
+          row.activeWorld=value.cartographer.active||null;
+          const {worlds:unusedWorlds,active:unusedActive,...metadata}=value.cartographer;
+          value={...value,cartographer:metadata};
+        }
+        if(section==="maps"&&!value.cartographer){delete row.worlds;delete row.activeWorld;}
+        row.parts[section]=this.token(value,old.parts?.[section]);
+      }
+    }
+    state.entry=row;
+    return row;
+  }
+  packChats(values,prior){
+    const refs={...prior};
+    for(const [id,state] of Object.entries(values||{})){
+      const key=firebaseSafeKey(id);
+      refs[key]=this.token(state,refs[key]);
+    }
+    this.chatRefs=refs;
+    return refs;
+  }
+  async loadChat(id){
+    const ref=this.chatRefs[firebaseSafeKey(id)];
+    if(ref && !Object.hasOwn(workspace.assistantChats,id)){
+      const chat=await this.read(ref);
+      if(this.current() && ref===this.chatRefs[firebaseSafeKey(id)])workspace.assistantChats[id]=chat;
+    }
+  }
+  pack(){
+    return {version:3,projects:workspace.projects.map(p=>this.packProject(p)),activeProjectId:workspace.activeProjectId,assistantChats:this.packChats(workspace.assistantChats,this.chatRefs)};
+  }
+  project(row){
+    const p={id:row.id,title:row.title,genre:row.genre||"",checklistStatus:row.checklistStatus,characterCount:row.characterCount||0,
+      chapterIndex:(row.chapters||[]).map(({id,title})=>({id,title}))};
+    this.rows.set(p,{entry:row,loaded:new Set()});
+    return p;
+  }
+  async hydrate(p,sections){
+    const state=this.rows.get(p);
+    if(!state)return;
+    await Promise.all(sections.map(async section=>{
+      if(state.loaded.has(section))return;
+      let value;
+      if(section==="chapters"){
+        value={chapters:await Promise.all((state.entry.chapters||[]).map(c=>this.read(c.ref)))};
+      }else{
+        value=await this.read(state.entry.parts[section]);
+        if(section==="maps" && value.cartographer){
+          state.atlasRefs=state.entry.worlds||[];
+          value.cartographer.active=state.entry.activeWorld;
+          value.cartographer.worlds=state.atlasRefs.map(w=>({id:w.id,title:w.title,fableWorldRef:w.ref}));
+        }
+      }
+      if(!this.current()||state.loaded.has(section))return;
+      Object.assign(p,value);
+      if(section==="overview")delete p.checklistStatus;
+      if(section==="characters")delete p.characterCount;
+      state.loaded.add(section);
+    }));
+  }
+  release(p){
+    const i=workspace.projects.indexOf(p);
+    if(i<0)return;
+    workspace.projects[i]=this.project(this.packProject(p));
+    // Unpublished revisions are durable drafts; previously read values can be fetched again.
+    const keep=new Set(this.pending.keys());
+    for(const project of workspace.projects){
+      const state=this.rows.get(project);
+      if(state?.loaded.size)for(const key of this.references({projects:[state.entry]}))keep.add(key);
+    }
+    for(const key of Object.values(this.chatRefs))keep.add(key);
+    for(const key of this.values.keys())if(!keep.has(key))this.values.delete(key);
+  }
+  async full(p){
+    const row=this.packProject(p);
+    const copy=this.project(row);
+    await this.hydrate(copy,Object.keys(PROJECT_SECTIONS));
+    if(copy.cartographer)copy.cartographer.worlds=await Promise.all(copy.cartographer.worlds.map(w=>this.read(w.fableWorldRef)));
+    for(const field of ["characterCount","chapterIndex","checklistStatus"])delete copy[field];
+    return copy;
+  }
+  apply(value){
+    const prior=new Map(workspace.projects.map(p=>[p.id,p]));
+    workspace.projects=value.projects.map(row=>{
+      const p=prior.get(row.id);
+      return p && sameWorkspaceValue(this.rows.get(p)?.entry,row)?p:this.project(row);
+    });
+    workspace.activeProjectId=value.activeProjectId;
+    for(const id of Object.keys(workspace.assistantChats)){
+      const key=firebaseSafeKey(id);
+      if(value.assistantChats?.[key]!==this.chatRefs[key])delete workspace.assistantChats[id];
+    }
+    this.chatRefs={...value.assistantChats};
+    const page=document.querySelector(".page.active")?.id||"library";
+    data=workspace.projects.find(p=>p.id===data?.id)||null;
+    checkinProjectCache.clear();
+    showPage(data?page:"library");
+  }
+  merge(base,local,remote){
+    const old=new Map(base.projects.map(p=>[p.id,p]));
+    const result=new Map(remote.projects.map(p=>[p.id,p]));
+    const ids=new Set(local.projects.map(p=>p.id));
+    for(const [id,before] of old)if(!ids.has(id)){
+      if(result.has(id)&&!sameWorkspaceValue(result.get(id),before))throw new Error("นิยายที่กำลังลบถูกแก้ไขจากอุปกรณ์อื่น");
+      result.delete(id);
+    }
+    for(const row of local.projects){
+      if(sameWorkspaceValue(row,old.get(row.id)))continue;
+      const merged=mergeWorkspaceField(old.get(row.id),row,result.get(row.id));
+      if(merged===unresolvedEdit)throw new Error("มีการแก้ข้อมูลส่วนเดียวกันจากสองอุปกรณ์ กรุณาเก็บไฟล์สำรองก่อนโหลดใหม่");
+      result.set(row.id,merged);
+    }
+    const chats=mergeWorkspaceField(base.assistantChats||{},local.assistantChats||{},remote.assistantChats||{});
+    if(chats===unresolvedEdit)throw new Error("แชทถูกแก้ไขพร้อมกันจากสองอุปกรณ์");
+    return {version:3,projects:[...result.values()],assistantChats:chats,activeProjectId:base.activeProjectId===local.activeProjectId?remote.activeProjectId:local.activeProjectId};
+  }
+  async claimSlot(key){
+    if(!navigator.locks)return true;
+    return new Promise((resolve,reject)=>{
+      navigator.locks.request("fable-draft:"+this.uid+":"+key,{ifAvailable:true},lock=>{
+        if(!lock){resolve(false);return;}
+        return new Promise(release=>{this.releaseSlot=release;resolve(true);});
+      }).catch(reject);
+    });
+  }
+  async resumeSlot(){
+    let key=sessionStorage.getItem("fable-library-tab")||crypto.randomUUID();
+    if(!await this.claimSlot(key)){
+      key=crypto.randomUUID();await this.claimSlot(key);
+    }
+    this.tabKey=key;
+    sessionStorage.setItem("fable-library-tab",key);
+    if(!window.indexedDB)return null;
+    const own=await readLocalProjectSection("v3-draft",key,this.uid);
+    if(own?.value||!navigator.locks)return own?.value;
+    const db=await openProjectDataDatabase(),prefix=projectSectionKey("v3-draft","",this.uid);
+    const keys=await new Promise((resolve,reject)=>{
+      const req=db.transaction(PROJECT_DATA_STORE).objectStore(PROJECT_DATA_STORE)
+        .getAllKeys(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    for(const id of keys){
+      const other=id.slice(prefix.length);
+      if(other===key)continue;
+      const recovered=await navigator.locks.request("fable-draft:"+this.uid+":"+other,{ifAvailable:true},async lock=>{
+        if(!lock||!this.current())return null;
+        const draft=(await readLocalProjectSection("v3-draft",other,this.uid))?.value;
+        if(!draft)return null;
+        const tx=db.transaction(PROJECT_DATA_STORE,"readwrite"),table=tx.objectStore(PROJECT_DATA_STORE);
+        table.put({key:prefix+key,projectId:"v3-draft",section:key,value:draft});
+        table.delete(id);
+        await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+        return draft;
+      });
+      if(recovered)return recovered;
+    }
+    return null;
+  }
+  async draft(next=this.pack()){
+    if(!window.indexedDB)return;
+    const needed=this.references(next);
+    for(const key of this.pending.keys())if(!needed.has(key)){this.pending.delete(key);this.values.delete(key);}
+    await writeLocalProjectSection("v3-draft",this.tabKey,sameWorkspaceValue(next,this.base)?null:
+      {base:this.base,next,records:Object.fromEntries(this.pending)},this.uid);
+  }
+  references(manifest){
+    const keys=new Set(Object.values(manifest.assistantChats||{}));
+    for(const p of manifest.projects){
+      for(const ref of Object.values(p.parts||{}))keys.add(ref);
+      for(const item of p.chapters||[])keys.add(item.ref);
+      for(const item of p.worlds||[])keys.add(item.ref);
+    }
+    return keys;
+  }
+  error(error){
+    if(!this.current())return;
+    console.error("Library sync failed:",error);
+    $("#save-label").textContent="ยังไม่ซิงก์: "+error.message;
+  }
+  async uploadAll(entries){
+    let patch={},size=0;
+    const flush=async()=>{
+      if(!this.current())throw new Error("บัญชีเปลี่ยนระหว่างบันทึก");
+      if(size)await firebaseDatabaseApi.update(this.root,patch);
+      patch={};size=0;
+    };
+    for(const [key,text] of entries){
+      const blocks=this.blocks(text);
+      for(let i=0;i<blocks.length;i++){
+        patch["records/"+key+"/"+i]=blocks[i];
+        size+=blocks[i].length+64;
+        if(size>=512*1024)await flush();
+      }
+    }
+    await flush();
+  }
+  async publish(base,next){
+    const sameOrder=base.projects.length===next.projects.length &&
+      base.projects.every((p,i)=>p.id===next.projects[i].id);
+    if(sameOrder && base.activeProjectId===next.activeProjectId &&
+      sameWorkspaceValue(base.assistantChats,next.assistantChats)){
+      const changed=next.projects.map((row,i)=>sameWorkspaceValue(row,base.projects[i])?-1:i).filter(i=>i>=0);
+      if(changed.length===1){
+        const i=changed[0],before=base.projects[i],edited=next.projects[i];
+        const ref=firebaseDatabaseApi.child(this.index,"projects/"+i);
+        const result=await firebaseDatabaseApi.runTransaction(ref,current=>{
+          if(!this.current())return;
+          if(current===null)return null; // Let RTDB resolve its initially empty local cache.
+          if(current.id!==edited.id)return;
+          const row=mergeWorkspaceField(before,edited,current);
+          if(row===unresolvedEdit)throw new Error("ส่วนนี้ถูกแก้พร้อมกัน กรุณาเก็บสำเนาก่อนซิงก์อีกครั้ง");
+          return row;
+        },{applyLocally:false});
+        if(result.committed && result.snapshot.exists()){
+          const accepted={...next,projects:next.projects.slice()};
+          accepted.projects[i]=result.snapshot.val();
+          return accepted;
+        }
+        // A concurrent removal or reorder can move this ID. Retry by ID in the catalog.
+      }
+    }
+    const reply=await firebaseDatabaseApi.runTransaction(this.index,raw=>{
+      if(!this.current())return;
+      if(raw===null)return null;
+      return this.merge(base,next,catalogData(raw));
+    },{applyLocally:false});
+    if(!reply.committed||!reply.snapshot.exists())throw new Error("ยังบันทึกคลังนิยายไม่สำเร็จ กรุณาลองอีกครั้ง");
+    return catalogData(reply.snapshot.val());
+  }
+  async commit(){
+    const next=cloneWorkspaceSnapshot(this.pack()),base=this.base;
+    if(sameWorkspaceValue(next,base))return;
+    const needed=this.references(next);
+    const uploaded=[...this.pending].filter(([key])=>needed.has(key));
+    await this.draft(next);
+    await this.uploadAll(uploaded);
+    const accepted=await this.publish(base,next);
+    if(!this.current())return;
+    const current=this.pack(),merged=this.merge(next,current,accepted);
+    this.base=accepted;
+    for(const [key] of uploaded)this.pending.delete(key);
+    if(!sameWorkspaceValue(merged,current))this.apply(merged);
+    await this.draft(merged);
+    const live=this.references(accepted),remove={};
+    for(const key of this.references(base))if(!live.has(key)){remove["records/"+key]=null;this.values.delete(key);}
+    if(Object.keys(remove).length)await firebaseDatabaseApi.update(this.root,remove);
+    $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
+  }
+  blocks(text){return text.match(/[\s\S]{1,65536}/gu)||[""]}
+}
