@@ -116,9 +116,11 @@ const biomeAssets=[
   {name:"หน้าผา",variants:["หน้าผาหินชนวน","ผาหินเป็นชั้น"],width:82},
   {name:"ชายฝั่งตรง",variants:["โขดหินริมฝั่งแนวตรง","แนวคลื่นตรง"],width:66},
   {name:"ชายหาดตรง",variants:["หาดกรวดแนวตรง","หาดขอนไม้แนวตรง"],width:62},
-  {name:"แนวหาดทราย",variants:["ลากแนวหาดทราย"],width:64}
+  {name:"แนวหาดทราย",variants:["ลากแนวหาดทราย"],width:64},
+  {name:"คลื่นเกยหาด",variants:["ลากแนวคลื่นเกยหาด"],width:64}
 ];
-const BEACH=24;
+const BEACH=24,SURF=25;
+function isRibbon(kind){return kind===BEACH||kind===SURF}
 let beachSide=1;
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
@@ -139,7 +141,7 @@ const imagePaths=new Map([
 let oceanTile,toolbarFrame=null;
 function isStraightCoast(kind){return kind===22||kind===23}
 function assetSheet(kind){
-  if(kind===BEACH)return straightCoastSheet;
+  if(isRibbon(kind))return straightCoastSheet;
   if(isStraightCoast(kind))return straightCoastSheet;
   if(kind>=18)return detailSheet;
   if(kind===17)return meadowSheet;
@@ -368,8 +370,13 @@ function* buildTerrainScene(w,scene,originalMarks){
   for(const stroke of ordered){applyTerrainStroke(scene,stroke);yield}
 } 
 function applyTerrainStroke(scene,stroke){
-  if(stroke.mask)applyMask(scene,stroke);
-  else sampleBrush(stroke,{},mark=>addSceneMark(scene,mark));
+  if(stroke.mask){
+    applyMask(scene,stroke);
+    if(scene.surf.buckets.size)applyMask(scene.surf,stroke);
+    return;
+  }
+  const target=stroke.asset===SURF?scene.surf:scene;
+  sampleBrush(stroke,{},mark=>addSceneMark(target,mark));
 }
 function* buildRouteScene(w,scene){
   const lines=w.lines;
@@ -388,6 +395,7 @@ function createScene(){
   return {buckets:new Map(),cache:new Map()};
 }
 function releaseScene(scene){
+  if(scene?.surf)releaseScene(scene.surf);
   if(scene)for(const {layer} of scene.cache.values())layer.width=0;
   return null;
 }
@@ -509,8 +517,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
           tile.count=paintSceneTile(tile.context,x,y,bucket,ground,tile.count,deadline);
           tile.dirty=tile.count<(bucket?.ops.length||0);
         }
-        if(tile.layer.width!==side){tile.layer.width=tile.layer.height=side;tile.count=0;tile.dirty=true}
-      if(tile.dirty){complete=false;queueMapDraw()}
+        if(tile.dirty){complete=false;queueMapDraw()}
       }
       cache.set(key,tile);
       g.drawImage(tile.layer,x,y,TILE_SIZE,TILE_SIZE);
@@ -538,7 +545,7 @@ function artworkBounds(){
 function advanceScene(){
   if(!base.ready)return;
   if(!base.scene){
-    base.scene=createScene();
+    base.scene=createScene();base.scene.surf=createScene();
     base.routes=createScene();
     const w=current(),{scene,routes,marks}=base;
     base.build=(function*(){
@@ -571,7 +578,7 @@ new ResizeObserver(()=>{
   canvas.width=w;canvas.height=h;
   if(atlas)queueMapDraw();
 }).observe(canvas);
-function draw(g=ctx,screen=true,view){
+function draw(g=ctx,screen=true,view,dirty){
   if(screen&&openingImages){
     if(!base.ready||[...openingImages].some(image=>!image.complete))return;
     advanceScene();
@@ -586,6 +593,14 @@ function draw(g=ctx,screen=true,view){
       left:(-fit.x/fit.scale-ox)/zoom,top:(-fit.y/fit.scale-oy)/zoom,
       width:canvas.width/scale,height:canvas.height/scale
     };
+    if(dirty&&!base.loading&&!openingImages){
+      const tx=fit.x+fit.scale*ox,ty=fit.y+fit.scale*oy;
+      const left=Math.max(0,Math.floor(tx+dirty.left*scale)-2),top=Math.max(0,Math.floor(ty+dirty.top*scale)-2);
+      const right=Math.min(canvas.width,Math.ceil(tx+dirty.right*scale)+2),bottom=Math.min(canvas.height,Math.ceil(ty+dirty.bottom*scale)+2);
+      if(right<=left||bottom<=top){g.restore();return}
+      g.beginPath();g.rect(left,top,right-left,bottom-top);g.clip();
+      view={left:(left-tx)/scale,top:(top-ty)/scale,width:(right-left)/scale,height:(bottom-top)/scale};
+    }
     g.clearRect(0,0,canvas.width,canvas.height);
     g.translate(fit.x,fit.y);g.scale(fit.scale,fit.scale);
     g.translate(ox,oy);g.scale(zoom,zoom);
@@ -593,13 +608,17 @@ function draw(g=ctx,screen=true,view){
   if(!screen||!openingImages)advanceScene();
   const deadline=screen&&base.loading?performance.now()+5:Infinity;
   const terrainComplete=base.scene&&drawScene(g,base.scene,view,base.ground,deadline);
-  if(screen&&gesture?.stroke?.imageBrush)drawLive(g,gesture.stroke,view);
+  const liveBrush=screen&&gesture?.stroke?.imageBrush&&gesture.stroke;
+  if(liveBrush&&liveBrush.asset!==SURF)drawLive(g,liveBrush,view);
+  const surf=base.scene?.surf;
+  const surfComplete=!surf?.buckets.size||drawScene(g,surf,view,null,deadline);
+  if(liveBrush&&liveBrush.asset===SURF)drawLive(g,liveBrush,view);
   const routesComplete=base.routes&&drawScene(g,base.routes,view,null,deadline);
-  if(screen&&!base.build&&terrainComplete&&routesComplete){
+  if(screen&&!base.build&&terrainComplete&&surfComplete&&routesComplete){
     base.loading=false;
     if(openingImages){
       openingImages=null;
-      for(const scene of [base.scene,base.routes]){
+      for(const scene of [base.scene,base.scene.surf,base.routes]){
         while(scene.cache.size>scene.cacheLimit)scene.cache.delete(scene.cache.keys().next().value);
       }
       $("map-stage").setAttribute("aria-busy","false");
@@ -646,7 +665,7 @@ const brushGroups=[
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
   {name:"ทุ่งหญ้า",kinds:[7,17,19]},
-  {name:"ชายฝั่ง",kinds:[BEACH,5,6,22,23]},
+  {name:"ชายฝั่ง",kinds:[BEACH,SURF,5,6,22,23]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
 const brushScroll=new Map();
@@ -691,9 +710,9 @@ function biomePalette(pal){
       preview.width=96;preview.height=84;preview.className="biome-preview";
       preview.setAttribute("aria-hidden","true");
       const g=preview.getContext("2d");
-      g.translate(48,42);if(kind!==BEACH)orientStamp(g,Math.max(0,brushDirection));
-      if(kind===BEACH){
-        sampleBeach({width:28,points:[[-40,-7],[-18,0],[0,3],[18,1],[40,-8]]},{},mark=>drawBeach(g,mark));
+      g.translate(48,42);if(!isRibbon(kind))orientStamp(g,Math.max(0,brushDirection));
+      if(isRibbon(kind)){
+        sampleBeach({asset:kind,ribbon:kind===SURF?"surf":"sand",width:28,points:[[-40,-7],[-18,0],[0,3],[18,1],[40,-8]]},{},mark=>drawBeach(g,mark));
       }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:22,54);
       b.append(preview);choices.append(b);
     });
@@ -707,9 +726,9 @@ function biomePalette(pal){
     shuffle.title="สลับรูปแบบของแปรงที่เลือก";
     shuffle.setAttribute("aria-label",shuffle.title);controls.append(shuffle);
   }
-  if(assetKind===BEACH){
+  if(isRibbon(assetKind)){
     const flip=button("⇄ สลับฝั่ง",()=>{beachSide*=-1;toolbar()});
-    controls.append(flip,sizeControl(BEACH,"ความกว้างหาด"));
+    controls.append(flip,sizeControl(assetKind,assetKind===SURF?"ความกว้างคลื่น":"ความกว้างหาด"));
     $("hint").textContent="ลากตามแนวที่น้ำจรดฝั่ง · ทะเลอยู่ด้าน"+(beachSide===1?"ซ้าย":"ขวา")+"ของทิศที่ลาก";
   }else controls.append(directionControl(),sizeControl(assetKind,"ขนาดแปรง"));pal.append(controls);
 }
@@ -774,15 +793,15 @@ function sampleBeach(stroke,state,emit,live){
   for(let i=state.next;i<pts.length-1;i++){
     const a=pts[i],b=pts[i+1],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(!length){state.next=i+1;continue}
-    const mark={beach:true,a,b,width,length,side,offset:state.distance,
+    const mark={beach:true,ribbon:stroke.ribbon||"legacy",a,b,width,length,side,offset:state.distance,
       x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,n0:beachNormal(pts,i,side),n1:beachNormal(pts,i+1,side)};
     if(live&&i===pts.length-2){state.tail.push(mark);break}
     emit(mark);state.next=i+1;state.distance+=length;
   }
 }
-let beachTexture;
-function sandRibbon(){
-  if(beachTexture)return beachTexture;
+const beachTextures=new Map();
+function sandRibbon(layer){
+  if(beachTextures.has(layer))return beachTextures.get(layer);
   const tile=document.createElement("canvas");tile.width=256;tile.height=96;
   const c=tile.getContext("2d"),img=c.createImageData(256,96);
   for(let x=0;x<256;x++)for(let y=0;y<96;y++){
@@ -792,17 +811,26 @@ function sandRibbon(){
     if(d<0){color=[25,188,220];alpha=.48*Math.max(0,1+d/16)**2}
     if(Math.abs(d)<1.6&&Math.cos(phase*3)+grain>.12){color=[213,242,231];alpha=.56}
     if(d>=0)alpha*=Math.min(1,Math.max(0,(94-y+6*Math.sin(phase)+7*(grain-.5))/22));
+    if(layer==="sand"){
+      if(d<0)alpha=0;
+      else if(Math.abs(d)<1.6){color=[184+v,158+v,119+v];alpha=1}
+    }else if(layer==="surf"&&d>=0){
+      const foam=Math.abs(d)<1.6 && Math.cos(phase*3)+grain>.12;
+      alpha=foam ? .56 : 0;
+    }
     const pos=(y*256+x)*4;
     for(let k=0;k<3;k++)img.data[pos+k]=color[k];
     img.data[pos+3]=Math.round(255*alpha);
   }
-  c.putImageData(img,0,0);beachTexture=tile;return tile;
+  c.putImageData(img,0,0);beachTextures.set(layer,tile);return tile;
 }
 const ribbonPatterns=new WeakMap();
 function drawBeach(g,m){
   const {a,b,n0,n1,width,length,side}=m,dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length;
-  let pattern=ribbonPatterns.get(g);
-  if(!pattern){pattern=g.createPattern(sandRibbon(),"repeat-x");ribbonPatterns.set(g,pattern)}
+  let patterns=ribbonPatterns.get(g);
+  if(!patterns){patterns=new Map();ribbonPatterns.set(g,patterns)}
+  let pattern=patterns.get(m.ribbon);
+  if(!pattern){pattern=g.createPattern(sandRibbon(m.ribbon),"repeat-x");patterns.set(m.ribbon,pattern)}
   g.save();
   g.beginPath();
   const corner=(p,n,t,along,first)=>{
@@ -816,7 +844,7 @@ function drawBeach(g,m){
   g.fillStyle=pattern;g.fill();g.restore();
 }
 function sampleBrush(stroke,state,emit,live=false){
-  if(stroke.asset===BEACH)return sampleBeach(stroke,state,emit,live);
+  if(isRibbon(stroke.asset))return sampleBeach(stroke,state,emit,live);
   if(stroke.smooth)return sampleCurvedRoute(stroke,state,emit,live);
   const route=Boolean(stroke.kind),kind=stroke.asset;
   const width=stroke.stampWidth|| (route?(stroke.width||(stroke.kind==="river"?18:13)):biomeAssets[kind].width*(stroke.width/48)**.5);
@@ -907,12 +935,16 @@ function drawLive(g,stroke,view){
   drawScene(g,preview.scene,view);
   for(const mark of preview.state.tail||[])drawMark(g,mark);
 }
-let mapDrawFrame=null;
-function queueMapDraw(){
+let mapDrawFrame=null,fullFrame=false;
+function queueMapDraw(partial=false){
+  if(!partial)fullFrame=true;
   if(mapDrawFrame!==null)return;
   mapDrawFrame=requestAnimationFrame(()=>{
     mapDrawFrame=null;
-    if(atlas)draw();
+    const dirty=fullFrame?null:gesture?.dirty;
+    fullFrame=false;
+    if(gesture)gesture.dirty=null;
+    if(atlas)draw(ctx,true,undefined,dirty);
   });
 }
 function paint(x,y){
@@ -922,11 +954,23 @@ function paint(x,y){
     if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:brushSize()*16,asset:assetKind,variant:assetVariant,direction:brushDirection,seed:Math.floor(Math.random()*1000000)});
 
   }
-  if(gesture.stroke.asset===BEACH)gesture.stroke.beachSide??=beachSide;
+  if(isRibbon(gesture.stroke.asset)){
+    gesture.stroke.beachSide??=beachSide;
+    gesture.stroke.ribbon=gesture.stroke.asset===SURF?"surf":"sand";
+  }
   x=Math.round(x*4)/4;y=Math.round(y*4)/4;
   const points=gesture.stroke.points;
   const last=points[points.length-1];
-  if(!last||Math.hypot(x-last[0],y-last[1])>=2)points.push([x,y]);
+  if(last&&Math.hypot(x-last[0],y-last[1])<2)return;
+  if(gesture.stroke.imageBrush){
+    const pad=gesture.stroke.width*2+4;
+    const dirty=gesture.dirty??={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+    for(const [px,py] of [points.at(-2)||[x,y],last||[x,y],[x,y]]){
+      dirty.left=Math.min(dirty.left,px-pad);dirty.top=Math.min(dirty.top,py-pad);
+      dirty.right=Math.max(dirty.right,px+pad);dirty.bottom=Math.max(dirty.bottom,py+pad);
+    }
+  }
+  points.push([x,y]);
 }
 canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
 canvas.onpointermove=e=>{
@@ -949,7 +993,7 @@ canvas.onpointermove=e=>{
     }
   }else if(gesture.stroke)paint(x,y);
   gesture.last=[x,y];
-  queueMapDraw();
+  if(!gesture.stroke?.imageBrush||gesture.dirty)queueMapDraw(Boolean(gesture.stroke?.imageBrush));
 };
 function end(e){
   if(gesture?.id!==e.pointerId)return;
