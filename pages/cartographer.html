@@ -152,6 +152,7 @@ function assetSheet(kind){
   if(kind>=10)return wildSheet;
   return kind>=5?surfaceSheet:reliefSheet;
 }
+const missingArtwork=new WeakMap();
 function requestImage(image){
   if(image.getAttribute("src"))return;
   image.onload=()=>{
@@ -160,8 +161,10 @@ function requestImage(image){
     if(image!==ocean&&image!==markerArt){
       for(const scene of [base.scene,base.routes,gesture?.preview?.scene]){
         if(!scene)continue;
-        for(const {layer,context} of scene.cache.values())context.clearRect(0,0,layer.width,layer.height);
-        scene.cache.forEach(tile=>{tile.count=0;tile.dirty=true});
+        for(const tile of scene.cache.values()){
+          if(!missingArtwork.get(tile.context)?.has(image))continue;
+          restartTile(tile,tile.layer.width);
+        }
       }
     }
     if((image===markerArt&&mode==="pin")||(mode==="biome"&&brushGroups.find(group=>group.kinds.includes(assetKind)).kinds.some(kind=>assetSheet(kind)===image))){
@@ -371,7 +374,7 @@ function* buildTerrainScene(w,scene,originalMarks){
 } 
 function applyTerrainStroke(scene,stroke){
   if(stroke.mask){
-    applyMask(scene,stroke);
+    applyMask(scene,stroke,0,base.ground);
     if(scene.surf.buckets.size)applyMask(scene.surf,stroke);
     return;
   }
@@ -422,9 +425,9 @@ function addSceneMark(scene,mark){
 function addGroundDab(scene,x,y,r,color){
   indexFeature(scene,"ground",{x,y,r,color},r+2);
 }
-function applyMask(scene,stroke){
+function applyMask(scene,stroke,start=0,ground=null){
   const radius=stroke.width/2;
-  for(let i=0;i<stroke.points.length;i++){
+  for(let i=start;i<stroke.points.length;i++){
     const a=stroke.points[Math.max(0,i-1)],b=stroke.points[i];
     const padding=radius+2;
     const left=Math.floor((Math.min(a[0],b[0])-padding)/TILE_SIZE);
@@ -432,13 +435,27 @@ function applyMask(scene,stroke){
     const top=Math.floor((Math.min(a[1],b[1])-padding)/TILE_SIZE);
     const bottom=Math.floor((Math.max(a[1],b[1])+padding)/TILE_SIZE);
     const feature={a,b,width:stroke.width};
-    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
-      const key=col+","+row;
-      let bucket=scene.buckets.get(key);
-      if(!bucket){bucket={ops:[]};scene.buckets.set(key,bucket)}
-      bucket.ops.push({type:"mask",feature});
-      const tile=scene.cache.get(key);
-      if(tile)tile.dirty=true;
+    for(let row=top;row<=bottom;row++){
+      let first=left,last=right;
+      if(b[1]!==a[1]){
+        const t0=(row*TILE_SIZE-padding-a[1])/(b[1]-a[1]);
+        const t1=((row+1)*TILE_SIZE+padding-a[1])/(b[1]-a[1]);
+        const x0=a[0]+(b[0]-a[0])*Math.max(0,Math.min(1,t0));
+        const x1=a[0]+(b[0]-a[0])*Math.max(0,Math.min(1,t1));
+        first=Math.floor((Math.min(x0,x1)-padding)/TILE_SIZE);
+        last=Math.floor((Math.max(x0,x1)+padding)/TILE_SIZE);
+      }
+      for(let col=first;col<=last;col++){
+        const key=col+","+row;
+        let bucket=scene.buckets.get(key);
+        if(!bucket){
+          if(!ground||row<0||col<0||row*TILE_SIZE>=(base.continental?H:800)||col*TILE_SIZE>=(base.continental?W:1280))continue;
+          bucket={ops:[]};scene.buckets.set(key,bucket);
+        }
+        bucket.ops.push({type:"mask",feature});
+        const tile=scene.cache.get(key);
+        if(tile)tile.dirty=true;
+      }
     }
   }
 }
@@ -482,15 +499,21 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   g.restore();
   return i;
 }
+function restartTile(tile,side){
+  tile.previous??=tile.count?tile.layer:null;
+  const layer=document.createElement("canvas");layer.width=layer.height=side;
+  tile.layer=layer;tile.context=layer.getContext("2d");tile.count=0;tile.dirty=true;
+}
 function drawScene(g,scene,view,ground=null,deadline=Infinity){
   if(!ground&&!scene.buckets.size)return true;
   let painted=false;
   let complete=true;
   const cache=scene.cache;
-  const density=Math.min(1,Math.max(.125,2**Math.ceil(Math.log2(g.getTransform().a))));
+  const scale=g.getTransform().a;
+  const density=Math.min(1,Math.max(.125,2**Math.ceil(Math.log2(scale))));
   const side=Math.round(TILE_SIZE*density);
   const cacheLimit=Math.max(Math.ceil(MAX_CACHED_TILES/density**2),
-    (Math.ceil(view.width/TILE_SIZE)+1)*(Math.ceil(view.height/TILE_SIZE)+1));
+    (Math.ceil(g.canvas.width/(scale*TILE_SIZE))+1)*(Math.ceil(g.canvas.height/(scale*TILE_SIZE))+1));
   scene.cacheLimit=cacheLimit;
   if(!zoomSettleTimer){
     while(cache.size>cacheLimit)cache.delete(cache.keys().next().value);
@@ -520,6 +543,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
         const oldest=cache.keys().next().value;
         tile=cache.get(oldest);cache.delete(oldest);
         tile.context.clearRect(0,0,tile.layer.width,tile.layer.height);
+        missingArtwork.delete(tile.context);tile.previous=null;
         tile.count=0;tile.dirty=true;
       }else{
         const layer=document.createElement("canvas");
@@ -528,7 +552,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
       }
       if(tile.layer.width!==side&&(!zoomSettleTimer||deadline===Infinity)){
         if(!painted||performance.now()<deadline){
-          tile.layer.width=tile.layer.height=side;tile.count=0;tile.dirty=true;
+          restartTile(tile,side);
         }else{complete=false;queueMapDraw()}
       }
       if(tile.dirty){
@@ -540,7 +564,8 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
         if(tile.dirty){complete=false;queueMapDraw()}
       }
       cache.set(key,tile);
-      g.drawImage(tile.layer,x,y,TILE_SIZE,TILE_SIZE);
+      if(!tile.dirty)tile.previous=null;
+      g.drawImage(tile.previous||tile.layer,x,y,TILE_SIZE,TILE_SIZE);
     }
   }
   return complete;
@@ -598,6 +623,17 @@ new ResizeObserver(()=>{
   canvas.width=w;canvas.height=h;
   if(atlas)queueMapDraw();
 }).observe(canvas);
+function updateLiveErase(action){
+  if(!action?.stroke?.mask||!base.scene||base.build)return false;
+  const start=action.eraseScene===base.scene?action.erasedCount:0;
+  if(start<action.stroke.points.length){
+    applyMask(base.scene,action.stroke,start,base.ground);
+    applyMask(base.scene.surf,action.stroke,start);
+    applyMask(base.routes,action.stroke,start);
+  }
+  action.eraseScene=base.scene;action.erasedCount=action.stroke.points.length;
+  return true;
+}
 function draw(g=ctx,screen=true,view,dirty){
   if(screen&&openingImages){
     if(!base.ready||[...openingImages].some(image=>!image.complete))return;
@@ -626,6 +662,7 @@ function draw(g=ctx,screen=true,view,dirty){
     g.translate(ox,oy);g.scale(zoom,zoom);
   }
   if(!screen||!openingImages)advanceScene();
+  const indexedErase=liveErase&&updateLiveErase(gesture);
   const deadline=screen?performance.now()+6:Infinity;
   const terrainComplete=base.scene&&drawScene(g,base.scene,view,base.ground,deadline);
   const liveBrush=screen&&gesture?.stroke?.imageBrush&&gesture.stroke;
@@ -645,7 +682,7 @@ function draw(g=ctx,screen=true,view,dirty){
     }
   }
   if(screen&&gesture?.line)drawLive(g,gesture.line,view,deadline);
-  if(liveErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
+  if(liveErase&&!indexedErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
   if(screen){
     g.globalCompositeOperation="destination-over";
     g.fillStyle=oceanTile||"#079bb7";
@@ -971,6 +1008,14 @@ function sampleCurvedRoute(stroke,state,emit,live){
   if(tail.carry>1)stamp(tail,...end,Math.atan2(end[1]-state.mid[1],end[0]-state.mid[0]),output);
 }
 function drawMark(g,m){
+  if(!m.beach){
+    const sheet=m.route?routeDots:assetSheet(m.kind);
+    if(!sheet.naturalWidth){
+      let waiting=missingArtwork.get(g);
+      if(!waiting){waiting=new Set();missingArtwork.set(g,waiting)}
+      waiting.add(sheet);return;
+    }
+  }
   if(m.beach){drawBeach(g,m);return}
   if(!m.direction){drawMarkAt(g,m,m.x,m.y);return}
   g.save();g.translate(m.x,m.y);orientStamp(g,m.direction);
@@ -1018,7 +1063,7 @@ function paint(x,y){
   const last=points[points.length-1];
   const minStep=isRibbon(gesture.stroke.asset)?Math.max(2,Math.min(gesture.stroke.width*.08,1.5/(screenFit().scale*zoom))):2;
   if(last&&Math.hypot(x-last[0],y-last[1])<minStep)return;
-  if(gesture.stroke.imageBrush){
+  if(gesture.stroke.imageBrush||gesture.stroke.mask){
     const pad=gesture.stroke.width*2+4;
     const dirty=gesture.dirty??={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
     for(const [px,py] of [points.at(-2)||[x,y],last||[x,y],[x,y]]){
@@ -1049,7 +1094,7 @@ canvas.onpointermove=e=>{
     }
   }else if(gesture.stroke)paint(x,y);
   gesture.last=[x,y];
-  if(!gesture.stroke?.imageBrush||gesture.dirty)queueMapDraw(Boolean(gesture.stroke?.imageBrush));
+  if(!gesture.stroke||gesture.dirty)queueMapDraw(Boolean(gesture.stroke));
 };
 function end(e){
   if(gesture?.id!==e.pointerId)return;
@@ -1061,9 +1106,8 @@ function end(e){
   if(mapDrawFrame!==null){cancelAnimationFrame(mapDrawFrame);mapDrawFrame=null}
   if(completed.stroke){
     (current().strokes??=[]).push(completed.stroke);
-    if(base.scene&&!base.build){
+    if(base.scene&&!base.build&&!updateLiveErase(completed)){
       applyTerrainStroke(base.scene,completed.stroke);
-      if(completed.stroke.mask)applyMask(base.routes,completed.stroke);
     }
   }
   if(completed.line){
