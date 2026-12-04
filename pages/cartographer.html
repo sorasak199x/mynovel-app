@@ -397,11 +397,15 @@ function* buildRouteScene(w,scene){
 }
 const TILE_SIZE=256,MAX_CACHED_TILES=48;
 function createScene(){
-  return {buckets:new Map(),cache:new Map()};
+  return {buckets:new Map(),cache:new Map(),detailTiles:new Map(),detailPixels:0};
 }
 function releaseScene(scene){
   if(scene?.surf)releaseScene(scene.surf);
   if(scene)for(const {layer} of scene.cache.values())layer.width=0;
+  if(scene){
+    for(const {layer} of scene.detailTiles.values())layer.width=0;
+    scene.detailTiles.clear();scene.detailPixels=0;
+  }
   return null;
 }
 function indexFeature(scene,type,feature,padding,paddingY=padding){
@@ -520,6 +524,25 @@ function restartTile(tile,side){
   const layer=document.createElement("canvas");layer.width=layer.height=side;
   tile.layer=layer;tile.context=layer.getContext("2d");tile.count=0;tile.dirty=true;
 }
+// Preserve finished detail across zoom levels, up to 4 MiB of pixels per scene.
+function takeDetail(scene,key){
+  const detail=scene.detailTiles.get(key);
+  if(detail){
+    scene.detailTiles.delete(key);
+    scene.detailPixels-=detail.layer.width**2;
+  }
+  return detail;
+}
+function rememberDetail(scene,key,tile){
+  const old=scene.detailTiles.get(key);
+  if(old&&old.layer.width>=tile.layer.width&&old.count===tile.count)return;
+  if(old)takeDetail(scene,key).layer.width=0;
+  scene.detailTiles.set(key,{layer:tile.layer,count:tile.count});
+  scene.detailPixels+=tile.layer.width**2;
+  while(scene.detailPixels>1024*1024){
+    takeDetail(scene,scene.detailTiles.keys().next().value).layer.width=0;
+  }
+}
 function drawScene(g,scene,view,ground=null,deadline=Infinity){
   if(!ground&&!scene.buckets.size)return true;
   let painted=false;
@@ -566,6 +589,12 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
         layer.width=layer.height=side;
         tile={layer,context:layer.getContext("2d"),dirty:true,count:0};
       }
+      const saved=scene.detailTiles.get(key);
+      if(saved&&saved.layer.width===side&&(tile.layer.width!==side||tile.dirty)&&saved.count===bucket.ops.length){
+        takeDetail(scene,key);
+        tile.layer=saved.layer;tile.context=saved.layer.getContext("2d");
+        tile.count=saved.count;tile.dirty=false;tile.previous=null;
+      }
       if(tile.layer.width!==side&&(!zoomSettleTimer||deadline===Infinity)){
         if(!painted||performance.now()<deadline){
           if(tile.layer.width>side&&!tile.dirty&&!missingArtwork.has(tile.context)){
@@ -573,6 +602,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
             painted=true;
             const reduced=document.createElement("canvas");reduced.width=reduced.height=side;
             const context=reduced.getContext("2d");context.drawImage(tile.layer,0,0,side,side);
+            rememberDetail(scene,key,tile);
             tile.layer=reduced;tile.context=context;tile.previous=null;
           }else restartTile(tile,side);
         }else{complete=false;queueMapDraw()}
@@ -1262,7 +1292,7 @@ function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top
     const detail=zoomImage;fitWorld();zoomImage=detail;
   }else clampMapPan();
   clearTimeout(zoomSettleTimer);
-  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},120);
+  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},65);
 
   $("fit").textContent=Math.ceil(zoom*100)+"%";
   queueMapDraw();
