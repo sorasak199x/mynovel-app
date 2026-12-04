@@ -171,7 +171,7 @@ function requestImage(image){
       if(toolbarFrame===null)toolbarFrame=requestAnimationFrame(()=>{toolbarFrame=null;toolbar()});
     }
     updateExportButton();
-    zoomImage=null;displayCamera=null;
+    overviewImage=null;zoomImage=null;displayCamera=null;
     queueMapDraw();
   };
   image.onerror=()=>{
@@ -269,7 +269,7 @@ function calculateTerrain(preset,seed,continental){
   });
 }
 function rebuild(){
-  zoomImage=null;displayCamera=null;
+  overviewImage=null;zoomImage=null;displayCamera=null;
   const {preset,seed,continental=false}=current();
   if(base?.preset===preset&&base.seed===seed&&base.continental===continental){
     base.scene=releaseScene(base.scene);
@@ -660,7 +660,7 @@ new ResizeObserver(()=>{
   const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(8_000_000/(width*height)));
   const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
   if(canvas.width===w&&canvas.height===h)return;
-  zoomImage=null;displayCamera=null;
+  overviewImage=null;zoomImage=null;displayCamera=null;
   canvas.width=w;canvas.height=h;
   if(atlas)queueMapDraw();
 }).observe(canvas);
@@ -744,6 +744,7 @@ function draw(g=ctx,screen=true,view,dirty){
   if(screen){
     if(region)ctx.drawImage(frameBuffer,...region,...region);
     else ctx.drawImage(frameBuffer,0,0);
+    if(!gesture&&zoom===1&&!overviewImage&&!region)saveOverview();
     presentEditor();
   }
 }
@@ -760,7 +761,7 @@ function persist(){
 function finish(before,changed=true){
   zoomImage=null;displayCamera=null;
   if(!changed)return;
-  overviewDirty=true;
+  overviewImage=null;overviewDirty=true;
   if(zoom===1)overview=artworkBounds(current(),overview,before.strokes?.length||0,before.lines?.length||0);
   history.push(before);
   if(history.length>35)history.shift();
@@ -1207,35 +1208,48 @@ function undoMapShortcut(event){
 }
 document.addEventListener("keydown",undoMapShortcut);
 $("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=async e=>{const id=e.target.value;e.target.value=active;if(await prepareWorld(id)){openWorld(id);persist()}};
-let zoomSettleTimer=0,zoomImage=null,displayCamera=null;
+let zoomSettleTimer=0,zoomImage=null,overviewImage=null,displayCamera=null;
+function saveOverview(){
+  const factor=Math.min(1,1024/Math.max(canvas.width,canvas.height));
+  const layer=document.createElement("canvas");
+  layer.width=Math.max(1,Math.round(canvas.width*factor));layer.height=Math.max(1,Math.round(canvas.height*factor));
+  layer.getContext("2d").drawImage(canvas,0,0,layer.width,layer.height);
+  overviewImage={layer,camera:cameraFrame(),width:canvas.width,height:canvas.height};
+}
 function cameraFrame(){
   const fit=screenFit();
   return {scale:fit.scale*zoom,x:fit.x+fit.scale*ox,y:fit.y+fit.scale*oy};
 }
+function projectedImage(image,now){
+  if(!image)return null;
+  const ratio=now.scale/image.camera.scale;
+  return [now.x-image.camera.x*ratio,now.y-image.camera.y*ratio,image.width*ratio,image.height*ratio];
+}
 function previewZoom(){
-  if(!zoomImage||gesture||openingImages||!zoomSettleTimer)return false;
-  const old=zoomImage.camera,now=cameraFrame(),ratio=now.scale/old.scale;
-  const left=now.x-old.x*ratio,top=now.y-old.y*ratio;
-  const w=zoomImage.layer.width*ratio,h=zoomImage.layer.height*ratio;
-  // Newly exposed map area needs the tile renderer.
-  if(left>0.01||top>0.01||left+w<canvas.width-.01||top+h<canvas.height-.01)return false;
-  ctx.drawImage(zoomImage.layer,left,top,w,h);
+  if(gesture||openingImages||!zoomSettleTimer)return false;
+  const now=cameraFrame(),detail=projectedImage(zoomImage,now),wide=projectedImage(overviewImage,now);
+  const covers=r=>r&&r[0]<=.01&&r[1]<=.01&&r[0]+r[2]>=canvas.width-.01&&r[1]+r[3]>=canvas.height-.01;
+  if(!covers(detail)){
+    if(!covers(wide))return false;
+    ctx.drawImage(overviewImage.layer,...wide);
+  }
+  if(detail)ctx.drawImage(zoomImage.layer,...detail);
   return true;
 }
 function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top+overview.height/2){
-  // At extreme magnification stop before adjacent screen pixels lose distinct world coordinates.
-  const fit=screenFit(),extent=Math.max(1,Math.abs(overview.left)+overview.width,Math.abs(overview.top)+overview.height);
-  const next=Math.max(1,Math.min(value,1/(16*Number.EPSILON*extent*fit.scale)));
-  if(next===zoom&&next!==1)return;
+  const next=Math.max(1,Math.min(10,value));
+  if(next===zoom)return;
   if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
     const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
     layer.getContext("2d").drawImage(canvas,0,0);
-    zoomImage={layer,camera:displayCamera};
+    zoomImage={layer,camera:displayCamera,width:canvas.width,height:canvas.height};
   }
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
-  if(next===1)fitWorld();
+  if(next===1){
+    const detail=zoomImage;fitWorld();zoomImage=detail;
+  }
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},120);
 
