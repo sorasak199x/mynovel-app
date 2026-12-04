@@ -10,7 +10,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js" crossorigin>
   <script src="scripts/config/firebase-config.js" defer></script>
   <script src="scripts/data/library-store.js?v=3" defer></script>
-  <script src="scripts/app.js?v=library-3" defer></script>
+  <script src="scripts/app.js?v=world-fit-2" defer></script>
   <script>
     (() => {
       const key="fable.appearance.theme";
@@ -1298,6 +1298,21 @@
     .theme-option input {accent-color:var(--accent)}
     .theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
   </style>
+  <style>
+    .app:has(#maps.active) .main {height:100dvh;display:flex;flex-direction:column}
+    .app:has(#maps.active) .topbar {flex:none}
+    .app:has(#maps.active) .content {flex:1;min-height:0;display:flex;flex-direction:column;padding-block:12px}
+    #maps.active {position:relative;display:flex;flex:1;min-height:0}
+    #cartographer-frame {display:block;flex:1;width:100%;min-width:0;height:100%;border:0}
+    #cartographer-frame[data-opening] {visibility:hidden}
+    #map-opening {position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+    #map-opening[hidden] {display:none}
+    @media(max-width:600px){
+      .app:has(#maps.active){display:flex;height:100dvh;flex-direction:column}
+      .app:has(#maps.active) .sidebar{flex:none}
+      .app:has(#maps.active) .main{height:auto;min-height:0}
+    }
+  </style>
   <link rel="stylesheet" href="styles/appearance-palettes.css">
 </head>
 <body class="auth-required">
@@ -1454,7 +1469,7 @@
             <article class="worldbuilding-articles" id="worldbuilding-custom-list" aria-live="polite"></article>
           </div>
         </section>
-        <section class="page" id="maps"><iframe id="cartographer-frame" allowfullscreen title="หอแผนที่โลกแฟนตาซี" style="width:100%;height:85vh;min-height:580px;border:0" ></iframe></section>
+        <section class="page" id="maps"><span id="map-opening" role="status">กำลังเตรียมแผนที่…</span><iframe id="cartographer-frame" allowfullscreen title="หอแผนที่โลกแฟนตาซี" data-opening ></iframe></section>
         <section class="page" id="treatment">
           <div class="page-heading">
             <div><div class="eyebrow">EPISODE TREATMENT</div><h1>ทรีตเมนต์</h1><p class="subtitle">วางแผนรายตอนด้วยลำดับ ชื่อตอน รายละเอียด และเหตุการณ์ที่เชื่อมโยง</p></div>
