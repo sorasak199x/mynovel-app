@@ -2,6 +2,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#151f20;color:#f1ead5;font:15px/1.5 system-ui,sans-serif}header,nav,.bar,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{padding:12px 16px;justify-content:space-between;border-bottom:1px solid #49605a}h1{font:600 25px Georgia,serif;margin:0}button,input,select,textarea{font:inherit;color:inherit;background:#263737;border:1px solid #4c6460;border-radius:6px;padding:6px 9px}button{cursor:pointer}button:disabled{opacity:.4}button[aria-pressed=true]{background:#d5bc80;color:#192323}main{display:grid;grid-template-columns:minmax(0,1fr) 225px}article{min-width:0}nav,.bar,aside{padding:10px}aside{border-left:1px solid #49605a}label{display:grid;gap:3px;margin:9px 0}select,input,textarea{max-width:100%}canvas{display:block;width:100%;aspect-ratio:8/5;background:#295663;touch-action:none;cursor:crosshair}.bar{justify-content:space-between;color:#c9d5c8;font-size:13px}#palette{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px 10px}.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}fieldset{border:0;padding:0}legend{font-weight:700;color:#dec68c}#places{width:100%}[hidden]{display:none!important}#status{min-height:1.5em}@media(max-width:760px){main{display:block}aside{border-left:none;border-top:1px solid #49605a}header,nav{padding:7px}button{min-height:38px}}
 #map-stage{position:relative;display:grid;place-items:center;background:#142a32}
+#map-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(24,43,48,.45) 1px,transparent 1px),linear-gradient(to bottom,rgba(24,43,48,.45) 1px,transparent 1px)}
+#map-stage[aria-busy="true"] #map-grid{visibility:hidden}
 #paper{object-fit:contain} #paper.panning{cursor:grabbing}
 @media(min-width:761px){
   body{height:100dvh;display:flex;flex-direction:column;overflow:auto}
@@ -46,7 +48,7 @@
 </script>
 <body class="map-interface">
 <header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="deleteWorld" type="button" disabled>ลบแผนที่</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
-<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas></div><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
+<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas><div id="map-grid" aria-hidden="true" hidden></div></div><div class="bar"><span id="hint"></span><div><button type="button" id="toggle-grid" aria-controls="map-grid" aria-pressed="false">ตาราง</button> <button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
 <aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
 <dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><button value="ok">สร้าง</button><button type="button" id="cancel">ยกเลิก</button></form></dialog>
 <dialog id="deleteWorldDialog">
@@ -192,7 +194,7 @@ function terrainImages(w){
   const images=new Set();
   if(w.preset!=="water")images.add(reliefSheet);
   for(const stroke of w.strokes||[]){
-    if(biomeAssets[stroke.asset])images.add(assetSheet(stroke.asset));
+    if(biomeAssets[stroke.asset]&&!isRibbon(stroke.asset))images.add(assetSheet(stroke.asset));
   }
   return images;
 }
@@ -548,7 +550,10 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
   let painted=false;
   let complete=true;
   const cache=scene.cache;
-  const scale=g.getTransform().a;
+  const matrix=g.getTransform(),scale=matrix.a;
+  // Adjacent tiles share the same backing-pixel boundary at fractional zoom.
+  const edgeX=x=>(Math.round(x*scale+matrix.e)-matrix.e)/scale;
+  const edgeY=y=>(Math.round(y*matrix.d+matrix.f)-matrix.f)/matrix.d;
   const density=Math.min(1,Math.max(.125,2**Math.ceil(Math.log2(scale))));
   const side=Math.round(TILE_SIZE*density);
   const cacheLimit=Math.max(Math.ceil(MAX_CACHED_TILES/density**2),
@@ -570,7 +575,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
           const gw=base.continental?W:1280,gh=base.continental?H:800;
           const startX=Math.max(0,x),span=(col-start+1)*TILE_SIZE;
           const width=Math.min(x+span,gw)-startX,height=Math.min(TILE_SIZE,gh-y);
-          if(y>=0&&width>0&&height>0)g.drawImage(ground,startX*ground.width/gw,y*ground.height/gh,width*ground.width/gw,height*ground.height/gh,startX,y,width,height);
+          if(y>=0&&width>0&&height>0)g.drawImage(ground,startX*ground.width/gw,y*ground.height/gh,width*ground.width/gw,height*ground.height/gh,edgeX(startX),edgeY(y),edgeX(startX+width)-edgeX(startX),edgeY(y+height)-edgeY(y));
         }
         continue;
       }
@@ -617,7 +622,7 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
       }
       cache.set(key,tile);
       if(!tile.dirty)tile.previous=null;
-      g.drawImage(tile.previous||tile.layer,x,y,TILE_SIZE,TILE_SIZE);
+      g.drawImage(tile.previous||tile.layer,edgeX(x),edgeY(y),edgeX(x+TILE_SIZE)-edgeX(x),edgeY(y+TILE_SIZE)-edgeY(y));
     }
   }
   return complete;
@@ -786,7 +791,7 @@ function draw(g=ctx,screen=true,view,dirty){
     if(region)ctx.drawImage(frameBuffer,...region,...region);
     else ctx.drawImage(frameBuffer,0,0);
     if(!gesture&&zoom===1&&!overviewImage&&!region)saveOverview();
-    presentEditor();
+    positionGrid();presentEditor();
   }
 }
 // Committed stroke and route points are immutable, so history shares their geometry.
@@ -825,7 +830,7 @@ const brushGroups=[
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
   {name:"ทุ่งหญ้า",kinds:[7,17,19]},
-  {name:"ชายฝั่ง",kinds:[BEACH,SURF,5,6,22,23]},
+  {name:"ชายฝั่ง",kinds:[BEACH,SURF]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
 const brushScroll=new Map();
@@ -860,7 +865,7 @@ function biomePalette(pal){
   choices.setAttribute("role","group");
   choices.setAttribute("aria-label",selected.name);
   for(const kind of selected.kinds){
-    requestImage(assetSheet(kind));
+    if(!isRibbon(kind))requestImage(assetSheet(kind));
     biomeAssets[kind].variants.forEach((name,variant)=>{
       const b=button("",()=>{assetKind=kind;assetVariant=variant;toolbar();
         $("palette").querySelector('.brush-grid [aria-pressed="true"]')?.focus();
@@ -1257,6 +1262,26 @@ function saveOverview(){
   layer.getContext("2d").drawImage(canvas,0,0,layer.width,layer.height);
   overviewImage={layer,camera:cameraFrame(),width:canvas.width,height:canvas.height};
 }
+function positionGrid(){
+  const grid=$("map-grid");
+  if(grid.hidden||!atlas)return;
+  const camera=cameraFrame(),sx=canvas.clientWidth/canvas.width,sy=canvas.clientHeight/canvas.height;
+  if(!sx||!sy||!camera.scale)return;
+  const step=256*camera.scale;
+  grid.style.backgroundSize=(step*sx)+"px "+(step*sy)+"px";
+  grid.style.backgroundPosition=(camera.x*sx)+"px "+(camera.y*sy)+"px";
+}
+function showGrid(visible){
+  $("map-grid").hidden=!visible;
+  $("toggle-grid").setAttribute("aria-pressed",String(visible));
+  positionGrid();
+}
+$("toggle-grid").onclick=()=>{
+  const visible=$("map-grid").hidden;
+  showGrid(visible);
+  try{localStorage.setItem("fable.map.grid",String(visible))}catch{}
+};
+try{showGrid(localStorage.getItem("fable.map.grid")==="true")}catch{}
 function cameraFrame(){
   const fit=screenFit();
   return {scale:fit.scale*zoom,x:fit.x+fit.scale*ox,y:fit.y+fit.scale*oy};
@@ -1275,6 +1300,7 @@ function previewZoom(){
     ctx.drawImage(overviewImage.layer,...wide);
   }
   if(detail)ctx.drawImage(zoomImage.layer,...detail);
+  positionGrid();
   return true;
 }
 function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top+overview.height/2){
