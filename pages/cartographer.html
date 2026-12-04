@@ -46,8 +46,8 @@
 </script>
 <body class="map-interface">
 <header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="deleteWorld" type="button" disabled>ลบแผนที่</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
-<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage" aria-busy="true"><canvas id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas></div><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
-<aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
+<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas></div><div class="bar"><span id="hint"></span><div><button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
+<aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
 <dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><button value="ok">สร้าง</button><button type="button" id="cancel">ยกเลิก</button></form></dialog>
 <dialog id="deleteWorldDialog">
   <form id="deleteWorldForm" method="dialog">
@@ -1099,13 +1099,13 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
     const [x,y]=coordinates(e);
     ox+=x-gesture.screen[0];oy+=y-gesture.screen[1];
-    clampView();
+
     gesture.screen=[x,y];
     queueMapDraw();
     return;
@@ -1160,11 +1160,17 @@ function end(e){
 }canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;canvas.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
 for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{const before=snapshot(),target=k==="title"?current():current().pins.find(p=>p.id===selected);if(target){const old=target[k];target[k]=$(k).value.trim()||(["name","title"].includes(k)?old:"");finish(before,old!==target[k]);refresh()}};
 $("remove").onclick=()=>{let before=snapshot();current().pins=current().pins.filter(p=>p.id!==selected);finish(before,before.pins.length!==current().pins.length)};
-$("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=async e=>{const id=e.target.value;e.target.value=active;if(await prepareWorld(id)){openWorld(id);persist()}};
-function clampView(){
-  ox=Math.max(W*(.75-zoom),Math.min(W*.25,ox));
-  oy=Math.max(H*(.75-zoom),Math.min(H*.25,oy));
+function undoMapShortcut(event){
+  if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey)return;
+  if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=="z")return;
+  if(!atlas||gesture||document.querySelector("dialog[open]"))return;
+  const target=event.target;
+  if(target.isContentEditable||target.closest?.('textarea, select, input:not([type="range"])'))return;
+  event.preventDefault();
+  restore(history,future);
 }
+document.addEventListener("keydown",undoMapShortcut);
+$("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=async e=>{const id=e.target.value;e.target.value=active;if(await prepareWorld(id)){openWorld(id);persist()}};
 let zoomSettleTimer=0,zoomImage=null,displayCamera=null;
 function cameraFrame(){
   const fit=screenFit();
@@ -1193,7 +1199,7 @@ function scale(value,anchorX=W/2,anchorY=H/2){
   zoom=next;
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},120);
-  clampView();
+
   $("fit").textContent=Math.round(zoom*100)+"%";
   queueMapDraw();
 }
