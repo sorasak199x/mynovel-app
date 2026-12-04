@@ -18,6 +18,7 @@
 .variants{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-basis:100%}.variants button{display:flex;align-items:center;gap:4px}.variants .biome-preview{width:54px;height:42px;background:transparent;cursor:inherit}.variants label{margin:0}
 #map-stage[aria-busy="true"] canvas{visibility:hidden}
 #map-stage[aria-busy="true"]::after{content:"กำลังเตรียมแผนที่…";position:absolute;inset:0;display:grid;place-items:center;color:#fff}
+.brush-grid{border-top:1px solid currentColor;padding-top:8px}.brush-grid button{padding:3px}.brush-grid .biome-preview{width:72px;height:63px}
 </style>
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
 <script>
@@ -145,7 +146,7 @@ function requestImage(image){
         scene.cache.forEach(tile=>{tile.count=0;tile.dirty=true});
       }
     }
-    if((image===markerArt&&mode==="pin")||(mode==="biome"&&image===assetSheet(assetKind))){
+    if((image===markerArt&&mode==="pin")||(mode==="biome"&&brushGroups.find(group=>group.kinds.includes(assetKind)).kinds.some(kind=>assetSheet(kind)===image))){
       if(toolbarFrame===null)toolbarFrame=requestAnimationFrame(()=>{toolbarFrame=null;toolbar()});
     }
     updateExportButton();
@@ -613,32 +614,47 @@ function restore(from,to){
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
 function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";queueMapDraw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
-const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7,17],[8,4],[9,3],[12,13,14],[11]];
+const brushGroups=[
+  {name:"ป่าและต้นไม้",kinds:[0,1,10]},
+  {name:"ภูเขาและหิมะ",kinds:[2,4,8]},
+  {name:"ชายฝั่ง",kinds:[5,6,15,16]},
+  {name:"ทุ่งหญ้า",kinds:[7,17]},
+  {name:"ทะเลทราย",kinds:[9,3]},
+  {name:"พื้นที่แห้งแล้ง",kinds:[12,13,14,11]}
+];
 function biomePalette(pal){
-  const currentGroup=brushGroups.find(group=>group.includes(assetKind));
-  const choose=i=>{if(assetKind!==i)assetVariant=0;assetKind=i;toolbar()};
+  const selected=brushGroups.find(group=>group.kinds.includes(assetKind));
   for(const group of brushGroups){
-    pal.append(button(biomeAssets[group[0]].name,()=>choose(group[0]),group===currentGroup));
+    pal.append(button(group.name,()=>{
+      if(group!==selected){assetKind=group.kinds[0];assetVariant=0;toolbar()}
+    },group===selected));
   }
-  if(currentGroup.length>1){
-    const types=document.createElement("div");
-    types.className="variants";
-    for(const i of currentGroup){
-      types.append(button(i===12?"ดินแห้ง":biomeAssets[i].name,()=>choose(i),assetKind===i));
-    }
-    pal.append(types);
+  const choices=document.createElement("div");
+  choices.className="variants brush-grid";
+  choices.setAttribute("role","group");
+  choices.setAttribute("aria-label",selected.name);
+  for(const kind of selected.kinds){
+    requestImage(assetSheet(kind));
+    biomeAssets[kind].variants.forEach((name,variant)=>{
+      const b=button("",()=>{assetKind=kind;assetVariant=variant;toolbar();
+        $("palette").querySelector('.brush-grid [aria-pressed="true"]')?.focus();
+      },kind===assetKind&&variant===assetVariant);
+      b.setAttribute("aria-label",name);
+      const preview=document.createElement("canvas");
+      preview.width=96;preview.height=84;preview.className="biome-preview";
+      preview.setAttribute("aria-hidden","true");
+      drawAsset(preview.getContext("2d"),kind,variant,48,72,66);
+      b.append(preview);choices.append(b);
+    });
   }
-  const variants=document.createElement("div");variants.className="variants";pal.append(variants);
+  pal.append(choices);
+  const controls=document.createElement("div");controls.className="variants";
   if(biomeAssets[assetKind].variants.length>1){
-    variants.append(button("สลับสองรูปแบบ",()=>{assetVariant=-1;toolbar()},assetVariant===-1));
+    const shuffle=button("⤨",()=>{assetVariant=assetVariant===-1?0:-1;toolbar()},assetVariant===-1);
+    shuffle.title="สลับรูปแบบของแปรงที่เลือก";
+    shuffle.setAttribute("aria-label",shuffle.title);controls.append(shuffle);
   }
-  biomeAssets[assetKind].variants.forEach((name,i)=>{
-    const b=button(name,()=>{assetVariant=i;toolbar()},assetVariant===i);
-    const preview=document.createElement("canvas");preview.width=84;preview.height=62;
-    drawAsset(preview.getContext("2d"),assetKind,i,42,57,61);
-    preview.className="biome-preview";b.prepend(preview);variants.append(b);
-  });
-  variants.append(sizeControl(assetKind,"ขนาดแปรง"));
+  controls.append(sizeControl(assetKind,"ขนาดแปรง"));pal.append(controls);
 }
 const toolPaths={
   select:"M5 3l13 9-7 1-3 7z",
