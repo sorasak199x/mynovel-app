@@ -593,18 +593,21 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
   return complete;
 }
 // Keep coordinates stable when fullscreen or zoom reveals more ocean.
-function artworkBounds(){
-  let left=0,top=0,right=W,bottom=H;
+function artworkBounds(world=current(),start={left:0,top:0,width:W,height:H},strokeStart=0,lineStart=0){
+  let {left,top}=start,right=left+start.width,bottom=top+start.height;
   function include(x,y,padding){
     left=Math.min(left,x-padding);top=Math.min(top,y-padding);
     right=Math.max(right,x+padding);bottom=Math.max(bottom,y+padding);
   }
-  const world=current();
-  for(const stroke of world.strokes||[]){
-    const padding=Math.max(stroke.width,stroke.stampWidth||0,(biomeAssets[stroke.asset]?.width||0)*1.5)+8;
+  const strokes=world.strokes||[];
+  for(let i=strokeStart;i<strokes.length;i++){
+    const stroke=strokes[i],padding=Math.max(stroke.width||0,stroke.stampWidth||0,(biomeAssets[stroke.asset]?.width||0)*1.5)+8;
     for(const [x,y] of stroke.points)include(x,y,padding);
   }
-  for(const line of world.lines)for(const [x,y] of line.points)include(x,y,Math.max(48,line.width||0));
+  for(let i=lineStart;i<world.lines.length;i++){
+    const line=world.lines[i];
+    for(const [x,y] of line.points)include(x,y,Math.max(48,line.width||0));
+  }
   for(const pin of world.pins)include(pin.x,pin.y,90);
   left=Math.floor(left);top=Math.floor(top);
   return {left,top,width:Math.ceil(right)-left,height:Math.ceil(bottom)-top};
@@ -632,9 +635,16 @@ function advanceScene(){
     if(base.build)queueMapDraw();
   }
 }
+let overview={left:0,top:0,width:W,height:H},overviewDirty=true;
+function fitWorld(){
+  if(overviewDirty){overview=artworkBounds();overviewDirty=false}
+  zoom=1;ox=oy=0;
+  zoomImage=null;displayCamera=null;
+}
 function screenFit(){
-  const scale=Math.min(canvas.width/W,canvas.height/H);
-  return {scale,x:(canvas.width-W*scale)/2,y:(canvas.height-H*scale)/2};
+  const scale=Math.min(canvas.width/overview.width,canvas.height/overview.height);
+  return {scale,x:(canvas.width-overview.width*scale)/2-overview.left*scale,
+    y:(canvas.height-overview.height*scale)/2-overview.top*scale};
 }
 new ResizeObserver(()=>{
   const {width,height}=canvas.getBoundingClientRect();
@@ -657,11 +667,17 @@ function updateLiveErase(action){
   action.eraseScene=base.scene;action.erasedCount=action.stroke.points.length;
   return true;
 }
+const frameBuffer=document.createElement("canvas"),frameContext=frameBuffer.getContext("2d");
 function draw(g=ctx,screen=true,view,dirty){
   if(screen&&openingImages){
     if(!base.ready||[...openingImages].some(image=>!image.complete))return;
     advanceScene();
     if(base.build)return;
+  }
+  let region=null;
+  if(screen){
+    if(frameBuffer.width!==canvas.width||frameBuffer.height!==canvas.height){frameBuffer.width=canvas.width;frameBuffer.height=canvas.height}
+    g=frameContext;
   }
   g.save();
   const liveErase=screen&&gesture?.stroke?.erase;
@@ -677,7 +693,8 @@ function draw(g=ctx,screen=true,view,dirty){
       const left=Math.max(0,Math.floor(tx+dirty.left*scale)-2),top=Math.max(0,Math.floor(ty+dirty.top*scale)-2);
       const right=Math.min(canvas.width,Math.ceil(tx+dirty.right*scale)+2),bottom=Math.min(canvas.height,Math.ceil(ty+dirty.bottom*scale)+2);
       if(right<=left||bottom<=top){g.restore();return}
-      g.beginPath();g.rect(left,top,right-left,bottom-top);g.clip();
+      region=[left,top,right-left,bottom-top];
+      g.beginPath();g.rect(...region);g.clip();
       view={left:(left-tx)/scale,top:(top-ty)/scale,width:(right-left)/scale,height:(bottom-top)/scale};
     }
     g.clearRect(0,0,canvas.width,canvas.height);
@@ -689,13 +706,15 @@ function draw(g=ctx,screen=true,view,dirty){
   const deadline=screen?performance.now()+6:Infinity;
   const terrainComplete=base.scene&&drawScene(g,base.scene,view,base.ground,deadline);
   const liveBrush=screen&&gesture?.stroke?.imageBrush&&gesture.stroke;
-  if(liveBrush&&liveBrush.asset!==SURF)drawLive(g,liveBrush,view,deadline);
+  let previewComplete=true;
+  if(liveBrush&&liveBrush.asset!==SURF)previewComplete=drawLive(g,liveBrush,view,deadline);
   const surf=base.scene?.surf;
   const surfComplete=!surf?.buckets.size||drawScene(g,surf,view,null,deadline);
-  if(liveBrush&&liveBrush.asset===SURF)drawLive(g,liveBrush,view,deadline);
+  if(liveBrush&&liveBrush.asset===SURF)previewComplete=drawLive(g,liveBrush,view,deadline);
   const routesComplete=base.routes&&drawScene(g,base.routes,view,null,deadline);
-  if(screen)displayCamera=null;
-  if(screen&&!base.build&&terrainComplete&&surfComplete&&routesComplete){
+  if(screen&&gesture?.line)previewComplete=drawLive(g,gesture.line,view,deadline);
+  if(screen&&(base.build||!terrainComplete||!surfComplete||!routesComplete||!previewComplete)){g.restore();return}
+  if(screen){
     if(!gesture)displayCamera=cameraFrame();
     base.loading=false;
     if(openingImages){
@@ -706,7 +725,6 @@ function draw(g=ctx,screen=true,view,dirty){
       $("map-stage").setAttribute("aria-busy","false");
     }
   }
-  if(screen&&gesture?.line)drawLive(g,gesture.line,view,deadline);
   if(liveErase&&!indexedErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
   if(screen){
     g.globalCompositeOperation="destination-over";
@@ -714,7 +732,12 @@ function draw(g=ctx,screen=true,view,dirty){
     g.fillRect(view.left,view.top,view.width,view.height);
     g.globalCompositeOperation="source-over";
   }
-  for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore()}
+  for(const p of current().pins){g.fillStyle="#213530";g.strokeStyle=screen&&selected===p.id?"#fff3a4":"#dec496";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,18,0,Math.PI*2);g.fill();g.stroke();g.textAlign="center";g.font="22px system-ui";if(!stamp(g,p.icon,p.x,p.y,34))g.fillText(symbols[p.icon][0],p.x,p.y+8);g.font="bold 17px system-ui";g.strokeStyle="#24372e";g.lineWidth=4;g.strokeText(p.name,p.x,p.y+38);g.fillStyle="#fff3cf";g.fillText(p.name,p.x,p.y+38)}g.restore();
+  if(screen){
+    if(region)ctx.drawImage(frameBuffer,...region,...region);
+    else ctx.drawImage(frameBuffer,0,0);
+  }
+}
 // Committed stroke and route points are immutable, so history shares their geometry.
 function snapshot(w=current()){
   if(w.fableWorldRef)return {id:w.id,title:w.title,fableWorldRef:w.fableWorldRef};
@@ -728,6 +751,8 @@ function persist(){
 function finish(before,changed=true){
   zoomImage=null;displayCamera=null;
   if(!changed)return;
+  overviewDirty=true;
+  if(zoom===1)overview=artworkBounds(current(),overview,before.strokes?.length||0,before.lines?.length||0);
   history.push(before);
   if(history.length>35)history.shift();
   future=[];
@@ -738,10 +763,11 @@ function restore(from,to){
   if(!from.length||gesture)return;
   to.push(snapshot());
   atlas[atlas.findIndex(w=>w.id===active)]=from.pop();
+  overviewDirty=true;if(zoom===1)fitWorld();
   rebuild();persist();refresh();
 }
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
-function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";queueMapDraw()}
+function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.ceil(zoom*100)+"%";queueMapDraw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
 const brushGroups=[
   {name:"พื้นที่",kinds:[18,12,14,9,3,8]},
@@ -839,7 +865,7 @@ if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   if(stamp(pic.getContext("2d"),i,22,22,44)){pic.style.cssText="display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";b.prepend(pic)}else b.prepend(glyph+" ");
   pal.append(b);
 })}
-function openWorld(id){worldRequest++;$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];zoom=1;ox=oy=0;openingImages=artworkImages(current());$("map-stage").setAttribute("aria-busy","true");for(const image of openingImages)requestImage(image);rebuild();refresh()}
+function openWorld(id){worldRequest++;$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];overviewDirty=true;fitWorld();openingImages=artworkImages(current());$("map-stage").setAttribute("aria-busy","true");for(const image of openingImages)requestImage(image);rebuild();refresh()}
 let fetchWorld,worldRequest=0;
 async function prepareWorld(id){
   const maps=atlas,request=++worldRequest,index=maps.findIndex(w=>w.id===id),entry=maps[index];
@@ -857,8 +883,8 @@ function coordinates(e){const r=canvas.getBoundingClientRect();const fit=screenF
 function point(e){
   const fit=screenFit(), [x,y]=coordinates(e);
   const minX=-fit.x/fit.scale,minY=-fit.y/fit.scale;
-  const visibleX=Math.max(minX,Math.min(W-minX,x));
-  const visibleY=Math.max(minY,Math.min(H-minY,y));
+  const visibleX=Math.max(minX,Math.min(minX+canvas.width/fit.scale,x));
+  const visibleY=Math.max(minY,Math.min(minY+canvas.height/fit.scale,y));
   return [(visibleX-ox)/zoom,(visibleY-oy)/zoom];
 }
 // Preview and replay advance the same distance along the sampled pointer path.
@@ -1058,8 +1084,9 @@ function drawMarkAt(g,m,x,y){
 function drawLive(g,stroke,view,deadline){
   const preview=gesture.preview??={scene:createScene(),state:{}};
   sampleBrush(stroke,preview.state,mark=>addSceneMark(preview.scene,mark),true);
-  drawScene(g,preview.scene,view,null,deadline);
+  const complete=drawScene(g,preview.scene,view,null,deadline);
   for(const mark of preview.state.tail||[])drawMark(g,mark);
+  return complete;
 }
 let mapDrawFrame=null,fullFrame=false;
 function queueMapDraw(partial=false){
@@ -1104,7 +1131,7 @@ canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
     const [x,y]=coordinates(e);
-    ox+=x-gesture.screen[0];oy+=y-gesture.screen[1];
+    if(zoom>1){ox+=x-gesture.screen[0];oy+=y-gesture.screen[1]}
 
     gesture.screen=[x,y];
     queueMapDraw();
@@ -1162,7 +1189,7 @@ for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{con
 $("remove").onclick=()=>{let before=snapshot();current().pins=current().pins.filter(p=>p.id!==selected);finish(before,before.pins.length!==current().pins.length)};
 function undoMapShortcut(event){
   if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey)return;
-  if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=="z")return;
+  if(!(event.ctrlKey||event.metaKey)||!(event.code==="KeyZ"||event.key.toLowerCase()==="z"||event.key==="ผ"))return;
   if(!atlas||gesture||document.querySelector("dialog[open]"))return;
   const target=event.target;
   if(target.isContentEditable||target.closest?.('textarea, select, input:not([type="range"])'))return;
@@ -1186,7 +1213,7 @@ function previewZoom(){
   ctx.drawImage(zoomImage.layer,left,top,w,h);
   return true;
 }
-function scale(value,anchorX=W/2,anchorY=H/2){
+function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top+overview.height/2){
   const next=Math.max(1,Math.min(40,value));
   if(next===zoom)return;
   if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
@@ -1197,10 +1224,11 @@ function scale(value,anchorX=W/2,anchorY=H/2){
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
+  if(next===1)fitWorld();
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},120);
 
-  $("fit").textContent=Math.round(zoom*100)+"%";
+  $("fit").textContent=Math.ceil(zoom*100)+"%";
   queueMapDraw();
 }
 canvas.addEventListener("wheel",event=>{
@@ -1225,7 +1253,7 @@ document.addEventListener("fullscreenchange",()=>{
   $("fullscreen").setAttribute("aria-pressed",String(full));
   $("fullscreen").textContent=full?"ออกจากเต็มหน้าจอ":"เต็มหน้าจอ";
 });
-$("plus").onclick=()=>scale(zoom*1.3);$("minus").onclick=()=>scale(zoom/1.3);$("fit").onclick=()=>{ox=oy=0;zoom=1;refresh()};
+$("plus").onclick=()=>scale(zoom*1.3);$("minus").onclick=()=>scale(zoom/1.3);$("fit").onclick=()=>{fitWorld();refresh()};
 $("create").onclick=()=>{$("newTitle").value="โลกที่ "+(atlas.length+1);$("newWorld").returnValue="";$("newWorld").showModal()};$("cancel").onclick=()=>$("newWorld").close();$("newWorld").onclose=()=>{if($("newWorld").returnValue!=="ok")return;const w=world($("newTitle").value.trim()||"โลกใหม่",$("preset").value);atlas.push(w);openWorld(w.id);persist()};
 $("deleteWorld").onclick=()=>{
   const map=current(),dialog=$("deleteWorldDialog");
