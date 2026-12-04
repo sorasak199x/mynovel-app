@@ -171,6 +171,7 @@ function requestImage(image){
       if(toolbarFrame===null)toolbarFrame=requestAnimationFrame(()=>{toolbarFrame=null;toolbar()});
     }
     updateExportButton();
+    zoomImage=null;displayCamera=null;
     queueMapDraw();
   };
   image.onerror=()=>{
@@ -268,6 +269,7 @@ function calculateTerrain(preset,seed,continental){
   });
 }
 function rebuild(){
+  zoomImage=null;displayCamera=null;
   const {preset,seed,continental=false}=current();
   if(base?.preset===preset&&base.seed===seed&&base.continental===continental){
     base.scene=releaseScene(base.scene);
@@ -477,7 +479,11 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   g.save();
   g.scale(g.canvas.width/TILE_SIZE,g.canvas.height/TILE_SIZE);
   g.translate(-tileX,-tileY);
-  if(!start&&ground)g.drawImage(ground,0,0,base.continental?W:1280,base.continental?H:800);
+  if(!start&&ground){
+    const gw=base.continental?W:1280,gh=base.continental?H:800;
+    const w=Math.min(TILE_SIZE,gw-tileX),h=Math.min(TILE_SIZE,gh-tileY);
+    if(tileX>=0&&tileY>=0&&w>0&&h>0)g.drawImage(ground,tileX*ground.width/gw,tileY*ground.height/gh,w*ground.width/gw,h*ground.height/gh,tileX,tileY,w,h);
+  }
   const ops=bucket?.ops||[];
   let i=start;
   for(;i<ops.length;i++){
@@ -491,7 +497,17 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
       continue;
     }
     if(type==="marks"){drawMark(g,feature);continue}
-    if(type==="mask"){drawMask(g,[feature.a,feature.b],feature.width);continue}
+    if(type==="mask"){
+      const points=[feature.a,feature.b];
+      while(points.length<65){
+        const next=ops[i+1];
+        if(next?.type!=="mask"||next.feature.width!==feature.width||next.feature.a!==points.at(-1))break;
+        points.push(next.feature.b);i++;
+      }
+      drawMask(g,points,feature.width);
+      if(performance.now()>=deadline){i++;break}
+      continue;
+    }
     const {x,y,r,color}=feature;
     if(color)renderDab(g,x,y,r,color);
     else drawMask(g,[[x,y]],r*2);
@@ -552,7 +568,13 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
       }
       if(tile.layer.width!==side&&(!zoomSettleTimer||deadline===Infinity)){
         if(!painted||performance.now()<deadline){
-          restartTile(tile,side);
+          if(tile.layer.width>side&&!tile.dirty&&!missingArtwork.has(tile.context)){
+            // A finished higher-resolution tile already contains the full paint history.
+            painted=true;
+            const reduced=document.createElement("canvas");reduced.width=reduced.height=side;
+            const context=reduced.getContext("2d");context.drawImage(tile.layer,0,0,side,side);
+            tile.layer=reduced;tile.context=context;tile.previous=null;
+          }else restartTile(tile,side);
         }else{complete=false;queueMapDraw()}
       }
       if(tile.dirty){
@@ -620,6 +642,7 @@ new ResizeObserver(()=>{
   const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(8_000_000/(width*height)));
   const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
   if(canvas.width===w&&canvas.height===h)return;
+  zoomImage=null;displayCamera=null;
   canvas.width=w;canvas.height=h;
   if(atlas)queueMapDraw();
 }).observe(canvas);
@@ -671,7 +694,9 @@ function draw(g=ctx,screen=true,view,dirty){
   const surfComplete=!surf?.buckets.size||drawScene(g,surf,view,null,deadline);
   if(liveBrush&&liveBrush.asset===SURF)drawLive(g,liveBrush,view,deadline);
   const routesComplete=base.routes&&drawScene(g,base.routes,view,null,deadline);
+  if(screen)displayCamera=null;
   if(screen&&!base.build&&terrainComplete&&surfComplete&&routesComplete){
+    if(!gesture)displayCamera=cameraFrame();
     base.loading=false;
     if(openingImages){
       openingImages=null;
@@ -701,6 +726,7 @@ function persist(){
   commit?.({version:1,active,worlds:atlas.map(w=>snapshot(w))});
 }
 function finish(before,changed=true){
+  zoomImage=null;displayCamera=null;
   if(!changed)return;
   history.push(before);
   if(history.length>35)history.shift();
@@ -1044,7 +1070,7 @@ function queueMapDraw(partial=false){
     const dirty=fullFrame?null:gesture?.dirty;
     fullFrame=false;
     if(gesture)gesture.dirty=null;
-    if(atlas)draw(ctx,true,undefined,dirty);
+    if(atlas&&!previewZoom())draw(ctx,true,undefined,dirty);
   });
 }
 function paint(x,y){
@@ -1073,7 +1099,7 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
@@ -1139,15 +1165,34 @@ function clampView(){
   ox=Math.max(W*(.75-zoom),Math.min(W*.25,ox));
   oy=Math.max(H*(.75-zoom),Math.min(H*.25,oy));
 }
-let zoomSettleTimer=0;
+let zoomSettleTimer=0,zoomImage=null,displayCamera=null;
+function cameraFrame(){
+  const fit=screenFit();
+  return {scale:fit.scale*zoom,x:fit.x+fit.scale*ox,y:fit.y+fit.scale*oy};
+}
+function previewZoom(){
+  if(!zoomImage||gesture||openingImages||!zoomSettleTimer)return false;
+  const old=zoomImage.camera,now=cameraFrame(),ratio=now.scale/old.scale;
+  const left=now.x-old.x*ratio,top=now.y-old.y*ratio;
+  const w=zoomImage.layer.width*ratio,h=zoomImage.layer.height*ratio;
+  // Newly exposed map area needs the tile renderer.
+  if(left>0.01||top>0.01||left+w<canvas.width-.01||top+h<canvas.height-.01)return false;
+  ctx.drawImage(zoomImage.layer,left,top,w,h);
+  return true;
+}
 function scale(value,anchorX=W/2,anchorY=H/2){
   const next=Math.max(1,Math.min(40,value));
   if(next===zoom)return;
+  if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
+    const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
+    layer.getContext("2d").drawImage(canvas,0,0);
+    zoomImage={layer,camera:displayCamera};
+  }
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
   clearTimeout(zoomSettleTimer);
-  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;queueMapDraw()},120);
+  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},120);
   clampView();
   $("fit").textContent=Math.round(zoom*100)+"%";
   queueMapDraw();
