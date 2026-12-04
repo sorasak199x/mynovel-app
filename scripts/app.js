@@ -3157,7 +3157,7 @@
       if(!frame.getAttribute("src")){
         frame.cartographerReady=()=>{if(data&&$("#maps").classList.contains("active"))openCartographer();};
         frame.onload=frame.cartographerReady;
-        frame.src="cartographer.html?v=library-3";
+        frame.src="pages/cartographer.html?v=library-3";
         return;
       }
       const editor=frame.contentWindow;
