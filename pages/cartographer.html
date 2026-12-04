@@ -18,7 +18,7 @@
 .variants{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-basis:100%}.variants button{display:flex;align-items:center;gap:4px}.variants .biome-preview{width:54px;height:42px;background:transparent;cursor:inherit}.variants label{margin:0}
 #map-stage[aria-busy="true"] canvas{visibility:hidden}
 #map-stage[aria-busy="true"]::after{content:"กำลังเตรียมแผนที่…";position:absolute;inset:0;display:grid;place-items:center;color:#fff}
-.brush-grid{border-top:1px solid currentColor;padding-top:8px}.brush-grid button{padding:3px}.brush-grid .biome-preview{width:72px;height:63px}
+.brush-grid{border-top:1px solid currentColor;padding:8px 0 4px;min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.brush-grid button{padding:3px;flex:none}.brush-grid .biome-preview{touch-action:pan-x}.brush-grid .biome-preview{width:72px;height:63px}
 </style>
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
 <script>
@@ -119,12 +119,12 @@ let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
-const shoreSheet=new Image(),meadowSheet=new Image();
+const meadowSheet=new Image();
 const detailSheet=new Image(),routeDots=new Image();
 const imagePaths=new Map([
   [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
-  [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],[shoreSheet,"../assets/maps/brushes/sand-and-surf.svg"],
+  [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
   [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
   [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg?v=turquoise"]
@@ -133,7 +133,7 @@ let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
   if(kind>=18)return detailSheet;
   if(kind===17)return meadowSheet;
-  if(kind===15||kind===16)return shoreSheet;
+  if(kind===15||kind===16)return surfaceSheet;
   if(kind===10)return bambooSheet;
   if(newBrushColumns.has(kind))return demonSheet;
   if(kind===12)return aridSheet;
@@ -196,12 +196,9 @@ function drawAsset(g,kind,variant,x,y,width){
     g.drawImage(meadowSheet,x-width/2,y-height*.9,width,height);
     return;
   }
-  if(kind===15||kind===16){
-    if(!shoreSheet.naturalWidth)return;
-    const sw=shoreSheet.naturalWidth/2,sh=shoreSheet.naturalHeight/2,height=width*sh/sw;
-    g.drawImage(shoreSheet,(kind-15)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
-    return;
-  }
+  // Replay saved sand and wave strokes with the remaining beach and coast art.
+  if(kind===15)kind=6;
+  if(kind===16){kind=5;variant=1}
   if(newBrushColumns.has(kind)){
     if(!demonSheet.naturalWidth)return;
     const sw=demonSheet.naturalWidth/3,sh=demonSheet.naturalHeight/2,height=width*sh/sw;
@@ -631,9 +628,10 @@ const brushGroups=[
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
   {name:"ทุ่งหญ้า",kinds:[7,17,19]},
-  {name:"ชายฝั่ง",kinds:[5,6,15,16]},
+  {name:"ชายฝั่ง",kinds:[5,6]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
+const brushScroll=new Map();
 function biomePalette(pal){
   const selected=brushGroups.find(group=>group.kinds.includes(assetKind));
   for(const group of brushGroups){
@@ -660,6 +658,8 @@ function biomePalette(pal){
     });
   }
   pal.append(choices);
+  choices.scrollLeft=brushScroll.get(selected)||0;
+  choices.onscroll=()=>{if(choices.isConnected)brushScroll.set(selected,choices.scrollLeft)};
   const controls=document.createElement("div");controls.className="variants";
   if(biomeAssets[assetKind].variants.length>1){
     const shuffle=button("⤨",()=>{assetVariant=assetVariant===-1?0:-1;toolbar()},assetVariant===-1);
