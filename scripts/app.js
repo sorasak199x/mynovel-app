@@ -3157,7 +3157,7 @@
       if(!frame.getAttribute("src")){
         frame.cartographerReady=()=>{if(data&&$("#maps").classList.contains("active"))openCartographer();};
         frame.onload=frame.cartographerReady;
-        frame.src="pages/cartographer.html?v=library-3";
+        frame.src="pages/cartographer.html?v=world-fit-2";
         return;
       }
       const editor=frame.contentWindow;
@@ -3166,18 +3166,23 @@
       const saved=project.cartographer;
       if(frame.projectOwner===project&&sameWorkspaceValue(frame.savedAtlas,saved))return;
       const store=libraryStore;
+      frame.setAttribute("data-opening","");
+      $("#map-opening").hidden=false;
+      const present=()=>{
+        if(frame.projectOwner!==project||frame.contentWindow!==editor)return;
+        frame.removeAttribute("data-opening");
+        $("#map-opening").hidden=true;
+      };
       let initial=saved;
       const activeWorld=saved?.worlds?.find(w=>w.id===saved.active)||saved?.worlds?.[0];
       if(activeWorld?.fableWorldRef){
-        frame.style.visibility="hidden";
         try{
           const world=await store.read(activeWorld.fableWorldRef);
           if(data!==project||project.cartographer!==saved||!store.current())return;
           if(world.id!==activeWorld.id)throw new Error("รหัสแผนที่ไม่ตรงกับรายการ");
           initial={...saved,worlds:saved.worlds.map(w=>w===activeWorld?world:w)};
-        }catch(error){if(data===project)showProjectLoadError("maps",error);return;}
+        }catch(error){if(data===project){$("#map-opening").hidden=true;showProjectLoadError("maps",error)}return;}
       }
-      frame.style.visibility="";
       frame.projectOwner=project;
       frame.savedAtlas=saved;
       editor.loadCartographer(initial,state=>{
@@ -3185,7 +3190,7 @@
         project.cartographer=state;
         frame.savedAtlas=state;
         save();
-      },ref=>store.read(ref));
+      },ref=>store.read(ref),present);
     }
     function renderLibrary() {
       const loading=Boolean(authenticatedUser && !cloudWorkspaceLoaded);
