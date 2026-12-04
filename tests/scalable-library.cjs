@@ -1,5 +1,5 @@
 const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
-const source = fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8').replace(/\r\n/g,'\n');
+const source = fs.readFileSync(require('node:path').join(__dirname,'../scripts/app.js'),'utf8').replace(/\r\n/g,'\n');
 function fn(name){return source.match(new RegExp('    (?:async )?function '+name+'\\([^]*?\\n    }'))[0]}
 const writes=[], reads=[], records={}, uid='test', doc=()=>({textContent:''});
 const sandbox={
@@ -13,7 +13,7 @@ const sandbox={
   }
 };
 vm.createContext(sandbox);
-vm.runInContext([fn('normalizeProjectRecords'),fn('emptyCloudNode'),fn('sameWorkspaceValue'),'const unresolvedEdit=Symbol();',fn('mergeWorkspaceField'),fn('cloneWorkspaceSnapshot'),fn('projectSectionPayload'),fs.readFileSync(require('node:path').join(__dirname,'../library-store.js'),'utf8'), 'globalThis.store=libraryStore=new LibraryStore(authenticatedUser);'].join('\n'),sandbox);
+vm.runInContext([fn('normalizeProjectRecords'),fn('emptyCloudNode'),fn('sameWorkspaceValue'),'const unresolvedEdit=Symbol();',fn('mergeWorkspaceField'),fn('cloneWorkspaceSnapshot'),fn('projectSectionPayload'),fs.readFileSync(require('node:path').join(__dirname,'../scripts/data/library-store.js'),'utf8'), 'globalThis.store=libraryStore=new LibraryStore(authenticatedUser);'].join('\n'),sandbox);
 const store=sandbox.store,from=(x)=>JSON.parse(JSON.stringify(x));
 const novels=Array.from({length:100},(_,i)=>({id:'n'+i,title:'novel '+i,genre:'fantasy',checklist:{items:[]},checkins:{},characters:[],maps:{},cartographer:{version:1,active:'w1',worlds:[{id:'w1',title:'first',strokes:['world A'.repeat(800)]},{id:'w2',title:'second',strokes:['world B'.repeat(800)]}]},chapters:[{id:'c1',title:'chapter',content:'abc'.repeat(10000)}],custom:'extra'}));
 (async()=>{

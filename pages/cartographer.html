@@ -17,7 +17,7 @@
 }
 .variants{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-basis:100%}.variants button{display:flex;align-items:center;gap:4px}.variants .biome-preview{width:54px;height:42px;background:transparent;cursor:inherit}.variants label{margin:0}
 </style>
-<link rel="stylesheet" href="appearance-palettes.css">
+<link rel="stylesheet" href="../styles/appearance-palettes.css">
 <script>
   (() => {
     const root = document.documentElement;
@@ -114,11 +114,11 @@ const newBrushColumns=new Map([[13,1],[14,2]]);
 const shoreSheet=new Image(),meadowSheet=new Image();
 const routeDots=new Image();
 const imagePaths=new Map([
-  [routeDots,"route-dots.svg?v=2"],
-  [meadowSheet,"plain-meadow.svg?v=wildflowers"],[shoreSheet,"sand-and-surf.svg"],
-  [bambooSheet,"bamboo-groves.svg"],[demonSheet,"demon-bamboo-brushes.svg"],
-  [markerArt,"marker-art.svg"],[reliefSheet,"biome-relief.svg"],[surfaceSheet,"surface-brushes.svg"],
-  [wildSheet,"wild-brushes.svg"],[aridSheet,"arid-brushes.svg"],[ocean,"ocean-water.svg"]
+  [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
+  [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],[shoreSheet,"../assets/maps/brushes/sand-and-surf.svg"],
+  [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
+  [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
+  [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg"]
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
@@ -209,7 +209,7 @@ let terrainWorker,terrainPending,terrainFallback;
 function calculateTerrain(preset,seed){
   return new Promise((resolve,reject)=>{
     if(!terrainWorker){
-      terrainWorker=new Worker("cartographer-terrain.js");
+      terrainWorker=new Worker("../scripts/maps/cartographer-terrain.js");
       terrainWorker.onmessage=event=>terrainPending?.resolve(event.data);
       terrainWorker.onerror=()=>{
         terrainWorker?.terminate();terrainWorker=null;
@@ -221,7 +221,7 @@ function calculateTerrain(preset,seed){
   }).catch(async ()=>{
     terrainFallback??=new Promise((resolve,reject)=>{
       const script=document.createElement("script");
-      script.src="cartographer-terrain.js";
+      script.src="../scripts/maps/cartographer-terrain.js";
       script.onload=()=>resolve(terrainGenerator);
       script.onerror=reject;
       document.head.append(script);
