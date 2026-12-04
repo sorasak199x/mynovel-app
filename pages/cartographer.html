@@ -70,7 +70,7 @@ function stamp(g,index,x,y,size){
   g.drawImage(markerArt,(index%4)*sw,Math.floor(index/4)*sh,sw,sh,x-size/2,y-size/2,size,size);g.restore();
   return true;
 }
-const modes={select:"เลือก / ย้าย",biome:"วาดพื้นที่",erase:"ยางลบ",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
+const modes={select:"เลือก / ย้าย",biome:"วาดพื้นที่",erase:"ลบ",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
 const instructions={erase:"ลากลบพื้นที่ ถนน และแม่น้ำ",select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกภาพแปรงและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากจากต้นทางไปยังปลายทาง",river:"ลากตามทางน้ำ",pan:"ลากเพื่อเลื่อนมุมมอง"};
 let atlas,active,commit,mode="select",icon=0,selected=null,zoom=1,ox=0,oy=0,gesture=null,history=[],future=[],base;
 let openingImages=null;
@@ -121,7 +121,7 @@ const imagePaths=new Map([
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],[shoreSheet,"../assets/maps/brushes/sand-and-surf.svg"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
   [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
-  [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg"]
+  [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg?v=turquoise"]
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
@@ -563,7 +563,7 @@ function draw(g=ctx,screen=true,view){
   if(liveErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
   if(screen){
     g.globalCompositeOperation="destination-over";
-    g.fillStyle=oceanTile||"#143e54";
+    g.fillStyle=oceanTile||"#079bb7";
     g.fillRect(view.left,view.top,view.width,view.height);
     g.globalCompositeOperation="source-over";
   }
@@ -623,7 +623,7 @@ function biomePalette(pal){
   variants.append(sizeControl(assetKind,"ขนาดแปรง"));
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>button(name,()=>{mode=id;toolbar()},mode===id)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal)}if(["erase","road","river"].includes(mode)){
-  pal.append(sizeControl(mode,mode==="erase"?"ขนาดยางลบ":"ขนาดแปรง"));
+  pal.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
 }if(mode==="road"||mode==="river")requestImage(routeDots);
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
