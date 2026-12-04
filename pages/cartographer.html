@@ -299,7 +299,7 @@ function rebuild(){
     openingImages=null;
     $("map-stage").setAttribute("aria-busy","false");
     console.error("Map terrain generation failed:",error);
-    $("status").textContent="โหลดภูมิประเทศไม่สำเร็จ";
+    $("status").textContent="โหลดภูมิประเทศไม่สำเร็จ";presentEditor();
   });
 }
 function renderDab(g,x,y,r,color){
@@ -608,7 +608,13 @@ function artworkBounds(world=current(),start={left:0,top:0,width:W,height:H},str
     const line=world.lines[i];
     for(const [x,y] of line.points)include(x,y,Math.max(48,line.width||0));
   }
-  for(const pin of world.pins)include(pin.x,pin.y,90);
+  ctx.save();ctx.font="bold 17px system-ui";
+  for(const pin of world.pins){
+    include(pin.x,pin.y,20);
+    const half=ctx.measureText(pin.name||"").width/2+3;
+    left=Math.min(left,pin.x-half);right=Math.max(right,pin.x+half);bottom=Math.max(bottom,pin.y+44);
+  }
+  ctx.restore();
   left=Math.floor(left);top=Math.floor(top);
   return {left,top,width:Math.ceil(right)-left,height:Math.ceil(bottom)-top};
 }
@@ -635,6 +641,8 @@ function advanceScene(){
     if(base.build)queueMapDraw();
   }
 }
+let presentFirstFrame=null;
+function presentEditor(){const notify=presentFirstFrame;presentFirstFrame=null;notify?.()}
 let overview={left:0,top:0,width:W,height:H},overviewDirty=true;
 function fitWorld(){
   if(overviewDirty){overview=artworkBounds();overviewDirty=false}
@@ -736,6 +744,7 @@ function draw(g=ctx,screen=true,view,dirty){
   if(screen){
     if(region)ctx.drawImage(frameBuffer,...region,...region);
     else ctx.drawImage(frameBuffer,0,0);
+    presentEditor();
   }
 }
 // Committed stroke and route points are immutable, so history shares their geometry.
@@ -878,7 +887,7 @@ async function prepareWorld(id){
     return true;
   }catch(error){$("status").textContent=error.message;return false;}
 }
-window.loadCartographer=(state,onSave,loader)=>{fetchWorld=loader;worldRequest++;releaseScene(gesture?.preview?.scene);gesture=null;commit=onSave;atlas=state?.worlds?.length?structuredClone(state.worlds):[world("โลกใบแรก","continent")];for(const w of atlas){w.paint=w.paint||{};w.pins=w.pins||[];w.lines=w.lines||[]}openWorld(atlas.some(w=>w.id===state?.active)?state.active:atlas[0].id);toolbar()};
+window.loadCartographer=(state,onSave,loader,onPresent)=>{presentFirstFrame=onPresent;fetchWorld=loader;worldRequest++;releaseScene(gesture?.preview?.scene);gesture=null;commit=onSave;atlas=state?.worlds?.length?structuredClone(state.worlds):[world("โลกใบแรก","continent")];for(const w of atlas){w.paint=w.paint||{};w.pins=w.pins||[];w.lines=w.lines||[]}openWorld(atlas.some(w=>w.id===state?.active)?state.active:atlas[0].id);toolbar()};
 function coordinates(e){const r=canvas.getBoundingClientRect();const fit=screenFit();return [((e.clientX-r.left)*canvas.width/r.width-fit.x)/fit.scale,((e.clientY-r.top)*canvas.height/r.height-fit.y)/fit.scale]}
 function point(e){
   const fit=screenFit(), [x,y]=coordinates(e);
@@ -1214,8 +1223,10 @@ function previewZoom(){
   return true;
 }
 function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top+overview.height/2){
-  const next=Math.max(1,Math.min(40,value));
-  if(next===zoom)return;
+  // At extreme magnification stop before adjacent screen pixels lose distinct world coordinates.
+  const fit=screenFit(),extent=Math.max(1,Math.abs(overview.left)+overview.width,Math.abs(overview.top)+overview.height);
+  const next=Math.max(1,Math.min(value,1/(16*Number.EPSILON*extent*fit.scale)));
+  if(next===zoom&&next!==1)return;
   if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
     const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
     layer.getContext("2d").drawImage(canvas,0,0);
