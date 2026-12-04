@@ -100,7 +100,7 @@
     .nav.nested .nav-icon { font-size:13px; }
     .nav.nested [data-page] { cursor:grab; touch-action:none; user-select:none; }
     .nav.nested [data-page].is-reordering { cursor:grabbing; opacity:.55; }
-    .side-bottom { margin-top:auto; }
+    .settings-nav { margin-top:auto; }
     .writing-tip { padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--appearance-panel, #222623); }
     .writing-tip strong { display:block; color:var(--accent); font-size:12px; margin-bottom:5px; }
     .writing-tip p { margin:0; color:var(--muted); font-size:12px; }
@@ -1310,7 +1310,6 @@
       <div class="workspace-label">พื้นที่ทำงาน</div>
       <nav class="nav" aria-label="เมนูพื้นที่ทำงาน">
         <button class="active" id="library-link" data-action="library"><span class="nav-icon">▤</span><span class="nav-text">นิยายของฉัน</span></button>
-        <button type="button" id="appearance-open" aria-label="ตั้งค่า" title="ตั้งค่า" aria-haspopup="dialog" aria-controls="appearance-dialog"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">ตั้งค่า</span></button>
       </nav>
       <div class="nav-label" id="project-nav-label" hidden>เครื่องมือในนิยาย</div>
       <nav class="nav nested" id="project-nav" aria-label="เครื่องมือในนิยาย" hidden>
@@ -1325,6 +1324,9 @@
         <button data-page="vocabulary"><span class="nav-icon">✓</span><span class="nav-text">คลังคำศัพท์</span></button>
         <button data-page="phrases"><span class="nav-icon">❝</span><span class="nav-text">คลังสำนวน</span></button>
         <button data-page="assistant"><span class="nav-icon">✦</span><span class="nav-text">ปรึกษานิยาย</span></button>
+      </nav>
+      <nav class="nav settings-nav" aria-label="การตั้งค่า">
+        <button type="button" id="appearance-open" aria-label="ตั้งค่า" title="ตั้งค่า" aria-haspopup="dialog" aria-controls="appearance-dialog"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">ตั้งค่า</span></button>
       </nav>
       <div class="side-bottom">
         <div class="writing-tip"><strong>✦ พื้นที่ของคุณ</strong><p>ทุกเรื่องมีพื้นที่และเครื่องมือเป็นของตัวเอง</p></div>
