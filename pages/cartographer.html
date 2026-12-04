@@ -864,7 +864,7 @@ function scale(value,anchorX=W/2,anchorY=H/2){
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
-  if(zoom===1){ox=0;oy=0}else clampView();
+  clampView();
   $("fit").textContent=Math.round(zoom*100)+"%";
   draw();
 }
