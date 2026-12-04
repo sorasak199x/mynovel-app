@@ -109,15 +109,20 @@ const biomeAssets=[
   {name:"ดินแดนปีศาจ",variants:["หินบะซอลต์ร้าว","ลานเถ้าทมิฬ"],width:64},
   {name:"หาดทรายล้วน",variants:["ทรายละเอียด","ทรายชื้นเป็นริ้ว"],width:64},
   {name:"คลื่นทะเล",variants:["ระลอกคลื่น","คลื่นแตกฟอง"],width:70},
-  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ดอกไม้ประปราย"],width:52}
+  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ดอกไม้ประปราย"],width:52},
+  {name:"พื้นดิน",variants:["ดินร่วน","ดินปนกรวด"],width:64},
+  {name:"ทุ่งหญ้าตามภูมิอากาศ",variants:["ทุ่งหญ้าเขตร้อน","ทุ่งหญ้าหิมะ"],width:52},
+  {name:"ของตกแต่ง",variants:["ก้อนหินมอส","ปากถ้ำ"],width:54},
+  {name:"หน้าผา",variants:["หน้าผาหินชนวน","ผาหินเป็นชั้น"],width:82}
 ];
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
 const shoreSheet=new Image(),meadowSheet=new Image();
-const routeDots=new Image();
+const detailSheet=new Image(),routeDots=new Image();
 const imagePaths=new Map([
+  [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],[shoreSheet,"../assets/maps/brushes/sand-and-surf.svg"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
@@ -126,6 +131,7 @@ const imagePaths=new Map([
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
+  if(kind>=18)return detailSheet;
   if(kind===17)return meadowSheet;
   if(kind===15||kind===16)return shoreSheet;
   if(kind===10)return bambooSheet;
@@ -178,6 +184,12 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
+  if(kind>=18){
+    if(!detailSheet.naturalWidth)return;
+    const cell=(kind-18)*2+variant,side=detailSheet.naturalWidth/4;
+    g.drawImage(detailSheet,(cell%4)*side,Math.floor(cell/4)*side,side,side,x-width/2,y-width*.9,width,width);
+    return;
+  }
   if(kind===17){
     if(!meadowSheet.naturalWidth)return;
     const height=width*meadowSheet.naturalHeight/meadowSheet.naturalWidth;
@@ -615,12 +627,12 @@ function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new 
 function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";queueMapDraw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
 const brushGroups=[
-  {name:"ป่าและต้นไม้",kinds:[0,1,10]},
-  {name:"ภูเขาและหิมะ",kinds:[2,4,8]},
+  {name:"พื้นที่",kinds:[18,12,14,9,3,8]},
+  {name:"ป่า",kinds:[1,10,11,13]},
+  {name:"ภูเขา",kinds:[2,4,21]},
+  {name:"ทุ่งหญ้า",kinds:[7,17,19]},
   {name:"ชายฝั่ง",kinds:[5,6,15,16]},
-  {name:"ทุ่งหญ้า",kinds:[7,17]},
-  {name:"ทะเลทราย",kinds:[9,3]},
-  {name:"พื้นที่แห้งแล้ง",kinds:[12,13,14,11]}
+  {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
 function biomePalette(pal){
   const selected=brushGroups.find(group=>group.kinds.includes(assetKind));
