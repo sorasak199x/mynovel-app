@@ -113,15 +113,18 @@ const biomeAssets=[
   {name:"พื้นดิน",variants:["ดินร่วน","ดินปนกรวด"],width:64},
   {name:"ทุ่งหญ้าตามภูมิอากาศ",variants:["ทุ่งหญ้าเขตร้อน","ทุ่งหญ้าหิมะ"],width:52},
   {name:"ของตกแต่ง",variants:["ก้อนหินมอส","ปากถ้ำ"],width:54},
-  {name:"หน้าผา",variants:["หน้าผาหินชนวน","ผาหินเป็นชั้น"],width:82}
+  {name:"หน้าผา",variants:["หน้าผาหินชนวน","ผาหินเป็นชั้น"],width:82},
+  {name:"ชายฝั่งตรง",variants:["โขดหินริมฝั่งแนวตรง","แนวคลื่นตรง"],width:66},
+  {name:"ชายหาดตรง",variants:["หาดกรวดแนวตรง","หาดขอนไม้แนวตรง"],width:62}
 ];
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
 const meadowSheet=new Image();
-const coastSheet=new Image(),detailSheet=new Image(),routeDots=new Image();
+const straightCoastSheet=new Image(),coastSheet=new Image(),detailSheet=new Image(),routeDots=new Image();
 const imagePaths=new Map([
+  [straightCoastSheet,"../assets/maps/brushes/straight-coastal-shores.svg"],
   [coastSheet,"../assets/maps/brushes/coastal-shores.svg"],
   [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
@@ -131,7 +134,9 @@ const imagePaths=new Map([
   [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg?v=turquoise"]
 ]);
 let oceanTile,toolbarFrame=null;
+function isStraightCoast(kind){return kind===22||kind===23}
 function assetSheet(kind){
+  if(isStraightCoast(kind))return straightCoastSheet;
   if(kind>=18)return detailSheet;
   if(kind===17)return meadowSheet;
   if([5,6,15,16].includes(kind))return coastSheet;
@@ -185,7 +190,7 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
-  if(kind>=18){
+  if(kind>=18&&!isStraightCoast(kind)){
     if(!detailSheet.naturalWidth)return;
     const cell=(kind-18)*2+variant,side=detailSheet.naturalWidth/4;
     g.drawImage(detailSheet,(cell%4)*side,Math.floor(cell/4)*side,side,side,x-width/2,y-width*.9,width,width);
@@ -200,10 +205,11 @@ function drawAsset(g,kind,variant,x,y,width){
   // Replay saved sand and wave strokes with the remaining beach and coast art.
   if(kind===15)kind=6;
   if(kind===16){kind=5;variant=1}
-  if(kind===5||kind===6){
-    if(!coastSheet.naturalWidth)return;
-    const w=coastSheet.naturalWidth/2,h=coastSheet.naturalHeight/2,height=width*h/w;
-    g.drawImage(coastSheet,variant*w,(kind-5)*h,w,h,x-width/2,y-height*.9,width,height);
+  if(kind===5||kind===6||isStraightCoast(kind)){
+    const sheet=assetSheet(kind),row=isStraightCoast(kind)?kind-22:kind-5;
+    if(!sheet.naturalWidth)return;
+    const w=sheet.naturalWidth/2,h=sheet.naturalHeight/2,height=width*h/w;
+    g.drawImage(sheet,variant*w,row*h,w,h,x-width/2,y-height*.9,width,height);
     return;
   }
   if(newBrushColumns.has(kind)){
@@ -635,7 +641,7 @@ const brushGroups=[
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
   {name:"ทุ่งหญ้า",kinds:[7,17,19]},
-  {name:"ชายฝั่ง",kinds:[5,6]},
+  {name:"ชายฝั่ง",kinds:[5,6,22,23]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
 const brushScroll=new Map();
@@ -681,7 +687,7 @@ function biomePalette(pal){
       preview.setAttribute("aria-hidden","true");
       const g=preview.getContext("2d");
       g.translate(48,42);orientStamp(g,Math.max(0,brushDirection));
-      drawAsset(g,kind,variant,0,kind===5||kind===6?14:22,54);
+      drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:22,54);
       b.append(preview);choices.append(b);
     });
   }
@@ -752,7 +758,8 @@ function sampleBrush(stroke,state,emit,live=false){
   const add=(x,y,angle)=>{
     const i=state.count++,seed=stroke.seed||0,n=hash(i,kind||0,seed);
     if(route){emit({route:stroke.kind,x,y,width,angle,direction:stampDirection(stroke,i),variant:(i+seed)%2});return}
-    emit({kind,direction:stampDirection(stroke,i),x:x+(n-.5)*stroke.width*.32,y:y+(hash(i,7,seed)-.5)*stroke.width*.26,
+    const scatter=isStraightCoast(kind)?0:stroke.width;
+    emit({kind,direction:stampDirection(stroke,i),x:x+(n-.5)*scatter*.32,y:y+(hash(i,7,seed)-.5)*scatter*.26,
       width:stroke.stampWidth||width*(.85+.3*n),variant:stroke.variant<0?(i+seed)%2:stroke.variant});
   };
   if(route&&stroke.points.length<2)return;
