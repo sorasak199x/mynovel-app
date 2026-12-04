@@ -399,9 +399,9 @@ function releaseScene(scene){
   if(scene)for(const {layer} of scene.cache.values())layer.width=0;
   return null;
 }
-function indexFeature(scene,type,feature,padding){
+function indexFeature(scene,type,feature,padding,paddingY=padding){
   const {x,y}=feature;
-  for(let row=Math.floor((y-padding)/TILE_SIZE);row<=Math.floor((y+padding)/TILE_SIZE);row++){
+  for(let row=Math.floor((y-paddingY)/TILE_SIZE);row<=Math.floor((y+paddingY)/TILE_SIZE);row++){
     for(let col=Math.floor((x-padding)/TILE_SIZE);col<=Math.floor((x+padding)/TILE_SIZE);col++){
       const key=col+","+row;
       let bucket=scene.buckets.get(key);
@@ -416,7 +416,8 @@ function indexFeature(scene,type,feature,padding){
   }
 }
 function addSceneMark(scene,mark){
-  indexFeature(scene,"marks",mark,mark.width*1.15+(mark.beach?mark.length*.5:0)+2);
+  const pad=mark.width*1.15+2;
+  indexFeature(scene,"marks",mark,pad+(mark.beach?Math.abs(mark.b[0]-mark.a[0])/2:0),pad+(mark.beach?Math.abs(mark.b[1]-mark.a[1])/2:0));
 }
 function addGroundDab(scene,x,y,r,color){
   indexFeature(scene,"ground",{x,y,r,color},r+2);
@@ -465,6 +466,13 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   for(;i<ops.length;i++){
     if(i>start&&i%32===0&&performance.now()>=deadline)break;
     const {type,feature}=ops[i];
+    if(type==="marks"&&feature.ribbon==="sand"){
+      const batch=[feature];
+      while(batch.length<32&&ops[i+1]?.feature.ribbon==="sand")batch.push(ops[++i].feature);
+      drawSandBatch(g,batch);
+      if(performance.now()>=deadline){i++;break}
+      continue;
+    }
     if(type==="marks"){drawMark(g,feature);continue}
     if(type==="mask"){drawMask(g,[feature.a,feature.b],feature.width);continue}
     const {x,y,r,color}=feature;
@@ -475,45 +483,57 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   return i;
 }
 function drawScene(g,scene,view,ground=null,deadline=Infinity){
+  if(!ground&&!scene.buckets.size)return true;
+  let painted=false;
   let complete=true;
   const cache=scene.cache;
   const density=Math.min(1,Math.max(.125,2**Math.ceil(Math.log2(g.getTransform().a))));
   const side=Math.round(TILE_SIZE*density);
-  const cacheLimit=Math.ceil(MAX_CACHED_TILES/density**2);
-  if(scene.side!==side){
-    for(const {layer} of cache.values())layer.width=0;
-    cache.clear();scene.side=side;
-  }
+  const cacheLimit=Math.max(Math.ceil(MAX_CACHED_TILES/density**2),
+    (Math.ceil(view.width/TILE_SIZE)+1)*(Math.ceil(view.height/TILE_SIZE)+1));
   scene.cacheLimit=cacheLimit;
+  if(!zoomSettleTimer){
+    while(cache.size>cacheLimit)cache.delete(cache.keys().next().value);
+  }
   for(let row=Math.floor(view.top/TILE_SIZE);row<Math.ceil((view.top+view.height)/TILE_SIZE);row++){
     for(let col=Math.floor(view.left/TILE_SIZE);col<Math.ceil((view.left+view.width)/TILE_SIZE);col++){
       const key=col+","+row,bucket=scene.buckets.get(key);
       const x=col*TILE_SIZE,y=row*TILE_SIZE;
       if(!bucket){
+        // Blit adjacent ground-only tiles as a single strip.
+        const start=col;
+        const end=Math.ceil((view.left+view.width)/TILE_SIZE);
+        while(col+1<end&&!scene.buckets.has((col+1)+","+row))col++;
         if(ground){
           const gw=base.continental?W:1280,gh=base.continental?H:800;
-          const width=Math.min(TILE_SIZE,gw-x),height=Math.min(TILE_SIZE,gh-y);
-          if(x>=0&&y>=0&&width>0&&height>0)g.drawImage(ground,x*ground.width/gw,y*ground.height/gh,width*ground.width/gw,height*ground.height/gh,x,y,width,height);
+          const startX=Math.max(0,x),span=(col-start+1)*TILE_SIZE;
+          const width=Math.min(x+span,gw)-startX,height=Math.min(TILE_SIZE,gh-y);
+          if(y>=0&&width>0&&height>0)g.drawImage(ground,startX*ground.width/gw,y*ground.height/gh,width*ground.width/gw,height*ground.height/gh,startX,y,width,height);
         }
         continue;
       }
-      if(!cache.has(key)&&performance.now()>=deadline){complete=false;queueMapDraw();continue}
+      if(painted&&!cache.has(key)&&performance.now()>=deadline){complete=false;queueMapDraw();continue}
       let tile=cache.get(key);
       if(tile){
         cache.delete(key);
       }else if(!openingImages&&cache.size>=cacheLimit){
         const oldest=cache.keys().next().value;
         tile=cache.get(oldest);cache.delete(oldest);
-        tile.context.clearRect(0,0,TILE_SIZE,TILE_SIZE);
+        tile.context.clearRect(0,0,tile.layer.width,tile.layer.height);
         tile.count=0;tile.dirty=true;
       }else{
         const layer=document.createElement("canvas");
         layer.width=layer.height=side;
         tile={layer,context:layer.getContext("2d"),dirty:true,count:0};
       }
-      if(tile.layer.width!==side){tile.layer.width=tile.layer.height=side;tile.count=0;tile.dirty=true}
+      if(tile.layer.width!==side&&(!zoomSettleTimer||deadline===Infinity)){
+        if(!painted||performance.now()<deadline){
+          tile.layer.width=tile.layer.height=side;tile.count=0;tile.dirty=true;
+        }else{complete=false;queueMapDraw()}
+      }
       if(tile.dirty){
-        if(performance.now()<deadline){
+        if(!painted||performance.now()<deadline){
+          painted=true;
           tile.count=paintSceneTile(tile.context,x,y,bucket,ground,tile.count,deadline);
           tile.dirty=tile.count<(bucket?.ops.length||0);
         }
@@ -606,13 +626,13 @@ function draw(g=ctx,screen=true,view,dirty){
     g.translate(ox,oy);g.scale(zoom,zoom);
   }
   if(!screen||!openingImages)advanceScene();
-  const deadline=screen&&base.loading?performance.now()+5:Infinity;
+  const deadline=screen?performance.now()+6:Infinity;
   const terrainComplete=base.scene&&drawScene(g,base.scene,view,base.ground,deadline);
   const liveBrush=screen&&gesture?.stroke?.imageBrush&&gesture.stroke;
-  if(liveBrush&&liveBrush.asset!==SURF)drawLive(g,liveBrush,view);
+  if(liveBrush&&liveBrush.asset!==SURF)drawLive(g,liveBrush,view,deadline);
   const surf=base.scene?.surf;
   const surfComplete=!surf?.buckets.size||drawScene(g,surf,view,null,deadline);
-  if(liveBrush&&liveBrush.asset===SURF)drawLive(g,liveBrush,view);
+  if(liveBrush&&liveBrush.asset===SURF)drawLive(g,liveBrush,view,deadline);
   const routesComplete=base.routes&&drawScene(g,base.routes,view,null,deadline);
   if(screen&&!base.build&&terrainComplete&&surfComplete&&routesComplete){
     base.loading=false;
@@ -624,7 +644,7 @@ function draw(g=ctx,screen=true,view,dirty){
       $("map-stage").setAttribute("aria-busy","false");
     }
   }
-  if(screen&&gesture?.line)drawLive(g,gesture.line,view);
+  if(screen&&gesture?.line)drawLive(g,gesture.line,view,deadline);
   if(liveErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
   if(screen){
     g.globalCompositeOperation="destination-over";
@@ -825,7 +845,42 @@ function sandRibbon(layer){
   c.putImageData(img,0,0);beachTextures.set(layer,tile);return tile;
 }
 const ribbonPatterns=new WeakMap();
+// Sand grains stay in world coordinates, including when a later stroke crosses this one.
+const sandGrains=[];
+function sandGrainTile(band){
+  if(sandGrains[band])return sandGrains[band];
+  const tile=document.createElement("canvas");tile.width=tile.height=96;
+  const c=tile.getContext("2d"),pixels=c.createImageData(96,96);
+  for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+    const n=hash(x,y,83),shade=(n-.5)*28+3*Math.sin(x*Math.PI/24)*Math.cos(y*Math.PI/16);
+    const offset=(y*96+x)*4;
+    pixels.data.set([221+shade,195+shade,148+shade,hash(x,y,29)<[.2,.58,1][band]?255:0],offset);
+  }
+  c.putImageData(pixels,0,0);sandGrains[band]=tile;return tile;
+}
+const sandPatterns=new WeakMap();
+function drawSandBatch(g,marks){
+  let patterns=sandPatterns.get(g);
+  if(!patterns){patterns=[0,1,2].map(i=>g.createPattern(sandGrainTile(i),"repeat"));sandPatterns.set(g,patterns)}
+  g.save();
+  for(let i=0;i<3;i++){
+    g.fillStyle=patterns[i];g.beginPath();
+    for(const m of marks){
+      const offset=m.width*.36,radius=m.width*[.39,.365,.34][i];
+      const ax=m.a[0]+m.n0[0]*offset,ay=m.a[1]+m.n0[1]*offset;
+      const bx=m.b[0]+m.n1[0]*offset,by=m.b[1]+m.n1[1]*offset;
+      const theta=Math.atan2(by-ay,bx-ax),halfPi=Math.PI/2;
+      g.moveTo(ax-radius*Math.sin(theta),ay+radius*Math.cos(theta));
+      g.arc(ax,ay,radius,theta+halfPi,theta+3*halfPi);
+      g.arc(bx,by,radius,theta-halfPi,theta+halfPi);
+      g.closePath();
+    }
+    g.fill();
+  }
+  g.restore();
+}
 function drawBeach(g,m){
+  if(m.ribbon==="sand"){drawSandBatch(g,[m]);return}
   const {a,b,n0,n1,width,length,side}=m,dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length;
   let patterns=ribbonPatterns.get(g);
   if(!patterns){patterns=new Map();ribbonPatterns.set(g,patterns)}
@@ -929,10 +984,10 @@ function drawMarkAt(g,m,x,y){
   const radius=m.width/2;
   g.drawImage(routeDots,left,top,sw,sh,x-radius,y-radius,m.width,m.width);
 }
-function drawLive(g,stroke,view){
+function drawLive(g,stroke,view,deadline){
   const preview=gesture.preview??={scene:createScene(),state:{}};
   sampleBrush(stroke,preview.state,mark=>addSceneMark(preview.scene,mark),true);
-  drawScene(g,preview.scene,view);
+  drawScene(g,preview.scene,view,null,deadline);
   for(const mark of preview.state.tail||[])drawMark(g,mark);
 }
 let mapDrawFrame=null,fullFrame=false;
@@ -961,7 +1016,8 @@ function paint(x,y){
   x=Math.round(x*4)/4;y=Math.round(y*4)/4;
   const points=gesture.stroke.points;
   const last=points[points.length-1];
-  if(last&&Math.hypot(x-last[0],y-last[1])<2)return;
+  const minStep=isRibbon(gesture.stroke.asset)?Math.max(2,Math.min(gesture.stroke.width*.08,1.5/(screenFit().scale*zoom))):2;
+  if(last&&Math.hypot(x-last[0],y-last[1])<minStep)return;
   if(gesture.stroke.imageBrush){
     const pad=gesture.stroke.width*2+4;
     const dirty=gesture.dirty??={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
@@ -1039,15 +1095,18 @@ function clampView(){
   ox=Math.max(W*(.75-zoom),Math.min(W*.25,ox));
   oy=Math.max(H*(.75-zoom),Math.min(H*.25,oy));
 }
+let zoomSettleTimer=0;
 function scale(value,anchorX=W/2,anchorY=H/2){
   const next=Math.max(1,Math.min(40,value));
   if(next===zoom)return;
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
+  clearTimeout(zoomSettleTimer);
+  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;queueMapDraw()},120);
   clampView();
   $("fit").textContent=Math.round(zoom*100)+"%";
-  draw();
+  queueMapDraw();
 }
 canvas.addEventListener("wheel",event=>{
   if(!atlas||event.deltaY===0)return;
