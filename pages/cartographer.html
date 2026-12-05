@@ -28,6 +28,19 @@
 #tools input[type=range]{width:clamp(75px,10vw,145px);margin:0}
 #tools output{min-width:4ch;font-variant-numeric:tabular-nums}
 #palette:empty{display:none}
+#tools{height:72px;flex:none}
+#palette{padding:0 0 10px}
+@media(min-width:761px){
+  aside{min-width:0;scrollbar-gutter:stable}
+  #palette .brush-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:250px;overflow:auto;align-content:start}
+  #palette .brush-grid button{justify-content:center}
+  article>.bar{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #hint{height:3em;overflow:auto}
+}
+@media(max-width:760px){
+  #tools{height:68px}
+  html{scrollbar-gutter:stable}
+}
 </style>
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
 <script>
@@ -55,8 +68,8 @@
 </script>
 <body class="map-interface">
 <header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="deleteWorld" type="button" disabled>ลบแผนที่</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
-<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="palette"></div><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas><div id="map-grid" aria-hidden="true" hidden></div></div><div class="bar"><span id="hint"></span><div><button type="button" id="toggle-grid" aria-controls="map-grid" aria-pressed="false">ตาราง</button> <button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
-<aside><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
+<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas><div id="map-grid" aria-hidden="true" hidden></div></div><div class="bar"><span id="hint"></span><div><button type="button" id="toggle-grid" aria-controls="map-grid" aria-pressed="false">ตาราง</button> <button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
+<aside><div id="palette"></div><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
 <dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><button value="ok">สร้าง</button><button type="button" id="cancel">ยกเลิก</button></form></dialog>
 <dialog id="deleteWorldDialog">
   <form id="deleteWorldForm" method="dialog">
