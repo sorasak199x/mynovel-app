@@ -119,7 +119,10 @@ const biomeAssets=[
   {name:"ชายฝั่งตรง",variants:["โขดหินริมฝั่งแนวตรง","แนวคลื่นตรง"],width:66},
   {name:"ชายหาดตรง",variants:["หาดกรวดแนวตรง","หาดขอนไม้แนวตรง"],width:62},
   {name:"แนวหาดทราย",variants:["ลากแนวหาดทราย"],width:64},
-  {name:"คลื่นเกยหาด",variants:["ลากแนวคลื่นเกยหาด"],width:64}
+  {name:"คลื่นเกยหาด",variants:["ลากแนวคลื่นเกยหาด"],width:64},
+  {name:"ทุ่งหญ้าเขตร้อน",variants:["ทุ่งหญ้าใบเขียว","ทุ่งหญ้ารวงทอง"],width:52},
+  {name:"ทุ่งหญ้าเขตหนาว",variants:["ทุ่งหญ้าลู่ลม","ทุ่งหญ้าอัลไพน์"],width:52},
+  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ทุ่งดอกม่วง","ทุ่งดอกไม้สีทอง"],width:52}
 ];
 const BEACH=24,SURF=25;
 function isRibbon(kind){return kind===BEACH||kind===SURF}
@@ -128,13 +131,15 @@ let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
-const meadowSheet=new Image();
+const meadowSheet=new Image(),grasslands=new Image();
+const grasslandColumns=new Map([[26,0],[27,1],[28,2]]);
 const straightCoastSheet=new Image(),coastSheet=new Image(),detailSheet=new Image(),routeDots=new Image();
 const imagePaths=new Map([
   [straightCoastSheet,"../assets/maps/brushes/straight-coastal-shores.svg"],
   [coastSheet,"../assets/maps/brushes/coastal-shores.svg"],
   [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
+  [grasslands,"../assets/maps/brushes/grasslands.svg"],
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
   [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
@@ -143,6 +148,7 @@ const imagePaths=new Map([
 let oceanTile,toolbarFrame=null;
 function isStraightCoast(kind){return kind===22||kind===23}
 function assetSheet(kind){
+  if(grasslandColumns.has(kind))return grasslands;
   if(isRibbon(kind))return straightCoastSheet;
   if(isStraightCoast(kind))return straightCoastSheet;
   if(kind>=18)return detailSheet;
@@ -202,6 +208,13 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
+  if(grasslandColumns.has(kind)){
+    if(!grasslands.naturalWidth)return;
+    const cellWidth=grasslands.naturalWidth/3,cellHeight=grasslands.naturalHeight/2;
+    g.drawImage(grasslands,grasslandColumns.get(kind)*cellWidth,variant*cellHeight,cellWidth,cellHeight,
+      x-width/2,y-width/2,width,width);
+    return;
+  }
   if(kind===BEACH){kind=22;variant=1}
   if(kind>=18&&!isStraightCoast(kind)){
     if(!detailSheet.naturalWidth)return;
@@ -829,7 +842,7 @@ const brushGroups=[
   {name:"พื้นที่",kinds:[18,12,14,9,3,8]},
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
-  {name:"ทุ่งหญ้า",kinds:[7,17,19]},
+  {name:"ทุ่งหญ้า",kinds:[26,27,28]},
   {name:"ชายฝั่ง",kinds:[BEACH,SURF]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
@@ -878,7 +891,7 @@ function biomePalette(pal){
       g.translate(48,42);if(!isRibbon(kind))orientStamp(g,Math.max(0,brushDirection));
       if(isRibbon(kind)){
         sampleBeach({asset:kind,ribbon:kind===SURF?"surf":"sand",width:28,points:[[-40,-7],[-18,0],[0,3],[18,1],[40,-8]]},{},mark=>drawBeach(g,mark));
-      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:22,54);
+      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:grasslandColumns.has(kind)?0:22,54);
       b.append(preview);choices.append(b);
     });
   }
