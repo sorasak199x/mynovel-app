@@ -1256,11 +1256,11 @@ document.addEventListener("keydown",undoMapShortcut);
 $("undo").onclick=()=>restore(history,future);$("redo").onclick=()=>restore(future,history);$("places").onchange=e=>{selected=e.target.value;refresh()};$("worlds").onchange=async e=>{const id=e.target.value;e.target.value=active;if(await prepareWorld(id)){openWorld(id);persist()}};
 let zoomSettleTimer=0,zoomImage=null,overviewImage=null,displayCamera=null;
 function saveOverview(){
-  const factor=Math.min(1,1024/Math.max(canvas.width,canvas.height));
+  // Keep the fitted frame at backing-store resolution for a pixel-exact return.
   const layer=document.createElement("canvas");
-  layer.width=Math.max(1,Math.round(canvas.width*factor));layer.height=Math.max(1,Math.round(canvas.height*factor));
+  layer.width=canvas.width;layer.height=canvas.height;
   layer.getContext("2d").drawImage(canvas,0,0,layer.width,layer.height);
-  overviewImage={layer,camera:cameraFrame(),width:canvas.width,height:canvas.height};
+  overviewImage={layer,camera:cameraFrame(),width:canvas.width,height:canvas.height,selected};
 }
 function positionGrid(){
   const grid=$("map-grid");
@@ -1300,12 +1300,31 @@ function previewZoom(){
     ctx.drawImage(overviewImage.layer,...wide);
   }
   if(detail)ctx.drawImage(zoomImage.layer,...detail);
+  displayCamera=now;
   positionGrid();
   return true;
+}
+function returnToOverview(){
+  clearTimeout(zoomSettleTimer);zoomSettleTimer=0;
+  fitWorld();
+  const now=cameraFrame(),image=overviewImage;
+  if(!gesture&&!openingImages&&image&&image.selected===selected&&
+    image.width===canvas.width&&image.height===canvas.height&&
+    image.camera.scale===now.scale&&image.camera.x===now.x&&image.camera.y===now.y){
+    if(mapDrawFrame!==null){cancelAnimationFrame(mapDrawFrame);mapDrawFrame=null;fullFrame=false}
+    ctx.drawImage(image.layer,0,0);
+    displayCamera=now;
+    positionGrid();
+  }else{
+    overviewImage=null;
+    queueMapDraw();
+  }
+  $("fit").textContent="100%";
 }
 function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top+overview.height/2){
   const next=Math.max(1,Math.min(10,value));
   if(next===zoom)return;
+  if(next===1){returnToOverview();return}
   if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
     const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
     layer.getContext("2d").drawImage(canvas,0,0);
@@ -1314,9 +1333,7 @@ function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
-  if(next===1){
-    const detail=zoomImage;fitWorld();zoomImage=detail;
-  }else clampMapPan();
+  clampMapPan();
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},65);
 
@@ -1345,7 +1362,7 @@ document.addEventListener("fullscreenchange",()=>{
   $("fullscreen").setAttribute("aria-pressed",String(full));
   $("fullscreen").textContent=full?"ออกจากเต็มหน้าจอ":"เต็มหน้าจอ";
 });
-$("plus").onclick=()=>scale(zoom*1.3);$("minus").onclick=()=>scale(zoom/1.3);$("fit").onclick=()=>{fitWorld();refresh()};
+$("plus").onclick=()=>scale(zoom*1.3);$("minus").onclick=()=>scale(zoom/1.3);$("fit").onclick=returnToOverview;
 $("create").onclick=()=>{$("newTitle").value="โลกที่ "+(atlas.length+1);$("newWorld").returnValue="";$("newWorld").showModal()};$("cancel").onclick=()=>$("newWorld").close();$("newWorld").onclose=()=>{if($("newWorld").returnValue!=="ok")return;const w=world($("newTitle").value.trim()||"โลกใหม่",$("preset").value);atlas.push(w);openWorld(w.id);persist()};
 $("deleteWorld").onclick=()=>{
   const map=current(),dialog=$("deleteWorldDialog");
