@@ -454,7 +454,14 @@ function* buildRouteScene(w,scene){
   let next=0;
   for(let i=0;i<=strokes.length;i++){
     while(next<lines.length&&(lines[next].strokeIndex||0)<=i){
-      sampleBrush(lines[next++],{},mark=>addSceneMark(scene,mark));
+      const line=lines[next++],emit=mark=>addSceneMark(scene,mark);
+      if(line.ribbon==="road"||line.ribbon==="river"){
+        const state={};
+        for(let end=128;end<line.points.length-1;end+=128){
+          sampleBeach(line,state,emit,false,end);yield;
+        }
+        sampleBeach(line,state,emit,false);
+      }else sampleBrush(line,{},emit);
       yield;
     }
     if(strokes[i]?.mask){applyMask(scene,strokes[i]);yield}
@@ -473,8 +480,8 @@ function releaseScene(scene){
   }
   return null;
 }
-function indexFeature(scene,type,feature,padding,paddingY=padding){
-  const {x,y}=feature;
+function indexFeature(scene,type,feature,padding,paddingY=padding,starts){
+  const {x,y}=feature,operation={type,feature};
   for(let row=Math.floor((y-paddingY)/TILE_SIZE);row<=Math.floor((y+paddingY)/TILE_SIZE);row++){
     for(let col=Math.floor((x-padding)/TILE_SIZE);col<=Math.floor((x+padding)/TILE_SIZE);col++){
       const key=col+","+row;
@@ -483,13 +490,21 @@ function indexFeature(scene,type,feature,padding,paddingY=padding){
         bucket={ops:[]};
         scene.buckets.set(key,bucket);
       }
-      bucket.ops.push({type,feature});
+      if(starts&&!starts.has(key))starts.set(key,bucket.ops.length);
+      bucket.ops.push(operation);
       const cached=scene.cache.get(key);
       if(cached)cached.dirty=true;
     }
   }
 }
-function addSceneMark(scene,mark){
+function addSceneMark(scene,mark,starts){
+  if(mark.ribbon==="road"||mark.ribbon==="river"){
+    // All four band edges lie within 0.535 widths of their endpoint normal.
+    const r=mark.width*.54;
+    const px=Math.abs(mark.b[0]-mark.a[0])/2+r*Math.max(Math.abs(mark.n0[0]),Math.abs(mark.n1[0]))+1;
+    const py=Math.abs(mark.b[1]-mark.a[1])/2+r*Math.max(Math.abs(mark.n0[1]),Math.abs(mark.n1[1]))+1;
+    indexFeature(scene,"marks",mark,px,py,starts);return;
+  }
   const pad=mark.width*1.15+2;
   indexFeature(scene,"marks",mark,pad+(mark.beach?Math.abs(mark.b[0]-mark.a[0])/2:0),pad+(mark.beach?Math.abs(mark.b[1]-mark.a[1])/2:0));
 }
@@ -558,6 +573,17 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   for(;i<ops.length;i++){
     if(i>start&&i%32===0&&performance.now()>=deadline)break;
     const {type,feature}=ops[i];
+    if(type==="marks"&&(feature.ribbon==="road"||feature.ribbon==="river")){
+      const batch=[feature];
+      while(batch.length<32){
+        const next=ops[i+1]?.feature;
+        if(next?.a!==batch.at(-1).b||next.ribbon!==feature.ribbon||next.style!==feature.style)break;
+        batch.push(next);i++;
+      }
+      drawRouteBatch(g,batch);
+      if(performance.now()>=deadline){i++;break}
+      continue;
+    }
     if(type==="marks"&&feature.ribbon==="sand"){
       const batch=[feature];
       while(batch.length<32&&ops[i+1]?.feature.ribbon==="sand")batch.push(ops[++i].feature);
@@ -827,9 +853,9 @@ function updateLiveErase(action){
 const frameBuffer=document.createElement("canvas"),frameContext=frameBuffer.getContext("2d");
 function draw(g=ctx,screen=true,view,dirty){
   if(screen&&openingImages){
-    if(!base.ready||[...openingImages].some(image=>!image.complete))return;
+    if(!base.ready)return;
     advanceScene();
-    if(base.build)return;
+    if(base.build||[...openingImages].some(image=>!image.complete))return;
   }
   let region=null;
   if(screen){
@@ -907,9 +933,14 @@ function snapshot(w=current()){
 function persist(){
   commit?.({version:1,active,worlds:atlas.map(w=>snapshot(w))});
 }
+const historyBounds=new WeakMap();
+function rememberBounds(entry){
+  if(!overviewDirty||pendingBounds)historyBounds.set(entry,pendingBounds||overview);
+}
 function finish(before,changed=true,redraw=true){
   zoomImage=null;displayCamera=null;
   if(!changed)return;
+  rememberBounds(before);
   overviewImage=null;
   const strokeStart=before.strokes?.length||0,lineStart=before.lines.length;
   const appended=(current().strokes?.length||0)>strokeStart||current().lines.length>lineStart;
@@ -925,12 +956,47 @@ function finish(before,changed=true,redraw=true){
   if(redraw)refresh();
   else{$("undo").disabled=!history.length;$("redo").disabled=!future.length}
 }
+const routeEdits=new WeakMap();
+function appendRoute(scene,line){
+  const starts=new Map();
+  sampleBrush(line,{},mark=>addSceneMark(scene,mark,starts));
+  let edits=routeEdits.get(scene);
+  if(!edits){edits=new WeakMap();routeEdits.set(scene,edits)}
+  edits.set(line,starts);
+}
+function restoreRouteChange(previous,next){
+  const scene=base?.routes;
+  if(!scene||base.build||Math.abs(previous.lines.length-next.lines.length)!==1)return false;
+  const adding=next.lines.length>previous.lines.length;
+  const longer=adding?next.lines:previous.lines,shorter=adding?previous.lines:next.lines;
+  const line=longer.at(-1);
+  if(!line.ribbon||!shorter.every((item,i)=>item===longer[i])||
+    (previous.strokes?.length||0)!==(next.strokes?.length||0)||
+    !((previous.strokes||[]).every((item,i)=>item===next.strokes[i])))return false;
+  if(adding){appendRoute(scene,line);return true}
+  const starts=routeEdits.get(scene)?.get(line);
+  if(!starts){
+    releaseScene(scene);base.routes=createScene();base.build=buildRouteScene(next,base.routes);
+    return true;
+  }
+  for(const [key,count] of starts){
+    const bucket=scene.buckets.get(key);
+    bucket.ops.length=count;
+    if(!count)scene.buckets.delete(key);
+    scene.cache.delete(key);
+    for(let side=TILE_SIZE;side>=TILE_SIZE/8;side/=2)takeDetail(scene,key+":"+side);
+  }
+  return true;
+}
 function restore(from,to){
   if(!from.length||gesture)return;
-  to.push(snapshot());
-  atlas[atlas.findIndex(w=>w.id===active)]=from.pop();
-  pendingBounds=null;overviewDirty=true;if(zoom===1)fitWorld();
-  rebuild();persist();refresh();
+  const previous=current(),next=from.pop();
+  const saved=snapshot();rememberBounds(saved);to.push(saved);
+  const kept=restoreRouteChange(previous,next);
+  atlas[atlas.findIndex(w=>w.id===active)]=next;
+  pendingBounds=historyBounds.get(next)||null;overviewDirty=true;if(zoom===1)fitWorld();
+  if(kept){overviewImage=null;zoomImage=null;displayCamera=null}else rebuild();
+  persist();refresh();
 }
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
 function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.ceil(zoom*100)+"%";queueMapDraw()}
@@ -1024,7 +1090,7 @@ function toolButton(id,name){
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>toolButton(id,name)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal,tools)}if(["erase","road","river"].includes(mode)){
   tools.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
-}if(mode==="road"||mode==="river"){tools.append(flipControls())}
+}if(mode==="road"||mode==="river"){tools.append(flipControls());routePalette(pal,mode)}
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
@@ -1062,13 +1128,13 @@ function beachNormal(points,i,side){
   const len=Math.hypot(dx,dy)||1;
   return [-dy/len*side,dx/len*side];
 }
-function sampleBeach(stroke,state,emit,live){
+function sampleBeach(stroke,state,emit,live,end=stroke.points.length-1){
   const pts=stroke.points,width=stroke.width,side=stroke.beachSide||1;
   state.next??=0;state.distance??=0;state.tail=[];
-  for(let i=state.next;i<pts.length-1;i++){
+  for(let i=state.next;i<end;i++){
     const a=pts[i],b=pts[i+1],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(!length){state.next=i+1;continue}
-    const mark={beach:true,ribbon:stroke.ribbon||"legacy",a,b,width,length,side,flip:stroke.flip||0,offset:state.distance,
+    const mark={beach:true,ribbon:stroke.ribbon||"legacy",a,b,width,length,side,style:stroke.style,flip:stroke.flip||0,offset:state.distance,
       x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,n0:beachNormal(pts,i,side),n1:beachNormal(pts,i+1,side)};
     if(live&&i===pts.length-2){state.tail.push(mark);break}
     emit(mark);state.next=i+1;state.distance+=length;
@@ -1136,13 +1202,28 @@ function drawSandBatch(g,marks){
 }
 // Layered terrain textures repeat in world space so grain and stones stay aligned at joins.
 const routeMaterials=new Map();
+const routeStyleChoices={road:[["road","ทางเดินดิน"],["cobble","ถนนหินปู"],["royal","ถนนศิลาราชัน"]],river:[["river","แม่น้ำตลิ่งหญ้า"],["glacial","ธารน้ำแข็ง"],["arcane","ธารเวทมนตร์"]]};
+const selectedRouteStyle={road:"road",river:"river"};
+function routePalette(pal,kind){
+  for(const [id,label] of routeStyleChoices[kind]){
+    pal.append(button(label,()=>{selectedRouteStyle[kind]=id;toolbar()},selectedRouteStyle[kind]===id));
+  }
+}
 const routeBands={
+  cobble:[[.5,"verge"],[.43,"gravel"],[.38,"cobble"]],
+  royal:[[.5,"slate"],[.44,"gold"],[.405,"royal"]],
+  glacial:[[.5,"slate"],[.44,"ice"],[.34,"paleWater"],[.22,"deepIce"]],
+  arcane:[[.5,"bank"],[.43,"amethyst"],[.34,"lilac"],[.22,"violet"]],
   road:[[.5,"verge"],[.42,"gravel"],[.34,"earth"]],
   river:[[.5,"bank"],[.435,"shingle"],[.365,"shallows"],[.255,"channel"]]
 };
 function routeMaterial(name){
   if(routeMaterials.has(name))return routeMaterials.get(name);
   const colors={
+    slate:["#565d65","#898b92","#393f4d"],gold:["#b79755","#f5dc87","#806937"],
+    cobble:["#736e65","#c6beb0","#45413c"],royal:["#444963","#a7a5bf","#303448"],
+    ice:["#b6d8df","#edfaff","#7dabbc"],paleWater:["#83ccdc","#baf8f6","#72b5c7"],deepIce:["#39809c","#80b9cd","#316e8e"],
+    amethyst:["#8f75a9","#d1abd9","#695482"],lilac:["#9b86c9","#eaccfb","#867cbc"],violet:["#5c5798","#d0b6f3","#51478b"],
     verge:["#786e46","#a19a67","#62593c"],gravel:["#a28c68","#c4b18c","#786b54"],
     earth:["#bda27b","#d3bb93","#aa8f6b"],bank:["#778153","#a1a36c","#636c43"],
     shingle:["#ac9b79","#cbbc98","#86795f"],shallows:["#57a69d","#82c1ad","#469995"],
@@ -1159,11 +1240,19 @@ function routeMaterial(name){
       c.strokeStyle=dark;c.beginPath();c.moveTo(x-2,y-2);c.lineTo(x,y+1);c.lineTo(x+1,y-3);c.stroke();
     }
   }
+  if(name==="cobble"||name==="royal"){
+    const royal=name==="royal",h=royal?16:8,w=royal?32:16;
+    c.globalAlpha=1;c.fillStyle=dark;c.fillRect(0,0,64,64);
+    for(let row=0;row<64/h;row++)for(let col=-1;col<64/w;col++){
+      const x=col*w+(row%2)*w/2,y=row*h;
+      c.fillStyle=baseColor;c.beginPath();c.roundRect(x+1,y+1,w-2,h-2,royal?1:3);c.fill();
+      c.strokeStyle=light;c.globalAlpha=.45;c.beginPath();c.moveTo(x+3,y+2);c.lineTo(x+w-4,y+2);c.stroke();c.globalAlpha=1;
+    }
+  }
   routeMaterials.set(name,tile);return tile;
 }
-function drawRouteRibbon(g,m){
-  let patterns=ribbonPatterns.get(g);
-  if(!patterns){patterns=new Map();ribbonPatterns.set(g,patterns)}
+function routeEdges(m){
+  if(m.edges)return m.edges;
   const dx=(m.b[0]-m.a[0])/m.length,dy=(m.b[1]-m.a[1])/m.length;
   // Adjacent sections share end normals and edge widths, including at tight bends.
   const edge=(distance,side)=>{
@@ -1173,22 +1262,31 @@ function drawRouteRibbon(g,m){
   };
   const leftA=edge(m.offset,-1),rightA=edge(m.offset,1);
   const leftB=edge(m.offset+m.length,-1),rightB=edge(m.offset+m.length,1);
+  return m.edges={dx:dx*.4,dy:dy*.4,leftA,rightA,leftB,rightB};
+}
+function drawRouteBatch(g,marks){
+  const first=marks[0],bands=routeStyleChoices[first.ribbon].some(([id])=>id===first.style)?routeBands[first.style]:routeBands[first.ribbon];
+  let patterns=ribbonPatterns.get(g);
+  if(!patterns){patterns=new Map();ribbonPatterns.set(g,patterns)}
   g.save();
-  for(const [ratio,name] of routeBands[m.ribbon]){
+  for(const [ratio,name] of bands){
     let pattern=patterns.get(name);
     if(!pattern){pattern=g.createPattern(routeMaterial(name),"repeat");patterns.set(name,pattern)}
-    const radius=m.width*ratio;
     g.fillStyle=pattern;g.beginPath();
-    g.moveTo(m.a[0]-m.n0[0]*radius*leftA-dx*.4,m.a[1]-m.n0[1]*radius*leftA-dy*.4);
-    g.lineTo(m.b[0]-m.n1[0]*radius*leftB+dx*.4,m.b[1]-m.n1[1]*radius*leftB+dy*.4);
-    g.lineTo(m.b[0]+m.n1[0]*radius*rightB+dx*.4,m.b[1]+m.n1[1]*radius*rightB+dy*.4);
-    g.lineTo(m.a[0]+m.n0[0]*radius*rightA-dx*.4,m.a[1]+m.n0[1]*radius*rightA-dy*.4);
-    g.closePath();g.fill();
+    for(const m of marks){
+      const {dx,dy,leftA,rightA,leftB,rightB}=routeEdges(m),radius=m.width*ratio;
+      g.moveTo(m.a[0]-m.n0[0]*radius*leftA-dx,m.a[1]-m.n0[1]*radius*leftA-dy);
+      g.lineTo(m.b[0]-m.n1[0]*radius*leftB+dx,m.b[1]-m.n1[1]*radius*leftB+dy);
+      g.lineTo(m.b[0]+m.n1[0]*radius*rightB+dx,m.b[1]+m.n1[1]*radius*rightB+dy);
+      g.lineTo(m.a[0]+m.n0[0]*radius*rightA-dx,m.a[1]+m.n0[1]*radius*rightA-dy);
+      g.closePath();
+    }
+    g.fill();
   }
   g.restore();
 }
 function drawBeach(g,m){
-  if(m.ribbon==="road"||m.ribbon==="river"){drawRouteRibbon(g,m);return}
+  if(m.ribbon==="road"||m.ribbon==="river"){drawRouteBatch(g,[m]);return}
   if(m.ribbon==="sand"){drawSandBatch(g,[m]);return}
   const {a,b,n0,n1,width,length,side}=m,dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length;
   let patterns=ribbonPatterns.get(g);
@@ -1346,7 +1444,7 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,ribbon:mode,flip:brushFlip,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,ribbon:mode,style:selectedRouteStyle[mode],flip:brushFlip,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
@@ -1366,12 +1464,21 @@ canvas.onpointermove=e=>{
   else if(gesture.line){
     const events=e.getCoalescedEvents?.()||[];
     for(const sample of [...events,e]){
-      const next=point(sample),last=gesture.line.points.at(-1);
-      if(Math.hypot(next[0]-last[0],next[1]-last[1])>=2)gesture.line.points.push(next);
+      const line=gesture.line,next=point(sample),last=line.points.at(-1);
+      const step=Math.max(2,Math.min(line.width*.08,1.5/(screenFit().scale*zoom)));
+      if(Math.hypot(next[0]-last[0],next[1]-last[1])<step)continue;
+      const dirty=gesture.dirty??={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+      const pad=line.width*.55+2;
+      for(const [px,py] of [line.points.at(-2)||last,last,next]){
+        dirty.left=Math.min(dirty.left,px-pad);dirty.right=Math.max(dirty.right,px+pad);
+        dirty.top=Math.min(dirty.top,py-pad);dirty.bottom=Math.max(dirty.bottom,py+pad);
+      }
+      line.points.push(next);
     }
   }else if(gesture.stroke)paint(x,y);
   gesture.last=[x,y];
-  if(!gesture.stroke||gesture.dirty)queueMapDraw(Boolean(gesture.stroke));
+  if(gesture.dirty)queueMapDraw(true);
+  else if(!gesture.line&&!gesture.stroke)queueMapDraw();
 };
 function end(e){
   if(gesture?.id!==e.pointerId)return;
@@ -1397,7 +1504,7 @@ function end(e){
     if(completed.line.points.length>1){
       completed.line.strokeIndex=current().strokes?.length||0;
       current().lines.push(completed.line);
-      if(base.routes&&!base.build)sampleBrush(completed.line,{},mark=>addSceneMark(base.routes,mark));
+      if(base.routes&&!base.build)appendRoute(base.routes,completed.line);
     }
   }
   if(base.build&&(completed.stroke||completed.line?.points.length>1)){
