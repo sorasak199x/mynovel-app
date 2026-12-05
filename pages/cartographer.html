@@ -94,7 +94,7 @@ function stamp(g,index,x,y,size){
   return true;
 }
 const modes={select:"เลือก / ย้าย",biome:"วาดพื้นที่",erase:"ลบ",pin:"วางสถานที่",road:"เส้นทาง",river:"แม่น้ำ",pan:"เลื่อนแผนที่"};
-const instructions={erase:"ลากลบพื้นที่ ถนน และแม่น้ำ",select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกภาพแปรงและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากจากต้นทางไปยังปลายทาง",river:"ลากตามทางน้ำ",pan:"ลากเพื่อเลื่อนมุมมอง"};
+const instructions={erase:"ลากลบพื้นที่ ถนน และแม่น้ำ",select:"แตะหมุดเพื่อแก้บันทึก หรือลากเพื่อย้าย",biome:"เลือกภาพแปรงและรูปแบบ แล้วลากเพื่อวางภูมิประเทศ",paint:"ลากแปรงบนผืนแผนที่",pin:"เลือกไอคอนแล้วแตะเพื่อวาง",road:"ลากตามแนวถนน",river:"ลากตามแนวลำน้ำ ตลิ่งจะทอดตามทั้งสองฝั่ง",pan:"ลากเพื่อเลื่อนมุมมอง"};
 let atlas,active,commit,mode="select",icon=0,selected=null,zoom=1,ox=0,oy=0,gesture=null,history=[],future=[],base;
 let openingImages=null;
 const brushSizes=new Map();
@@ -228,7 +228,7 @@ function requestImage(image){
 function artworkImages(w){
   const images=new Set([ocean]);
   if(w.pins.length)images.add(markerArt);
-  if(w.lines.length)images.add(routeDots);
+  if(w.lines.some(line=>!line.ribbon))images.add(routeDots);
   for(const image of terrainImages(w))images.add(image);
   return images;
 }
@@ -1024,7 +1024,7 @@ function toolButton(id,name){
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>toolButton(id,name)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal,tools)}if(["erase","road","river"].includes(mode)){
   tools.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
-}if(mode==="road"||mode==="river"){requestImage(routeDots);tools.append(flipControls())}
+}if(mode==="road"||mode==="river"){tools.append(flipControls())}
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
@@ -1068,7 +1068,7 @@ function sampleBeach(stroke,state,emit,live){
   for(let i=state.next;i<pts.length-1;i++){
     const a=pts[i],b=pts[i+1],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(!length){state.next=i+1;continue}
-    const mark={beach:true,ribbon:stroke.ribbon||"legacy",a,b,width,length,side,offset:state.distance,
+    const mark={beach:true,ribbon:stroke.ribbon||"legacy",a,b,width,length,side,flip:stroke.flip||0,offset:state.distance,
       x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,n0:beachNormal(pts,i,side),n1:beachNormal(pts,i+1,side)};
     if(live&&i===pts.length-2){state.tail.push(mark);break}
     emit(mark);state.next=i+1;state.distance+=length;
@@ -1134,7 +1134,61 @@ function drawSandBatch(g,marks){
   }
   g.restore();
 }
+// Layered terrain textures repeat in world space so grain and stones stay aligned at joins.
+const routeMaterials=new Map();
+const routeBands={
+  road:[[.5,"verge"],[.42,"gravel"],[.34,"earth"]],
+  river:[[.5,"bank"],[.435,"shingle"],[.365,"shallows"],[.255,"channel"]]
+};
+function routeMaterial(name){
+  if(routeMaterials.has(name))return routeMaterials.get(name);
+  const colors={
+    verge:["#786e46","#a19a67","#62593c"],gravel:["#a28c68","#c4b18c","#786b54"],
+    earth:["#bda27b","#d3bb93","#aa8f6b"],bank:["#778153","#a1a36c","#636c43"],
+    shingle:["#ac9b79","#cbbc98","#86795f"],shallows:["#57a69d","#82c1ad","#469995"],
+    channel:["#307f89","#47959b","#347d86"]
+  };
+  const [baseColor,light,dark]=colors[name],water=name==="shallows"||name==="channel";
+  const tile=document.createElement("canvas");tile.width=tile.height=64;
+  const c=tile.getContext("2d");c.fillStyle=baseColor;c.fillRect(0,0,64,64);
+  for(let i=0;i<(water?88:360);i++){
+    const x=hash(i,1,823)*64,y=hash(i,2,631)*64,size=hash(i,3,411);
+    c.fillStyle=i%3?light:dark;c.globalAlpha=.25+size*.55;
+    c.beginPath();c.ellipse(x,y,water?1+size*2:.55+size*1.4,water?.42:.45+size*.85,0,0,Math.PI*2);c.fill();
+    if(name==="bank"&&i%12===0){
+      c.strokeStyle=dark;c.beginPath();c.moveTo(x-2,y-2);c.lineTo(x,y+1);c.lineTo(x+1,y-3);c.stroke();
+    }
+  }
+  routeMaterials.set(name,tile);return tile;
+}
+function drawRouteRibbon(g,m){
+  let patterns=ribbonPatterns.get(g);
+  if(!patterns){patterns=new Map();ribbonPatterns.set(g,patterns)}
+  const dx=(m.b[0]-m.a[0])/m.length,dy=(m.b[1]-m.a[1])/m.length;
+  // Adjacent sections share end normals and edge widths, including at tight bends.
+  const edge=(distance,side)=>{
+    const phase=distance/m.width*(m.flip&1?-1:1);
+    const bank=side*(m.flip&2?-1:1);
+    return 1+.045*Math.sin(phase*4.1+bank*2)+.025*Math.sin(phase*9.3+bank);
+  };
+  const leftA=edge(m.offset,-1),rightA=edge(m.offset,1);
+  const leftB=edge(m.offset+m.length,-1),rightB=edge(m.offset+m.length,1);
+  g.save();
+  for(const [ratio,name] of routeBands[m.ribbon]){
+    let pattern=patterns.get(name);
+    if(!pattern){pattern=g.createPattern(routeMaterial(name),"repeat");patterns.set(name,pattern)}
+    const radius=m.width*ratio;
+    g.fillStyle=pattern;g.beginPath();
+    g.moveTo(m.a[0]-m.n0[0]*radius*leftA-dx*.4,m.a[1]-m.n0[1]*radius*leftA-dy*.4);
+    g.lineTo(m.b[0]-m.n1[0]*radius*leftB+dx*.4,m.b[1]-m.n1[1]*radius*leftB+dy*.4);
+    g.lineTo(m.b[0]+m.n1[0]*radius*rightB+dx*.4,m.b[1]+m.n1[1]*radius*rightB+dy*.4);
+    g.lineTo(m.a[0]+m.n0[0]*radius*rightA-dx*.4,m.a[1]+m.n0[1]*radius*rightA-dy*.4);
+    g.closePath();g.fill();
+  }
+  g.restore();
+}
 function drawBeach(g,m){
+  if(m.ribbon==="road"||m.ribbon==="river"){drawRouteRibbon(g,m);return}
   if(m.ribbon==="sand"){drawSandBatch(g,[m]);return}
   const {a,b,n0,n1,width,length,side}=m,dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length;
   let patterns=ribbonPatterns.get(g);
@@ -1154,7 +1208,7 @@ function drawBeach(g,m){
   g.fillStyle=pattern;g.fill();g.restore();
 }
 function sampleBrush(stroke,state,emit,live=false){
-  if(isRibbon(stroke.asset))return sampleBeach(stroke,state,emit,live);
+  if(isRibbon(stroke.asset)||stroke.ribbon==="road"||stroke.ribbon==="river")return sampleBeach(stroke,state,emit,live);
   if(stroke.smooth)return sampleCurvedRoute(stroke,state,emit,live);
   const route=Boolean(stroke.kind),kind=stroke.asset;
   const width=stroke.stampWidth|| (route?(stroke.width||(stroke.kind==="river"?18:13)):biomeAssets[kind].width*(stroke.width/48)**.5);
@@ -1292,7 +1346,7 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,flip:brushFlip,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,ribbon:mode,flip:brushFlip,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
