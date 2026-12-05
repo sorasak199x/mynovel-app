@@ -21,6 +21,13 @@
 #map-stage[aria-busy="true"] canvas{visibility:hidden}
 #map-stage[aria-busy="true"]::after{content:"กำลังเตรียมแผนที่…";position:absolute;inset:0;display:grid;place-items:center;color:#fff}
 .brush-grid{border-top:1px solid currentColor;padding:8px 0 4px;min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.brush-grid button{padding:3px;flex:none}.brush-grid .biome-preview{touch-action:pan-x}.brush-grid .biome-preview{width:72px;height:63px}
+#tools{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+#tools>*{flex:none}
+#tools .flip-controls,#tools label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#tools label{margin:0}
+#tools input[type=range]{width:clamp(75px,10vw,145px);margin:0}
+#tools output{min-width:4ch;font-variant-numeric:tabular-nums}
+#palette:empty{display:none}
 </style>
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
 <script>
@@ -927,7 +934,7 @@ const brushScroll=new Map();
 let brushFlip=0;
 function flipControls(){
   const group=document.createElement("span");
-  group.className="variants";
+  group.className="flip-controls";
   for(const [axis,label] of [[1,"กลับซ้าย–ขวา"],[2,"กลับบน–ล่าง"]]){
     group.append(button(label,()=>{brushFlip^=axis;toolbar()},Boolean(brushFlip&axis)));
   }
@@ -944,7 +951,7 @@ function orientStamp(g,direction){
     g.rotate(Math.PI/2);
   }
 }
-function biomePalette(pal){
+function biomePalette(pal,controls){
   const selected=brushGroups.find(group=>group.kinds.includes(assetKind));
   for(const group of brushGroups){
     pal.append(button(group.name,()=>{
@@ -976,7 +983,6 @@ function biomePalette(pal){
   pal.append(choices);
   choices.scrollLeft=brushScroll.get(selected)||0;
   choices.onscroll=()=>{if(choices.isConnected)brushScroll.set(selected,choices.scrollLeft)};
-  const controls=document.createElement("div");controls.className="variants";
   if(biomeAssets[assetKind].variants.length>1){
     const shuffle=button("⤨",()=>{assetVariant=assetVariant===-1?0:-1;toolbar()},assetVariant===-1);
     shuffle.title="สลับรูปแบบของแปรงที่เลือก";
@@ -986,7 +992,7 @@ function biomePalette(pal){
     const flip=button("⇄ สลับฝั่ง",()=>{beachSide*=-1;toolbar()});
     controls.append(flip,sizeControl(assetKind,assetKind===SURF?"ความกว้างคลื่น":"ความกว้างหาด"));
     $("hint").textContent="ลากตามแนวที่น้ำจรดฝั่ง · ทะเลอยู่ด้าน"+(beachSide===1?"ซ้าย":"ขวา")+"ของทิศที่ลาก";
-  }else controls.append(flipControls(),sizeControl(assetKind,"ขนาดแปรง"));pal.append(controls);
+  }else controls.append(flipControls(),sizeControl(assetKind,"ขนาดแปรง"));
 }
 const toolPaths={
   select:"M5 3l13 9-7 1-3 7z",
@@ -1003,9 +1009,9 @@ function toolButton(id,name){
   b.innerHTML='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+toolPaths[id]+'"/></svg>';
   return b;
 }
-function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>toolButton(id,name)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal)}if(["erase","road","river"].includes(mode)){
-  pal.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
-}if(mode==="road"||mode==="river"){requestImage(routeDots);pal.append(flipControls())}
+function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>toolButton(id,name)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal,tools)}if(["erase","road","river"].includes(mode)){
+  tools.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
+}if(mode==="road"||mode==="river"){requestImage(routeDots);tools.append(flipControls())}
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
