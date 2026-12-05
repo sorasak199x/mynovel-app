@@ -79,14 +79,26 @@ let atlas,active,commit,mode="select",icon=0,selected=null,zoom=1,ox=0,oy=0,gest
 let openingImages=null;
 const brushSizes=new Map();
 function brushSize(key=mode==="biome"?assetKind:mode){
-  return brushSizes.get(key) ?? 6.6;
+  return brushSizes.get(key) ?? 70;
+}
+function brushWidth(){
+  const percent=brushSize();
+  // Keep the previous working range through 70%, with extra reach at the top.
+  const units=1+8*percent/100;
+  const extra=mode==="erase"?0:9*Math.max(0,percent-70)/30;
+  return (units+extra)*16;
 }
 function sizeControl(key,labelText){
   const label=document.createElement("label"),input=document.createElement("input");
   label.textContent=labelText;
-  input.type="range";input.min=1;input.max=9;input.step=0.1;input.value=brushSize(key);
-  input.oninput=()=>brushSizes.set(key,Number(input.value));
-  label.append(input);
+  input.type="range";input.min=1;input.max=100;input.step=1;input.value=brushSize(key);
+  const output=document.createElement("output");
+  const update=()=>{
+    output.value=input.value+"%";
+    input.setAttribute("aria-valuetext",output.value);
+  };
+  input.oninput=()=>{brushSizes.set(key,Number(input.value));update()};
+  update();label.append(input,output);
   return label;
 }
 const uid=()=>crypto.randomUUID();
@@ -719,9 +731,26 @@ new ResizeObserver(()=>{
   const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(8_000_000/(width*height)));
   const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
   if(canvas.width===w&&canvas.height===h)return;
+  // Changing tools can change the palette height. Keep the last visible frame
+  // on screen while tiles for the new viewport are being prepared.
+  const previous=atlas&&!openingImages&&displayCamera?
+    {layer:frameBuffer,camera:displayCamera,width:canvas.width,height:canvas.height}:null;
+  if(previous){
+    if(frameBuffer.width!==canvas.width)frameBuffer.width=canvas.width;
+    if(frameBuffer.height!==canvas.height)frameBuffer.height=canvas.height;
+    frameContext.drawImage(canvas,0,0);
+  }
   overviewImage=null;zoomImage=null;displayCamera=null;
   canvas.width=w;canvas.height=h;
-  if(atlas){clampMapPan();queueMapDraw()}
+  if(atlas){
+    clampMapPan();
+    if(previous){
+      const now=cameraFrame();
+      ctx.fillStyle=oceanTile||"#079bb7";ctx.fillRect(0,0,w,h);
+      ctx.drawImage(previous.layer,...projectedImage(previous,now));positionGrid();
+    }
+    queueMapDraw();
+  }
 }).observe(canvas);
 function updateLiveErase(action){
   if(!action?.stroke?.mask||!base.scene||base.build)return false;
@@ -817,7 +846,7 @@ function snapshot(w=current()){
 function persist(){
   commit?.({version:1,active,worlds:atlas.map(w=>snapshot(w))});
 }
-function finish(before,changed=true){
+function finish(before,changed=true,redraw=true){
   zoomImage=null;displayCamera=null;
   if(!changed)return;
   overviewImage=null;overviewDirty=true;
@@ -826,7 +855,8 @@ function finish(before,changed=true){
   if(history.length>35)history.shift();
   future=[];
   persist();
-  refresh();
+  if(redraw)refresh();
+  else{$("undo").disabled=!history.length;$("redo").disabled=!future.length}
 }
 function restore(from,to){
   if(!from.length||gesture)return;
@@ -1171,9 +1201,9 @@ function queueMapDraw(partial=false){
 }
 function paint(x,y){
   if(!gesture.stroke){
-    gesture.stroke={width:brushSize()*16,points:[]};
+    gesture.stroke={width:brushWidth(),points:[]};
     if(mode==="erase")Object.assign(gesture.stroke,{erase:true,mask:true});
-    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:brushSize()*16,asset:assetKind,variant:assetVariant,direction:brushDirection,seed:Math.floor(Math.random()*1000000)});
+    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:gesture.stroke.width,asset:assetKind,variant:assetVariant,direction:brushDirection,seed:Math.floor(Math.random()*1000000)});
 
   }
   if(isRibbon(gesture.stroke.asset)){
@@ -1186,7 +1216,7 @@ function paint(x,y){
   const minStep=isRibbon(gesture.stroke.asset)?Math.max(2,Math.min(gesture.stroke.width*.08,1.5/(screenFit().scale*zoom))):2;
   if(last&&Math.hypot(x-last[0],y-last[1])<minStep)return;
   if(gesture.stroke.imageBrush||gesture.stroke.mask){
-    const pad=gesture.stroke.width*2+4;
+    const pad=gesture.stroke.mask?gesture.stroke.width/2+2:gesture.stroke.width*2+4;
     const dirty=gesture.dirty??={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
     for(const [px,py] of [points.at(-2)||[x,y],last||[x,y],[x,y]]){
       dirty.left=Math.min(dirty.left,px-pad);dirty.top=Math.min(dirty.top,py-pad);
@@ -1195,7 +1225,7 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushSize()*16,seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw()};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
@@ -1222,6 +1252,8 @@ function end(e){
   if(gesture?.id!==e.pointerId)return;
   const completed=gesture;
   if(completed.stroke&&e.type==="pointerup")paint(...point(e));
+  const localErase=completed.stroke?.mask&&base.scene&&!base.build&&!base.loading&&!openingImages&&!fullFrame;
+  const previousFit=localErase?cameraFrame():null;
   gesture=null;
   releaseScene(completed.preview?.scene);
   if(completed.pan){canvas.classList.remove("panning");return}
@@ -1251,7 +1283,15 @@ function end(e){
   const oldPin=completed.before.pins.find(pin=>pin.id===completed.pin?.id);
   const moved=oldPin&&(oldPin.x!==completed.pin.x||oldPin.y!==completed.pin.y);
   finish(completed.before,Boolean(moved||completed.stroke||completed.line?.points.length>1||
-    completed.before.pins.length!==current().pins.length));
+    completed.before.pins.length!==current().pins.length),!localErase);
+  if(localErase){
+    const now=cameraFrame();
+    if(now.scale===previousFit.scale&&now.x===previousFit.x&&now.y===previousFit.y){
+      if(completed.dirty)draw(ctx,true,undefined,completed.dirty);
+      displayCamera=now;
+      return;
+    }
+  }
   queueMapDraw();
 }canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;canvas.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
 for(const k of ["title","name","faction","level","notes"])$(k).onchange=()=>{const before=snapshot(),target=k==="title"?current():current().pins.find(p=>p.id===selected);if(target){const old=target[k];target[k]=$(k).value.trim()||(["name","title"].includes(k)?old:"");finish(before,old!==target[k]);refresh()}};
