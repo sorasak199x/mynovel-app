@@ -223,15 +223,25 @@ function terrainImages(w){
 function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
-function drawAsset(g,kind,variant,x,y,width){
+// Mirror around the sprite rectangle so brushes anchored near their base stay in place.
+function drawBrushImage(g,flip,image,sx,sy,sw,sh,x,y,w,h){
+  if(!flip){g.drawImage(image,sx,sy,sw,sh,x,y,w,h);return}
+  const mirrorX=Boolean(flip&1),mirrorY=Boolean(flip&2);
+  g.save();
+  g.translate(x+(mirrorX?w:0),y+(mirrorY?h:0));
+  g.scale(mirrorX?-1:1,mirrorY?-1:1);
+  g.drawImage(image,sx,sy,sw,sh,0,0,w,h);
+  g.restore();
+}
+function drawAsset(g,kind,variant,x,y,width,flip=0){
   if(kind===ROCKY_MEADOW){
-    if(rockyMeadow.naturalWidth)g.drawImage(rockyMeadow,x-width/2,y-width/2,width,width);
+    if(rockyMeadow.naturalWidth)drawBrushImage(g,flip,rockyMeadow,0,0,rockyMeadow.naturalWidth,rockyMeadow.naturalHeight,x-width/2,y-width/2,width,width);
     return;
   }
   if(grasslandColumns.has(kind)){
     if(!grasslands.naturalWidth)return;
     const cellWidth=grasslands.naturalWidth/3,cellHeight=grasslands.naturalHeight/2;
-    g.drawImage(grasslands,grasslandColumns.get(kind)*cellWidth,variant*cellHeight,cellWidth,cellHeight,
+    drawBrushImage(g,flip,grasslands,grasslandColumns.get(kind)*cellWidth,variant*cellHeight,cellWidth,cellHeight,
       x-width/2,y-width/2,width,width);
     return;
   }
@@ -239,13 +249,13 @@ function drawAsset(g,kind,variant,x,y,width){
   if(kind>=18&&!isStraightCoast(kind)){
     if(!detailSheet.naturalWidth)return;
     const cell=(kind-18)*2+variant,side=detailSheet.naturalWidth/4;
-    g.drawImage(detailSheet,(cell%4)*side,Math.floor(cell/4)*side,side,side,x-width/2,y-width*.9,width,width);
+    drawBrushImage(g,flip,detailSheet,(cell%4)*side,Math.floor(cell/4)*side,side,side,x-width/2,y-width*.9,width,width);
     return;
   }
   if(kind===17){
     if(!meadowSheet.naturalWidth)return;
     const height=width*meadowSheet.naturalHeight/meadowSheet.naturalWidth;
-    g.drawImage(meadowSheet,x-width/2,y-height*.9,width,height);
+    drawBrushImage(g,flip,meadowSheet,0,0,meadowSheet.naturalWidth,meadowSheet.naturalHeight,x-width/2,y-height*.9,width,height);
     return;
   }
   // Replay saved sand and wave strokes with the remaining beach and coast art.
@@ -255,20 +265,20 @@ function drawAsset(g,kind,variant,x,y,width){
     const sheet=assetSheet(kind),row=isStraightCoast(kind)?kind-22:kind-5;
     if(!sheet.naturalWidth)return;
     const w=sheet.naturalWidth/2,h=sheet.naturalHeight/2,height=width*h/w;
-    g.drawImage(sheet,variant*w,row*h,w,h,x-width/2,y-height*.9,width,height);
+    drawBrushImage(g,flip,sheet,variant*w,row*h,w,h,x-width/2,y-height*.9,width,height);
     return;
   }
   if(newBrushColumns.has(kind)){
     if(!demonSheet.naturalWidth)return;
     const sw=demonSheet.naturalWidth/3,sh=demonSheet.naturalHeight/2,height=width*sh/sw;
-    g.drawImage(demonSheet,newBrushColumns.get(kind)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
+    drawBrushImage(g,flip,demonSheet,newBrushColumns.get(kind)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
     return;
   }
   if(kind===12||kind===10){
     const sheet=assetSheet(kind);
     if(sheet.naturalWidth){
       const sw=sheet.naturalWidth/2,sh=sheet.naturalHeight,h=width*sh/sw;
-      g.drawImage(sheet,variant*sw,0,sw,sh,x-width/2,y-h*.9,width,h);
+      drawBrushImage(g,flip,sheet,variant*sw,0,sw,sh,x-width/2,y-h*.9,width,h);
     }
     return;
   }
@@ -276,7 +286,7 @@ function drawAsset(g,kind,variant,x,y,width){
   if(!sheet.naturalWidth)return;
   const sw=sheet.naturalWidth/(kind>=10?4:5),sh=sheet.naturalHeight/2;
   const height=width*sh/sw;
-  g.drawImage(sheet,(kind>=10?kind-10:kind%5)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
+  drawBrushImage(g,flip,sheet,(kind>=10?kind-10:kind%5)*sw,variant*sh,sw,sh,x-width/2,y-height*.9,width,height);
 }
 let terrainWorker,terrainPending,terrainFallback;
 function calculateTerrain(preset,seed,continental){
@@ -914,15 +924,16 @@ const brushGroups=[
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
 const brushScroll=new Map();
-let brushDirection=0;
-function directionControl(){
-  const select=document.createElement("select");
-  select.setAttribute("aria-label","ทิศทางแปรง");
-  options(select,[[0,"↑ บน"],[1,"→ ขวา"],[2,"↓ ล่าง"],[3,"← ซ้าย"],[-1,"⤨ สุ่มทิศ"]],String(brushDirection));
-  select.value=String(brushDirection);
-  select.onchange=()=>{brushDirection=Number(select.value);toolbar()};
-  return select;
+let brushFlip=0;
+function flipControls(){
+  const group=document.createElement("span");
+  group.className="variants";
+  for(const [axis,label] of [[1,"กลับซ้าย–ขวา"],[2,"กลับบน–ล่าง"]]){
+    group.append(button(label,()=>{brushFlip^=axis;toolbar()},Boolean(brushFlip&axis)));
+  }
+  return group;
 }
+// Older saved strokes keep their original orientation on replay.
 function stampDirection(stroke,index){
   return stroke.direction===-1?Math.floor(hash(index,173,stroke.seed||0)*4):(stroke.direction||0);
 }
@@ -955,10 +966,10 @@ function biomePalette(pal){
       preview.width=96;preview.height=84;preview.className="biome-preview";
       preview.setAttribute("aria-hidden","true");
       const g=preview.getContext("2d");
-      g.translate(48,42);if(!isRibbon(kind))orientStamp(g,Math.max(0,brushDirection));
+      g.translate(48,42);
       if(isRibbon(kind)){
         sampleBeach({asset:kind,ribbon:kind===SURF?"surf":"sand",width:28,points:[[-40,-7],[-18,0],[0,3],[18,1],[40,-8]]},{},mark=>drawBeach(g,mark));
-      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:(grasslandColumns.has(kind)||kind===ROCKY_MEADOW)?0:22,54);
+      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:(grasslandColumns.has(kind)||kind===ROCKY_MEADOW)?0:22,54,brushFlip);
       b.append(preview);choices.append(b);
     });
   }
@@ -975,7 +986,7 @@ function biomePalette(pal){
     const flip=button("⇄ สลับฝั่ง",()=>{beachSide*=-1;toolbar()});
     controls.append(flip,sizeControl(assetKind,assetKind===SURF?"ความกว้างคลื่น":"ความกว้างหาด"));
     $("hint").textContent="ลากตามแนวที่น้ำจรดฝั่ง · ทะเลอยู่ด้าน"+(beachSide===1?"ซ้าย":"ขวา")+"ของทิศที่ลาก";
-  }else controls.append(directionControl(),sizeControl(assetKind,"ขนาดแปรง"));pal.append(controls);
+  }else controls.append(flipControls(),sizeControl(assetKind,"ขนาดแปรง"));pal.append(controls);
 }
 const toolPaths={
   select:"M5 3l13 9-7 1-3 7z",
@@ -994,7 +1005,7 @@ function toolButton(id,name){
 }
 function toolbar(){const tools=$("tools"),pal=$("palette");tools.replaceChildren(...Object.entries(modes).map(([id,name])=>toolButton(id,name)));pal.replaceChildren();$("hint").textContent=instructions[mode]+" · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";if(mode==="biome"){requestImage(assetSheet(assetKind));biomePalette(pal)}if(["erase","road","river"].includes(mode)){
   pal.append(sizeControl(mode,mode==="erase"?"ขนาดพื้นที่ลบ":"ขนาดแปรง"));
-}if(mode==="road"||mode==="river"){requestImage(routeDots);pal.append(directionControl())}
+}if(mode==="road"||mode==="river"){requestImage(routeDots);pal.append(flipControls())}
 if(mode==="pin")requestImage(markerArt);
 if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   const b=button(name,()=>{icon=i;toolbar()},icon===i), pic=document.createElement("canvas");pic.width=pic.height=44;
@@ -1132,9 +1143,9 @@ function sampleBrush(stroke,state,emit,live=false){
   state.next??=0;state.count??=0;state.distance??=0;
   const add=(x,y,angle)=>{
     const i=state.count++,seed=stroke.seed||0,n=hash(i,kind||0,seed);
-    if(route){emit({route:stroke.kind,x,y,width,angle,direction:stampDirection(stroke,i),variant:(i+seed)%2});return}
+    if(route){emit({route:stroke.kind,x,y,width,angle,flip:stroke.flip||0,direction:stampDirection(stroke,i),variant:(i+seed)%2});return}
     const scatter=isStraightCoast(kind)?0:stroke.width;
-    emit({kind,direction:stampDirection(stroke,i),x:x+(n-.5)*scatter*.32,y:y+(hash(i,7,seed)-.5)*scatter*.26,
+    emit({kind,flip:stroke.flip||0,direction:stampDirection(stroke,i),x:x+(n-.5)*scatter*.32,y:y+(hash(i,7,seed)-.5)*scatter*.26,
       width:stroke.stampWidth||width*(.85+.3*n),variant:stroke.variant<0?(i+seed)%2:stroke.variant});
   };
   if(route&&stroke.points.length<2)return;
@@ -1160,7 +1171,7 @@ function sampleCurvedRoute(stroke,state,emit,live){
   const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
   const stamp=(target,x,y,angle,output)=>{
     const variant=(target.count+++(stroke.seed||0))%2;
-    output({route:stroke.kind,x,y,width,angle,variant,direction:stampDirection(stroke,target.count-1)});
+    output({route:stroke.kind,x,y,width,angle,variant,flip:stroke.flip||0,direction:stampDirection(stroke,target.count-1)});
   };
   const sample=(target,a,control,b,output)=>{
     const length=Math.hypot(control[0]-a[0],control[1]-a[1])+Math.hypot(b[0]-control[0],b[1]-control[1]);
@@ -1210,12 +1221,12 @@ function drawMark(g,m){
   drawMarkAt(g,m,0,0);g.restore();
 }
 function drawMarkAt(g,m,x,y){
-  if(!m.route){drawAsset(g,m.kind,m.variant,x,y,m.width);return}
+  if(!m.route){drawAsset(g,m.kind,m.variant,x,y,m.width,m.flip);return}
   if(!routeDots.naturalWidth)return;
   const sw=routeDots.naturalWidth/2,sh=routeDots.naturalHeight/2;
   const left=(m.route==="river"?1:0)*sw,top=m.variant*sh;
   const radius=m.width/2;
-  g.drawImage(routeDots,left,top,sw,sh,x-radius,y-radius,m.width,m.width);
+  drawBrushImage(g,m.flip,routeDots,left,top,sw,sh,x-radius,y-radius,m.width,m.width);
 }
 function drawLive(g,stroke,view,deadline){
   const preview=gesture.preview??={scene:createScene(),state:{}};
@@ -1240,7 +1251,7 @@ function paint(x,y){
   if(!gesture.stroke){
     gesture.stroke={width:brushWidth(),points:[]};
     if(mode==="erase")Object.assign(gesture.stroke,{erase:true,mask:true});
-    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:gesture.stroke.width,asset:assetKind,variant:assetVariant,direction:brushDirection,seed:Math.floor(Math.random()*1000000)});
+    if(mode==="biome")Object.assign(gesture.stroke,{imageBrush:true,layer:true,stampWidth:gesture.stroke.width,asset:assetKind,variant:assetVariant,flip:brushFlip,seed:Math.floor(Math.random()*1000000)});
 
   }
   if(isRibbon(gesture.stroke.asset)){
@@ -1262,7 +1273,7 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,flip:brushFlip,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
