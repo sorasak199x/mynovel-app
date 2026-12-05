@@ -135,16 +135,17 @@ const biomeAssets=[
   {name:"คลื่นเกยหาด",variants:["ลากแนวคลื่นเกยหาด"],width:64},
   {name:"ทุ่งหญ้าเขตร้อน",variants:["ทุ่งหญ้าใบเขียว","ทุ่งหญ้ารวงทอง"],width:52},
   {name:"ทุ่งหญ้าเขตหนาว",variants:["ทุ่งหญ้าลู่ลม","ทุ่งหญ้าอัลไพน์"],width:52},
-  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ทุ่งดอกม่วง","ทุ่งดอกไม้สีทอง"],width:52}
+  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ทุ่งดอกม่วง","ทุ่งดอกไม้สีทอง"],width:52},
+  {name:"ทุ่งหญ้าหิน",variants:["ทุ่งหญ้าแซมหิน"],width:52}
 ];
-const BEACH=24,SURF=25;
+const BEACH=24,SURF=25,ROCKY_MEADOW=29;
 function isRibbon(kind){return kind===BEACH||kind===SURF}
 let beachSide=1;
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
-const meadowSheet=new Image(),grasslands=new Image();
+const meadowSheet=new Image(),grasslands=new Image(),rockyMeadow=new Image();
 const grasslandColumns=new Map([[26,0],[27,1],[28,2]]);
 const straightCoastSheet=new Image(),coastSheet=new Image(),detailSheet=new Image(),routeDots=new Image();
 const imagePaths=new Map([
@@ -152,6 +153,7 @@ const imagePaths=new Map([
   [coastSheet,"../assets/maps/brushes/coastal-shores.svg"],
   [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
+  [rockyMeadow,"../assets/maps/brushes/rocky-meadow.svg"],
   [grasslands,"../assets/maps/brushes/grasslands.svg"],
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
@@ -161,6 +163,7 @@ const imagePaths=new Map([
 let oceanTile,toolbarFrame=null;
 function isStraightCoast(kind){return kind===22||kind===23}
 function assetSheet(kind){
+  if(kind===ROCKY_MEADOW)return rockyMeadow;
   if(grasslandColumns.has(kind))return grasslands;
   if(isRibbon(kind))return straightCoastSheet;
   if(isStraightCoast(kind))return straightCoastSheet;
@@ -221,6 +224,10 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
+  if(kind===ROCKY_MEADOW){
+    if(rockyMeadow.naturalWidth)g.drawImage(rockyMeadow,x-width/2,y-width/2,width,width);
+    return;
+  }
   if(grasslandColumns.has(kind)){
     if(!grasslands.naturalWidth)return;
     const cellWidth=grasslands.naturalWidth/3,cellHeight=grasslands.naturalHeight/2;
@@ -552,7 +559,7 @@ function restartTile(tile,side){
   const layer=document.createElement("canvas");layer.width=layer.height=side;
   tile.layer=layer;tile.context=layer.getContext("2d");tile.count=0;tile.dirty=true;
 }
-// Preserve finished detail across zoom levels, up to 4 MiB of pixels per scene.
+// Share the 4 MiB replay cache across tile sizes, including the fitted overview.
 function takeDetail(scene,key){
   const detail=scene.detailTiles.get(key);
   if(detail){
@@ -562,13 +569,14 @@ function takeDetail(scene,key){
   return detail;
 }
 function rememberDetail(scene,key,tile){
+  key+=":"+tile.layer.width;
   const old=scene.detailTiles.get(key);
   if(old&&old.layer.width>=tile.layer.width&&old.count===tile.count)return;
-  if(old)takeDetail(scene,key).layer.width=0;
+  if(old)takeDetail(scene,key);
   scene.detailTiles.set(key,{layer:tile.layer,count:tile.count});
   scene.detailPixels+=tile.layer.width**2;
   while(scene.detailPixels>1024*1024){
-    takeDetail(scene,scene.detailTiles.keys().next().value).layer.width=0;
+    takeDetail(scene,scene.detailTiles.keys().next().value);
   }
 }
 function drawScene(g,scene,view,ground=null,deadline=Infinity){
@@ -586,7 +594,11 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
     (Math.ceil(g.canvas.width/(scale*TILE_SIZE))+1)*(Math.ceil(g.canvas.height/(scale*TILE_SIZE))+1));
   scene.cacheLimit=cacheLimit;
   if(!zoomSettleTimer){
-    while(cache.size>cacheLimit)cache.delete(cache.keys().next().value);
+    while(cache.size>cacheLimit){
+      const oldest=cache.keys().next().value,tile=cache.get(oldest);
+      if(tile.layer.width<side&&!tile.dirty&&!missingArtwork.has(tile.context))rememberDetail(scene,oldest,tile);
+      cache.delete(oldest);
+    }
   }
   for(let row=Math.floor(view.top/TILE_SIZE);row<Math.ceil((view.top+view.height)/TILE_SIZE);row++){
     for(let col=Math.floor(view.left/TILE_SIZE);col<Math.ceil((view.left+view.width)/TILE_SIZE);col++){
@@ -612,17 +624,23 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
       }else if(!openingImages&&cache.size>=cacheLimit){
         const oldest=cache.keys().next().value;
         tile=cache.get(oldest);cache.delete(oldest);
-        tile.context.clearRect(0,0,tile.layer.width,tile.layer.height);
-        missingArtwork.delete(tile.context);tile.previous=null;
-        tile.count=0;tile.dirty=true;
-      }else{
+        if(tile.layer.width<side&&!tile.dirty&&!missingArtwork.has(tile.context)){
+          rememberDetail(scene,oldest,tile);
+          tile=null;
+        }else{
+          tile.context.clearRect(0,0,tile.layer.width,tile.layer.height);
+          missingArtwork.delete(tile.context);tile.previous=null;
+          tile.count=0;tile.dirty=true;
+        }
+      }
+      if(!tile){
         const layer=document.createElement("canvas");
         layer.width=layer.height=side;
         tile={layer,context:layer.getContext("2d"),dirty:true,count:0};
       }
-      const saved=scene.detailTiles.get(key);
+      const detailKey=key+":"+side,saved=scene.detailTiles.get(detailKey);
       if(saved&&saved.layer.width===side&&(tile.layer.width!==side||tile.dirty)&&saved.count===bucket.ops.length){
-        takeDetail(scene,key);
+        takeDetail(scene,detailKey);
         tile.layer=saved.layer;tile.context=saved.layer.getContext("2d");
         tile.count=saved.count;tile.dirty=false;tile.previous=null;
       }
@@ -635,7 +653,10 @@ function drawScene(g,scene,view,ground=null,deadline=Infinity){
             const context=reduced.getContext("2d");context.drawImage(tile.layer,0,0,side,side);
             rememberDetail(scene,key,tile);
             tile.layer=reduced;tile.context=context;tile.previous=null;
-          }else restartTile(tile,side);
+          }else{
+            if(tile.layer.width<side&&!tile.dirty&&!missingArtwork.has(tile.context))rememberDetail(scene,key,tile);
+            restartTile(tile,side);
+          }
         }else{complete=false;queueMapDraw()}
       }
       if(tile.dirty){
@@ -704,9 +725,9 @@ function advanceScene(){
 }
 let presentFirstFrame=null;
 function presentEditor(){const notify=presentFirstFrame;presentFirstFrame=null;notify?.()}
-let overview={left:0,top:0,width:W,height:H},overviewDirty=true;
+let overview={left:0,top:0,width:W,height:H},overviewDirty=true,pendingBounds=null;
 function fitWorld(){
-  if(overviewDirty){overview=artworkBounds();overviewDirty=false}
+  if(overviewDirty){overview=pendingBounds||artworkBounds();overviewDirty=false;pendingBounds=null}
   zoom=1;ox=oy=0;
   zoomImage=null;displayCamera=null;
 }
@@ -859,8 +880,14 @@ function persist(){
 function finish(before,changed=true,redraw=true){
   zoomImage=null;displayCamera=null;
   if(!changed)return;
-  overviewImage=null;overviewDirty=true;
-  if(zoom===1)overview=artworkBounds(current(),overview,before.strokes?.length||0,before.lines?.length||0);
+  overviewImage=null;
+  const strokeStart=before.strokes?.length||0,lineStart=before.lines.length;
+  const appended=(current().strokes?.length||0)>strokeStart||current().lines.length>lineStart;
+  if(appended&&(!overviewDirty||pendingBounds)){
+    pendingBounds=artworkBounds(current(),pendingBounds||overview,strokeStart,lineStart);
+    if(zoom===1)overview=pendingBounds;
+  }else pendingBounds=null;
+  overviewDirty=true;
   history.push(before);
   if(history.length>35)history.shift();
   future=[];
@@ -872,7 +899,7 @@ function restore(from,to){
   if(!from.length||gesture)return;
   to.push(snapshot());
   atlas[atlas.findIndex(w=>w.id===active)]=from.pop();
-  overviewDirty=true;if(zoom===1)fitWorld();
+  pendingBounds=null;overviewDirty=true;if(zoom===1)fitWorld();
   rebuild();persist();refresh();
 }
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
@@ -882,7 +909,7 @@ const brushGroups=[
   {name:"พื้นที่",kinds:[18,12,14,9,3,8]},
   {name:"ป่า",kinds:[1,10,11,13]},
   {name:"ภูเขา",kinds:[2,4,21]},
-  {name:"ทุ่งหญ้า",kinds:[26,27,28]},
+  {name:"ทุ่งหญ้า",kinds:[26,27,28,ROCKY_MEADOW]},
   {name:"ชายฝั่ง",kinds:[BEACH,SURF]},
   {name:"สิ่งแวดล้อม",kinds:[0,20]}
 ];
@@ -931,7 +958,7 @@ function biomePalette(pal){
       g.translate(48,42);if(!isRibbon(kind))orientStamp(g,Math.max(0,brushDirection));
       if(isRibbon(kind)){
         sampleBeach({asset:kind,ribbon:kind===SURF?"surf":"sand",width:28,points:[[-40,-7],[-18,0],[0,3],[18,1],[40,-8]]},{},mark=>drawBeach(g,mark));
-      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:grasslandColumns.has(kind)?0:22,54);
+      }else drawAsset(g,kind,variant,0,kind===5||kind===6||isStraightCoast(kind)?14:(grasslandColumns.has(kind)||kind===ROCKY_MEADOW)?0:22,54);
       b.append(preview);choices.append(b);
     });
   }
@@ -974,7 +1001,7 @@ if(mode==="pin")symbols.forEach(([glyph,name],i)=>{
   if(stamp(pic.getContext("2d"),i,22,22,44)){pic.style.cssText="display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";b.prepend(pic)}else b.prepend(glyph+" ");
   pal.append(b);
 })}
-function openWorld(id){worldRequest++;$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];overviewDirty=true;fitWorld();openingImages=artworkImages(current());$("map-stage").setAttribute("aria-busy","true");for(const image of openingImages)requestImage(image);rebuild();refresh()}
+function openWorld(id){worldRequest++;$("deleteWorldDialog").close();active=id;$("deleteWorld").disabled=false;selected=null;history=[];future=[];pendingBounds=null;overviewDirty=true;fitWorld();openingImages=artworkImages(current());$("map-stage").setAttribute("aria-busy","true");for(const image of openingImages)requestImage(image);rebuild();refresh()}
 let fetchWorld,worldRequest=0;
 async function prepareWorld(id){
   const maps=atlas,request=++worldRequest,index=maps.findIndex(w=>w.id===id),entry=maps[index];
