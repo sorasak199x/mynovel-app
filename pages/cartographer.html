@@ -79,13 +79,14 @@ let atlas,active,commit,mode="select",icon=0,selected=null,zoom=1,ox=0,oy=0,gest
 let openingImages=null;
 const brushSizes=new Map();
 function brushSize(key=mode==="biome"?assetKind:mode){
-  return brushSizes.get(key) ?? 70;
+  return brushSizes.get(key) ?? 100;
 }
 function brushWidth(){
   const percent=brushSize();
   // Keep the previous working range through 70%, with extra reach at the top.
   const units=1+8*percent/100;
-  const extra=mode==="erase"?0:9*Math.max(0,percent-70)/30;
+  if(mode==="erase")return units*64;
+  const extra=9*Math.max(0,percent-70)/30;
   return (units+extra)*16;
 }
 function sizeControl(key,labelText){
@@ -725,10 +726,11 @@ function clampMapPan(){
   ox=limit(ox,overview.left,overview.width,canvas.width,fit.x);
   oy=limit(oy,overview.top,overview.height,canvas.height,fit.y);
 }
-new ResizeObserver(()=>{
+let resizeTimer=0;
+function resizeMap(){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
-  const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(8_000_000/(width*height)));
+  const density=Math.min(2,window.devicePixelRatio||1,Math.sqrt(3_200_000/(width*height)));
   const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
   if(canvas.width===w&&canvas.height===h)return;
   // Changing tools can change the palette height. Keep the last visible frame
@@ -740,17 +742,25 @@ new ResizeObserver(()=>{
     if(frameBuffer.height!==canvas.height)frameBuffer.height=canvas.height;
     frameContext.drawImage(canvas,0,0);
   }
-  overviewImage=null;zoomImage=null;displayCamera=null;
+  zoomImage=null;displayCamera=null;
   canvas.width=w;canvas.height=h;
   if(atlas){
     clampMapPan();
     if(previous){
       const now=cameraFrame();
       ctx.fillStyle=oceanTile||"#079bb7";ctx.fillRect(0,0,w,h);
-      ctx.drawImage(previous.layer,...projectedImage(previous,now));positionGrid();
+      if(overviewImage)ctx.drawImage(overviewImage.layer,...projectedImage(overviewImage,now));
+      ctx.drawImage(previous.layer,...projectedImage(previous,now));displayCamera=now;positionGrid();
     }
     queueMapDraw();
   }
+}
+// Let CSS scale the existing frame during a fullscreen or layout transition.
+// Allocate backing stores only once the new dimensions have settled.
+new ResizeObserver(()=>{
+  clearTimeout(resizeTimer);
+  if(!displayCamera&&!resizeTimer){resizeMap();return}
+  resizeTimer=setTimeout(()=>{resizeTimer=0;resizeMap()},70);
 }).observe(canvas);
 function updateLiveErase(action){
   if(!action?.stroke?.mask||!base.scene||base.build)return false;
@@ -811,7 +821,7 @@ function draw(g=ctx,screen=true,view,dirty){
   if(screen&&gesture?.line)previewComplete=drawLive(g,gesture.line,view,deadline);
   if(screen&&(base.build||!terrainComplete||!surfComplete||!routesComplete||!previewComplete)){g.restore();return}
   if(screen){
-    if(!gesture)displayCamera=cameraFrame();
+    if(!gesture||gesture.pan)displayCamera=cameraFrame();
     base.loading=false;
     if(openingImages){
       openingImages=null;
@@ -832,7 +842,7 @@ function draw(g=ctx,screen=true,view,dirty){
   if(screen){
     if(region)ctx.drawImage(frameBuffer,...region,...region);
     else ctx.drawImage(frameBuffer,0,0);
-    if(!gesture&&zoom===1&&!overviewImage&&!region)saveOverview();
+    if(!gesture&&zoom===1&&!region&&(!overviewImage||overviewImage.width!==canvas.width||overviewImage.height!==canvas.height||overviewImage.selected!==selected))saveOverview();
     positionGrid();presentEditor();
   }
 }
@@ -1225,14 +1235,18 @@ function paint(x,y){
   }
   points.push([x,y]);
 }
-canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;zoomImage=null;displayCamera=null;if(e.button===1||mode==="pan"){e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
+canvas.onpointerdown=e=>{if(!atlas||gesture||![0,1].includes(e.button))return;canvas.focus({preventScroll:true});const partialErase=mode==="erase"&&displayCamera&&!zoomSettleTimer;if(e.button===1||mode==="pan"){if(zoom>1)captureNavigationFrame();e.preventDefault();canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,pan:true,screen:coordinates(e)};canvas.classList.add("panning");return}zoomImage=null;displayCamera=null;const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);gesture={id:e.pointerId,before:snapshot(),last:[x,y],screen:coordinates(e)};const w=current();if(mode==="select"){const p=[...w.pins].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<25);selected=p?.id;gesture.pin=p}else if(mode==="biome"||mode==="erase")paint(x,y);else if(mode==="pin"){let p={id:uid(),x,y,icon,name:symbols[icon][1],notes:"",faction:"",level:""};w.pins.push(p);selected=p.id}else if(mode==="road"||mode==="river"){gesture.line={kind:mode,smooth:true,direction:brushDirection,width:brushWidth(),seed:Math.floor(Math.random()*1000000),points:[[x,y]]}}if(mode==="select"||mode==="pin")refresh();else queueMapDraw(Boolean(partialErase&&gesture.stroke?.mask))};
 canvas.onpointermove=e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.pan){
     const [x,y]=coordinates(e);
-    if(zoom>1){ox+=x-gesture.screen[0];oy+=y-gesture.screen[1];clampMapPan()}
+    if(zoom===1)return;
+    const oldX=ox,oldY=oy;
+    ox+=x-gesture.screen[0];oy+=y-gesture.screen[1];clampMapPan();
 
     gesture.screen=[x,y];
+    if(ox===oldX&&oy===oldY)return;
+    gesture.moved=true;
     queueMapDraw();
     return;
   }
@@ -1256,7 +1270,7 @@ function end(e){
   const previousFit=localErase?cameraFrame():null;
   gesture=null;
   releaseScene(completed.preview?.scene);
-  if(completed.pan){canvas.classList.remove("panning");return}
+  if(completed.pan){canvas.classList.remove("panning");zoomImage=null;if(completed.moved)queueMapDraw();return}
   if(mapDrawFrame!==null){cancelAnimationFrame(mapDrawFrame);mapDrawFrame=null}
   if(completed.stroke){
     (current().strokes??=[]).push(completed.stroke);
@@ -1344,18 +1358,39 @@ function projectedImage(image,now){
   const ratio=now.scale/image.camera.scale;
   return [now.x-image.camera.x*ratio,now.y-image.camera.y*ratio,image.width*ratio,image.height*ratio];
 }
+function captureNavigationFrame(){
+  if(zoomImage||!displayCamera||openingImages)return;
+  const fit=overviewImage;
+  if(fit&&fit.selected===selected&&fit.width===canvas.width&&fit.height===canvas.height&&
+     fit.camera.scale===displayCamera.scale&&fit.camera.x===displayCamera.x&&fit.camera.y===displayCamera.y){
+    zoomImage=fit;
+    return;
+  }
+  const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
+  layer.getContext("2d").drawImage(canvas,0,0);
+  zoomImage={layer,camera:displayCamera,width:canvas.width,height:canvas.height};
+}
 function previewZoom(){
-  if(gesture||openingImages||!zoomSettleTimer)return false;
-  const now=cameraFrame(),detail=projectedImage(zoomImage,now),wide=projectedImage(overviewImage,now);
+  if(openingImages||!(gesture?.pan||(!gesture&&zoomSettleTimer)))return false;
+  const now=cameraFrame(),detail=projectedImage(zoomImage,now),wide=projectedImage(overviewImage?.selected===selected?overviewImage:null,now);
   const covers=r=>r&&r[0]<=.01&&r[1]<=.01&&r[0]+r[2]>=canvas.width-.01&&r[1]+r[3]>=canvas.height-.01;
   if(!covers(detail)){
-    if(!covers(wide))return false;
-    ctx.drawImage(overviewImage.layer,...wide);
+    if(!wide&&!detail)return false;
+    // Outside the fitted overview, the map has only its ocean background.
+    if(!covers(wide)){
+      ctx.save();ctx.setTransform(now.scale,0,0,now.scale,now.x,now.y);
+      ctx.fillStyle=oceanTile||"#079bb7";
+      ctx.fillRect(-now.x/now.scale,-now.y/now.scale,canvas.width/now.scale,canvas.height/now.scale);
+      ctx.restore();
+    }
+    if(wide)ctx.drawImage(overviewImage.layer,...wide);
   }
   if(detail)ctx.drawImage(zoomImage.layer,...detail);
   displayCamera=now;
   positionGrid();
-  return true;
+  // A recent edit may have invalidated the overview. Fill newly exposed tiles
+  // from the scene in the same frame budget, keeping the moving image visible.
+  return Boolean(wide||covers(detail));
 }
 function returnToOverview(){
   clearTimeout(zoomSettleTimer);zoomSettleTimer=0;
@@ -1378,17 +1413,13 @@ function scale(value,anchorX=overview.left+overview.width/2,anchorY=overview.top
   const next=Math.max(1,Math.min(10,value));
   if(next===zoom)return;
   if(next===1){returnToOverview();return}
-  if(!zoomImage&&displayCamera&&!gesture&&!openingImages){
-    const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
-    layer.getContext("2d").drawImage(canvas,0,0);
-    zoomImage={layer,camera:displayCamera,width:canvas.width,height:canvas.height};
-  }
+  captureNavigationFrame();
   ox=anchorX-(anchorX-ox)*next/zoom;
   oy=anchorY-(anchorY-oy)*next/zoom;
   zoom=next;
   clampMapPan();
   clearTimeout(zoomSettleTimer);
-  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;zoomImage=null;queueMapDraw()},65);
+  zoomSettleTimer=setTimeout(()=>{zoomSettleTimer=0;if(!gesture?.pan){zoomImage=null;queueMapDraw()}},100);
 
   $("fit").textContent=Math.ceil(zoom*100)+"%";
   queueMapDraw();
