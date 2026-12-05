@@ -105,16 +105,18 @@ const biomeAssets=[
   {name:"ดินแดนปีศาจ",variants:["หินบะซอลต์ร้าว","ลานเถ้าทมิฬ"],width:64},
   {name:"หาดทรายล้วน",variants:["ทรายละเอียด","ทรายชื้นเป็นริ้ว"],width:64},
   {name:"คลื่นทะเล",variants:["ระลอกคลื่น","คลื่นแตกฟอง"],width:70},
-  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ดอกไม้ประปราย"],width:52}
+  {name:"ทุ่งหญ้าแฟนตาซี",variants:["ดอกไม้ประปราย"],width:52},
+  {name:"ทุ่งหญ้าหิน",variants:["หญ้าแซมหิน"],width:52}
 ];
 let assetKind=1,assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
-const shoreSheet=new Image(),meadowSheet=new Image();
+const shoreSheet=new Image(),meadowSheet=new Image(),rockyMeadow=new Image();
 const routeDots=new Image();
 const imagePaths=new Map([
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
+  [rockyMeadow,"../assets/maps/brushes/rocky-meadow.svg"],
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],[shoreSheet,"../assets/maps/brushes/sand-and-surf.svg"],
   [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
   [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
@@ -122,6 +124,7 @@ const imagePaths=new Map([
 ]);
 let oceanTile,toolbarFrame=null;
 function assetSheet(kind){
+  if(kind===18)return rockyMeadow;
   if(kind===17)return meadowSheet;
   if(kind===15||kind===16)return shoreSheet;
   if(kind===10)return bambooSheet;
@@ -138,8 +141,12 @@ function requestImage(image){
     if(image!==ocean&&image!==markerArt){
       for(const scene of [base.scene,base.routes,gesture?.preview?.scene]){
         if(!scene)continue;
-        for(const {layer,context} of scene.cache.values())context.clearRect(0,0,layer.width,layer.height);
-        scene.cache.forEach(tile=>{tile.count=0;tile.dirty=true});
+        for(const tile of scene.cache.values()){
+          if(!tile.missing.delete(image))continue;
+          tile.context.clearRect(0,0,TILE_SIZE,TILE_SIZE);
+          tile.count=0;tile.dirty=true;
+          tile.missing.clear();
+        }
       }
     }
     if((image===markerArt&&mode==="pin")||(mode==="biome"&&image===assetSheet(assetKind))){
@@ -173,10 +180,11 @@ function updateExportButton(){
   $("png").disabled=!base.ready||!base.scene||Boolean(base.build)||[...artworkImages(current())].some(image=>!image.complete);
 }
 function drawAsset(g,kind,variant,x,y,width){
-  if(kind===17){
-    if(!meadowSheet.naturalWidth)return;
-    const height=width*meadowSheet.naturalHeight/meadowSheet.naturalWidth;
-    g.drawImage(meadowSheet,x-width/2,y-height*.9,width,height);
+  if(kind===17||kind===18){
+    const sheet=assetSheet(kind);
+    if(!sheet.naturalWidth)return;
+    const height=width*sheet.naturalHeight/sheet.naturalWidth;
+    g.drawImage(sheet,x-width/2,y-height*.9,width,height);
     return;
   }
   if(kind===15||kind===16){
@@ -235,14 +243,14 @@ function rebuild(){
   if(base?.preset===preset&&base.seed===seed){
     base.scene=releaseScene(base.scene);
     base.routes=releaseScene(base.routes);
-    base.build=null;base.loading=true;
+    base.build=null;
     return;
   }
   if(terrainPending){
     terrainWorker?.terminate();terrainWorker=null;terrainPending.resolve(null);terrainPending=null;
   }
   releaseScene(base?.scene);releaseScene(base?.routes);
-  const next={preset,seed,marks:[],loading:true,ready:preset==="water"};
+  const next={preset,seed,marks:[],ready:preset==="water"};
   base=next;
   if(next.ready)return;
   calculateTerrain(preset,seed).then(result=>{
@@ -413,7 +421,7 @@ function drawMask(g,points,width){
   }
   g.restore();
 }
-function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
+function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline,missing){
   g.save();
   g.translate(-tileX,-tileY);
   if(!start&&ground)g.drawImage(ground,0,0,W,H);
@@ -422,7 +430,12 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
   for(;i<ops.length;i++){
     if(i>start&&i%32===0&&performance.now()>=deadline)break;
     const {type,feature}=ops[i];
-    if(type==="marks"){drawMark(g,feature);continue}
+    if(type==="marks"){
+      const sheet=feature.route?routeDots:assetSheet(feature.kind);
+      if(sheet.naturalWidth)drawMark(g,feature);
+      else missing.add(sheet);
+      continue;
+    }
     if(type==="mask"){drawMask(g,[feature.a,feature.b],feature.width);continue}
     const {x,y,r,color}=feature;
     if(color)renderDab(g,x,y,r,color);
@@ -433,28 +446,39 @@ function paintSceneTile(g,tileX,tileY,bucket,ground,start,deadline){
 }
 function drawScene(g,scene,view,ground=null,deadline=Infinity){
   const cache=scene.cache;
-  for(let row=Math.floor(view.top/TILE_SIZE);row<Math.ceil((view.top+view.height)/TILE_SIZE);row++){
-    for(let col=Math.floor(view.left/TILE_SIZE);col<Math.ceil((view.left+view.width)/TILE_SIZE);col++){
+  const left=Math.floor(view.left/TILE_SIZE),right=Math.ceil((view.left+view.width)/TILE_SIZE);
+  const top=Math.floor(view.top/TILE_SIZE),bottom=Math.ceil((view.top+view.height)/TILE_SIZE);
+  // Keep visible tiles resident while filling the newly exposed edges.
+  const capacity=Number.isFinite(deadline)?Math.max(MAX_CACHED_TILES,(right-left)*(bottom-top)):MAX_CACHED_TILES;
+  for(let row=top;row<bottom;row++){
+    for(let col=left;col<right;col++){
       const key=col+","+row,bucket=scene.buckets.get(key);
       const x=col*TILE_SIZE,y=row*TILE_SIZE;
-      if(!bucket&&!(ground&&x<W&&x+TILE_SIZE>0&&y<H&&y+TILE_SIZE>0))continue;
+      if(!bucket){
+        if(ground&&x>=0&&x<W&&y>=0&&y<H){
+          const w=Math.min(TILE_SIZE,W-x),h=Math.min(TILE_SIZE,H-y);
+          const sx=ground.width/W,sy=ground.height/H;
+          g.drawImage(ground,x*sx,y*sy,w*sx,h*sy,x,y,w,h);
+        }
+        continue;
+      }
       if(!cache.has(key)&&performance.now()>=deadline){queueMapDraw();continue}
       let tile=cache.get(key);
       if(tile){
         cache.delete(key);
-      }else if(cache.size>=MAX_CACHED_TILES){
+      }else if(cache.size>=capacity){
         const oldest=cache.keys().next().value;
         tile=cache.get(oldest);cache.delete(oldest);
         tile.context.clearRect(0,0,TILE_SIZE,TILE_SIZE);
-        tile.count=0;tile.dirty=true;
+        tile.count=0;tile.dirty=true;tile.missing.clear();
       }else{
         const layer=document.createElement("canvas");
         layer.width=layer.height=TILE_SIZE;
-        tile={layer,context:layer.getContext("2d"),dirty:true,count:0};
+        tile={layer,context:layer.getContext("2d"),dirty:true,count:0,missing:new Set()};
       }
       if(tile.dirty){
         if(performance.now()<deadline){
-          tile.count=paintSceneTile(tile.context,x,y,bucket,ground,tile.count,deadline);
+          tile.count=paintSceneTile(tile.context,x,y,bucket,ground,tile.count,deadline,tile.missing);
           tile.dirty=tile.count<(bucket?.ops.length||0);
         }
         if(tile.dirty)queueMapDraw();
@@ -532,11 +556,10 @@ function draw(g=ctx,screen=true,view){
     g.translate(ox,oy);g.scale(zoom,zoom);
   }
   advanceScene();
-  const deadline=screen&&base.loading?performance.now()+5:Infinity;
+  const deadline=screen?performance.now()+6:Infinity;
   if(base.scene)drawScene(g,base.scene,view,base.ground,deadline);
   if(screen&&gesture?.stroke?.imageBrush)drawLive(g,gesture.stroke,view);
   if(base.routes)drawScene(g,base.routes,view,null,deadline);
-  if(!base.build&&base.loading&&(!screen||performance.now()<deadline))base.loading=false;
   if(screen&&gesture?.line)drawLive(g,gesture.line,view);
   if(liveErase)drawMask(g,gesture.stroke.points,gesture.stroke.width);
   if(screen){
@@ -573,7 +596,7 @@ function restore(from,to){
 function options(el,list,value){el.replaceChildren(...list.map(([id,name])=>new Option(name,id,false,id===value)))}
 function refresh(){const w=current();updateExportButton();options($("worlds"),atlas.map(w=>[w.id,w.title]),active);$("title").value=w.title;let p=w.pins.find(p=>p.id===selected);if(!p)selected=null;options($("places"),[["","เลือกสถานที่"],...w.pins.map(p=>[p.id,p.name])],selected||"");$("details").hidden=!p;if(p)for(const k of ["name","faction","level","notes"])$(k).value=p[k]||"";$("undo").disabled=!history.length;$("redo").disabled=!future.length;$("fit").textContent=Math.round(zoom*100)+"%";queueMapDraw()}
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
-const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7,17],[8,4],[9,3],[12,13,14],[11]];
+const brushGroups=[[0],[1,10],[2],[5,6,15,16],[7,17,18],[8,4],[9,3],[12,13,14],[11]];
 function biomePalette(pal){
   const currentGroup=brushGroups.find(group=>group.includes(assetKind));
   const choose=i=>{if(assetKind!==i)assetVariant=0;assetKind=i;toolbar()};
@@ -811,7 +834,7 @@ function scale(value,anchorX=W/2,anchorY=H/2){
   zoom=next;
   if(zoom===1){ox=0;oy=0}else clampView();
   $("fit").textContent=Math.round(zoom*100)+"%";
-  draw();
+  queueMapDraw();
 }
 canvas.addEventListener("wheel",event=>{
   if(!atlas||event.deltaY===0)return;
