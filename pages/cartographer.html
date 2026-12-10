@@ -156,12 +156,20 @@ const biomeAssets=[
   {name:"ทุ่งหญ้าเขตร้อน",variants:["ทุ่งหญ้าใบเขียว","ทุ่งหญ้ารวงทอง"],width:52},
   {name:"ทุ่งหญ้าเขตหนาว",variants:["ทุ่งหญ้าลู่ลม","ทุ่งหญ้าอัลไพน์"],width:52},
   {name:"ทุ่งหญ้าแฟนตาซี",variants:["ทุ่งดอกม่วง","ทุ่งดอกไม้สีทอง"],width:52},
-  {name:"ทุ่งหญ้าหิน",variants:["ทุ่งหญ้าแซมหิน"],width:52}
+  {name:"ทุ่งหญ้าหิน",variants:["ทุ่งหญ้าแซมหิน"],width:52},
+  {name:"ป่าดิบชื้น",variants:["ป่ากล้วยและปาล์ม","ป่ายางไม้เรือนยอดสูง"],width:60},
+  {name:"ป่าชายเลน",variants:["ป่าโกงกางรากค้ำ","ดงโกงกางชายฝั่ง"],width:60},
+  {name:"ป่าผลัดใบ",variants:["ป่าโอ๊กเขตอบอุ่น","ป่าเมเปิลฤดูใบไม้ร่วง"],width:60},
+  {name:"ป่าสนเขตหนาว",variants:["ป่าสปรูซภูเขา","ป่าเฟอร์คลุมหิมะ"],width:60},
+  {name:"ป่าเมฆบนที่สูง",variants:["ป่ามอสและกล้วยไม้","ป่าเมฆใบสีเงิน"],width:60},
+  {name:"ป่าแห้งแล้ง",variants:["ป่าไม้บิดกิ่งซีด","ป่าซากไม้ไหม้"],width:60}
 ];
 const BEACH=24,SURF=25,ROCKY_MEADOW=29;
 function isRibbon(kind){return kind===BEACH||kind===SURF}
 let beachSide=1;
-let assetKind=1,assetVariant=0;
+const forestKinds=[30,31,32,33,34,35];
+const forestSheet=new Image();
+let assetKind=forestKinds[0],assetVariant=0;
 const reliefSheet=new Image(),surfaceSheet=new Image(),wildSheet=new Image(),aridSheet=new Image(),ocean=new Image();
 const demonSheet=new Image(),bambooSheet=new Image();
 const newBrushColumns=new Map([[13,1],[14,2]]);
@@ -173,16 +181,18 @@ const imagePaths=new Map([
   [coastSheet,"../assets/maps/brushes/coastal-shores.svg"],
   [detailSheet,"../assets/maps/brushes/terrain-details.svg"],
   [routeDots,"../assets/maps/brushes/route-dots.svg?v=2"],
+  [forestSheet,"../assets/maps/brushes/forest-biomes.svg"],
   [rockyMeadow,"../assets/maps/brushes/rocky-meadow.svg"],
   [grasslands,"../assets/maps/brushes/grasslands.svg"],
   [meadowSheet,"../assets/maps/brushes/plain-meadow.svg?v=wildflowers"],
-  [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
+  [bambooSheet,"../assets/maps/brushes/bamboo-groves.svg?v=fresh-green"],[demonSheet,"../assets/maps/brushes/demon-bamboo-brushes.svg"],
   [markerArt,"../assets/maps/markers/marker-art.svg"],[reliefSheet,"../assets/maps/brushes/biome-relief.svg"],[surfaceSheet,"../assets/maps/brushes/surface-brushes.svg"],
   [wildSheet,"../assets/maps/brushes/wild-brushes.svg"],[aridSheet,"../assets/maps/brushes/arid-brushes.svg"],[ocean,"../assets/maps/backgrounds/ocean-water.svg?v=turquoise"]
 ]);
 let oceanTile,toolbarFrame=null;
 function isStraightCoast(kind){return kind===22||kind===23}
 function assetSheet(kind){
+  if(forestKinds.includes(kind))return forestSheet;
   if(kind===ROCKY_MEADOW)return rockyMeadow;
   if(grasslandColumns.has(kind))return grasslands;
   if(isRibbon(kind))return straightCoastSheet;
@@ -254,6 +264,14 @@ function drawBrushImage(g,flip,image,sx,sy,sw,sh,x,y,w,h){
   g.restore();
 }
 function drawAsset(g,kind,variant,x,y,width,flip=0){
+  const forestIndex=forestKinds.indexOf(kind);
+  if(forestIndex>=0){
+    if(!forestSheet.naturalWidth)return;
+    const index=forestIndex*2+variant,cell=forestSheet.naturalWidth/4;
+    drawBrushImage(g,flip,forestSheet,(index%4)*cell,Math.floor(index/4)*cell,cell,cell,
+      x-width/2,y-width*.9,width,width);
+    return;
+  }
   if(kind===ROCKY_MEADOW){
     if(rockyMeadow.naturalWidth)drawBrushImage(g,flip,rockyMeadow,0,0,rockyMeadow.naturalWidth,rockyMeadow.naturalHeight,x-width/2,y-width/2,width,width);
     return;
@@ -1003,7 +1021,7 @@ function refresh(){const w=current();updateExportButton();options($("worlds"),at
 function button(label,fn,pressed){let b=document.createElement("button");b.textContent=label;b.onclick=fn;if(pressed!==undefined)b.setAttribute("aria-pressed",pressed);return b}
 const brushGroups=[
   {name:"พื้นที่",kinds:[18,12,14,9,3,8]},
-  {name:"ป่า",kinds:[1,10,11,13]},
+  {name:"ป่า",kinds:[...forestKinds,10]},
   {name:"ภูเขา",kinds:[2,4,21]},
   {name:"ทุ่งหญ้า",kinds:[26,27,28,ROCKY_MEADOW]},
   {name:"ชายฝั่ง",kinds:[BEACH,SURF]},
@@ -1047,7 +1065,7 @@ function biomePalette(pal,controls){
       const b=button("",()=>{assetKind=kind;assetVariant=variant;toolbar();
         $("palette").querySelector('.brush-grid [aria-pressed="true"]')?.focus();
       },kind===assetKind&&variant===assetVariant);
-      b.setAttribute("aria-label",name);
+      b.setAttribute("aria-label",name);b.title=name;
       const preview=document.createElement("canvas");
       preview.width=96;preview.height=84;preview.className="biome-preview";
       preview.setAttribute("aria-hidden","true");
