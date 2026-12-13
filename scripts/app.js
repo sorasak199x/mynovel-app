@@ -1078,7 +1078,7 @@
         console.error("Could not read saved assistant chat:",error);
         const state={activeChatId:null,chats:[]};
         workspace.assistantChats[data.id]=state;
-        assistantChatMessages=state.chats[0].messages;
+        assistantChatMessages=[];
       }
       renderAssistantChat();
     }
@@ -1106,6 +1106,68 @@
       if(age<3_600_000)return `${Math.floor(age/60_000)} นาทีที่แล้ว`;
       if(age<86_400_000)return `${Math.floor(age/3_600_000)} ชั่วโมงที่แล้ว`;
       return new Intl.DateTimeFormat("th-TH",{day:"numeric",month:"short"}).format(new Date(timestamp));
+    }
+    const advisorCompact=window.matchMedia("(max-width: 900px)");
+    const advisorHistory=$("#advisor-history-toggle");
+    function showAdvisorHistory(open){
+      const visible=open&&advisorCompact.matches;
+      $("#assistant").classList.toggle("history-visible",visible);
+      advisorHistory.setAttribute("aria-expanded",String(visible));
+      if(visible)$("#advisor-back").focus({preventScroll:true});
+    }
+    advisorHistory.addEventListener("click",()=>showAdvisorHistory(true));
+    $("#advisor-back").addEventListener("click",()=>{
+      showAdvisorHistory(false);
+      advisorHistory.focus({preventScroll:true});
+    });
+    advisorCompact.addEventListener("change",()=>showAdvisorHistory(false));
+    document.addEventListener("keydown",event=>{
+      if(event.key!=="Escape"||document.querySelector("dialog[open]"))return;
+      if($("#assistant").matches(".active.history-visible"))$("#advisor-back").click();
+      else if(!$("#assistant-panel").hidden)$("#assistant-close").click();
+    });
+    function sizeAdvisorViewport(){
+      const viewport=window.visualViewport;
+      const root=document.documentElement;
+      const height=viewport?.height||window.innerHeight;
+      root.style.setProperty("--advisor-height",height+"px");
+      root.style.setProperty("--advisor-top",(viewport?.offsetTop||0)+"px");
+      root.classList.toggle("advisor-short",height<490);
+    }
+    window.visualViewport?.addEventListener("resize",sizeAdvisorViewport);
+    window.visualViewport?.addEventListener("scroll",sizeAdvisorViewport);
+    window.addEventListener("resize",sizeAdvisorViewport);
+    sizeAdvisorViewport();
+    function followingReply(log){
+      return log.scrollHeight-log.clientHeight-log.scrollTop<44;
+    }
+    for(const button of document.querySelectorAll(".advisor-latest")){
+      const log=document.getElementById(button.dataset.log);
+      const sync=()=>{button.hidden=!log.clientHeight||followingReply(log)||!log.querySelector(".assistant-message")};
+      log.addEventListener("scroll",sync,{passive:true});
+      new ResizeObserver(sync).observe(log);
+      button.addEventListener("click",()=>{log.scrollTop=log.scrollHeight;sync()});
+    }
+    function copyReplyButton(bubble){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="advisor-copy";
+      button.textContent="คัดลอก";
+      button.addEventListener("click",async()=>{
+        try{
+          await navigator.clipboard.writeText(bubble.textContent);
+          button.textContent="คัดลอกแล้ว";
+        }catch{
+          const range=document.createRange();
+          range.selectNodeContents(bubble);
+          const selection=window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          button.textContent="เลือกข้อความแล้ว";
+        }
+        setTimeout(()=>button.textContent="คัดลอก",1800);
+      });
+      return button;
     }
     function renderAssistantHistory(state=normalizeAssistantChatState(workspace.assistantChats?.[data?.id])) {
       const list=$("#assistant-chat-history");
@@ -1184,8 +1246,8 @@
       };
       if(list){
         const visibleChats=chats.filter(chat=>{
-          const latestMessage=chat.messages[chat.messages.length-1]?.content||"";
-          return !query||`${chat.title} ${latestMessage}`.toLocaleLowerCase().includes(query);
+          return !query||chat.title.toLocaleLowerCase().includes(query)||
+            chat.messages.some(message=>message.content.toLocaleLowerCase().includes(query));
         });
         renderList(list,visibleChats);
       }
@@ -1197,6 +1259,10 @@
       $("#assistant-widget-chat").hidden=false;
       $("#assistant-widget-back").hidden=!showingChat;
       $("#assistant-widget-chat").classList.toggle("history-chat",!showingChat);
+      if(showingChat){
+        const log=$("#assistant-widget-messages");
+        log.scrollTop=log.scrollHeight;
+      }
       const state=normalizeAssistantChatState(workspace.assistantChats?.[data?.id]);
       const activeChat=state.chats.find(chat=>chat.id===state.activeChatId);
       $("#assistant-widget-title").textContent=showingChat?(activeChat?.title||"แชทใหม่"):"ปรึกษานิยาย";
@@ -1204,7 +1270,7 @@
     function openAssistantWidgetChat(chatId) {
       selectAssistantChat(chatId);
       setAssistantWidgetView("chat");
-      $("#assistant-widget-input").focus();
+      if(!advisorCompact.matches)$("#assistant-widget-input").focus({preventScroll:true});
     }
     function renderAssistantChat() {
       const state=normalizeAssistantChatState(workspace.assistantChats?.[data?.id]);
@@ -1219,6 +1285,10 @@
         button.disabled=assistantChatBusy;
       });
       document.querySelectorAll("#assistant-page-messages,#assistant-widget-messages").forEach(container=>{
+        const key=JSON.stringify([data?.id,state.activeChatId]);
+        const preserve=container.dataset.conversation===key&&container.clientHeight>0&&!followingReply(container)&&container.querySelector(".assistant-message");
+        const position=container.scrollTop;
+        container.dataset.conversation=key;
         container.replaceChildren();
         if(!assistantChatMessages.length){
           if(container.id==="assistant-page-messages"){
@@ -1228,23 +1298,22 @@
             mark.className="assistant-empty-mark";
             mark.textContent="✦";
             const title=document.createElement("h2");
-            title.textContent="วันนี้อยากคิดเรื่องอะไรดี?";
+            title.textContent="วันนี้อยากเขียนเรื่องไหนต่อ?";
             const description=document.createElement("p");
-            description.textContent="ฉันช่วยต่อยอดพล็อต ตัวละคร และโลกนิยายของคุณได้";
+            description.textContent="เลือกคำถามเริ่มต้นหรือพิมพ์ฉากที่กำลังเขียนอยู่";
             const prompts=document.createElement("div");
             prompts.className="assistant-prompt-grid";
             [
-              ["✦","ช่วยตรวจความต่อเนื่องของพล็อตในเรื่องนี้"],
-              ["◇","ช่วยต่อยอดข้อมูลจากสารานุกรมของฉัน"],
-              ["arrow","ช่วยคิดทางเลือกให้ฉากที่ฉันกำลังเขียน"]
+              ["พล็อต","ช่วยหาจุดที่เหตุการณ์ในเรื่องขัดกัน"],
+              ["ตัวละคร","ช่วยวิเคราะห์แรงจูงใจของตัวละครหลัก"],
+              ["ฉาก","ช่วยคิดทางไปต่อให้ฉากนี้ 3 แบบ"]
             ].forEach(([icon,text])=>{
               const button=document.createElement("button");
               button.type="button";
               button.className="assistant-prompt";
               button.dataset.assistantPrompt=text;
               const promptIcon=document.createElement("span");
-              if(icon==="arrow")promptIcon.innerHTML=arrowIcon("up-right");
-              else promptIcon.textContent=icon;
+              promptIcon.textContent=icon;
               button.append(promptIcon,document.createTextNode(text));
               prompts.append(button);
             });
@@ -1263,9 +1332,11 @@
             if(message.streamId)bubble.dataset.assistantStreamId=message.streamId;
             bubble.textContent=message.content;
             container.append(bubble);
+            if(message.role==="assistant"&&!message.streamId&&message.content)container.append(copyReplyButton(bubble));
           });
         }
-        container.scrollTop=container.scrollHeight;
+        container.scrollTop=preserve?position:container.scrollHeight;
+        container.dispatchEvent(new Event("scroll"));
       });
     }
     function setAssistantStatus(message) {
@@ -1287,10 +1358,12 @@
       visibleAssistantMessageContainers().forEach(container=>{
         const bubble=container.querySelector(`[data-assistant-stream-id="${streamId}"]`);
         if(!bubble)return;
+        const follow=followingReply(container);
         const textNode=bubble.lastChild;
         if(textNode?.nodeType===Node.TEXT_NODE)textNode.appendData(text);
         else bubble.append(document.createTextNode(text));
-        container.scrollTop=container.scrollHeight;
+        if(follow)container.scrollTop=container.scrollHeight;
+        else container.dispatchEvent(new Event("scroll"));
       });
     }
     function registerAssistantStreamMessage(projectId,chat,streamId) {
@@ -1323,6 +1396,7 @@
     }
     function createAssistantConversation() {
       if(!data||assistantChatBusy)return;
+      $("#assistant-chat-search").value="";
       const projectId=data.id;
       const state=normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
       const chat=makeAssistantChat();
@@ -1407,13 +1481,14 @@
       const openChat=event.target.closest("[data-assistant-chat-open]");
       if(openChat){
         if(openChat.closest("#assistant-widget-history"))openAssistantWidgetChat(openChat.dataset.assistantChatOpen);
-        else selectAssistantChat(openChat.dataset.assistantChatOpen);
+        else if(!assistantChatBusy){showAdvisorHistory(false);selectAssistantChat(openChat.dataset.assistantChatOpen)}
         return;
       }
       const prompt=event.target.closest("[data-assistant-prompt]");
       if(prompt){
         const input=$("#assistant-page-input");
-        input.value=prompt.dataset.assistantPrompt;
+        input.value=(input.value.trim()?input.value+"\n":"")+prompt.dataset.assistantPrompt;
+        input.value=input.value.slice(0,input.maxLength);
         input.dispatchEvent(new Event("input",{bubbles:true}));
         input.focus();
         return;
@@ -1421,6 +1496,7 @@
       const action=event.target.closest("[data-assistant-chat-action]");
       if(!action)return;
       if(action.dataset.assistantChatAction==="new"){
+        showAdvisorHistory(false);
         createAssistantConversation();
         if(action.closest("#assistant-widget"))setAssistantWidgetView("chat");
       }
@@ -1829,7 +1905,8 @@
         input.style.height=`${Math.min(input.scrollHeight,160)}px`;
       });
       input.addEventListener("keydown",event=>{
-        if(event.key!=="Enter"||event.shiftKey||event.isComposing)return;
+        if(event.key!=="Enter"||event.shiftKey||event.isComposing||event.keyCode===229)return;
+        if((advisorCompact.matches||matchMedia("(pointer: coarse)").matches)&&!event.ctrlKey&&!event.metaKey)return;
         event.preventDefault();
         input.form?.requestSubmit();
       });
@@ -3247,8 +3324,9 @@
       if(page!=="phrases")cancelPhraseRenderQueue();
       if(page!=="chapters")cancelSpellingScan();
       $(".app").classList.toggle("assistant-mode",page==="assistant");
-      $("#assistant-widget").hidden=!data;
-      if(!data){
+      if(page!=="assistant")showAdvisorHistory(false);
+      $("#assistant-widget").hidden=!data||page==="assistant";
+      if(!data||page==="assistant"){
         $("#assistant-panel").hidden=true;
         $("#assistant-launcher").setAttribute("aria-expanded","false");
       }
@@ -3272,7 +3350,7 @@
           }
           loadAssistantChat();
           checkAssistantConnection();
-          $("#assistant-page-input").focus();
+          if(!advisorCompact.matches)$("#assistant-page-input").focus({preventScroll:true});
         }
         if (page === "characters") {
           if(pendingCharacterFocusId)$("#group-filter").value="";

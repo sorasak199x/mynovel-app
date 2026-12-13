@@ -10,7 +10,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js" crossorigin>
   <script src="scripts/config/firebase-config.js" defer></script>
   <script src="scripts/data/library-store.js?v=3" defer></script>
-  <script src="scripts/app.js?v=library-3" defer></script>
+  <script src="scripts/app.js?v=advisor-1" defer></script>
   <script>
     (() => {
       const key="fable.appearance.theme";
@@ -1299,6 +1299,7 @@
     .theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
   </style>
   <link rel="stylesheet" href="styles/appearance-palettes.css">
+  <link rel="stylesheet" href="styles/advisor.css?v=1">
 </head>
 <body class="auth-required">
   <div class="app">
@@ -1560,19 +1561,16 @@
           <div class="phrase-entry-list" id="phrase-entry-list"></div>
           <button type="button" class="button primary quick-add-floating" id="add-phrase-entry-floating" disabled>＋ เพิ่มสำนวน</button>
         </section>
-        <section class="page" id="assistant">
-          <div class="page-heading">
-            <div><div class="eyebrow">WRITING COMPANION</div><h1>ปรึกษานิยาย</h1><p class="subtitle">คุยเรื่องพล็อต ตัวละคร และต้นฉบับ โดยอ้างอิงข้อมูลนิยายเรื่องที่เปิดอยู่</p></div>
-          </div>
+        <section class="page" id="assistant" aria-label="ปรึกษานิยาย">
           <div class="assistant-workspace">
-            <aside class="assistant-history-sidebar" aria-label="ประวัติแชท">
+            <aside class="assistant-history-sidebar" id="advisor-history" aria-label="ประวัติแชท">
               <div class="assistant-history-top">
-                <strong>บทสนทนา</strong>
+                <strong>บทสนทนา</strong><button type="button" id="advisor-back">กลับไปแชท</button>
                 <button type="button" class="assistant-history-new" data-assistant-chat-action="new">＋ แชทใหม่</button>
               </div>
               <label class="assistant-history-search">
                 <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.6" stroke="currentColor" stroke-width="1.5"></circle><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
-                <input type="search" id="assistant-chat-search" placeholder="ค้นหาแชท" aria-label="ค้นหาประวัติแชท">
+                <input type="search" id="assistant-chat-search" placeholder="ค้นหาชื่อหรือข้อความ" aria-label="ค้นหาประวัติแชท">
               </label>
               <div class="assistant-history-caption"><span>ล่าสุด</span><span id="assistant-chat-count">0 แชท</span></div>
               <div class="assistant-chat-history" id="assistant-chat-history" role="list" aria-label="รายการแชท"></div>
@@ -1580,15 +1578,17 @@
             </aside>
             <div class="card assistant-page-card">
               <div class="assistant-chat-toolbar">
+                <button type="button" id="advisor-history-toggle" aria-controls="advisor-history" aria-expanded="false">ประวัติ</button>
                 <div class="assistant-chat-heading">
                   <span class="assistant-chat-mark" aria-hidden="true">✦</span>
                   <div><strong id="assistant-active-chat-title">แชทใหม่</strong><span id="assistant-chat-project-label">อ้างอิงข้อมูลจากนิยายที่เปิดอยู่</span></div>
                 </div>
                 <div class="assistant-chat-controls">
-                  <button type="button" class="button" data-assistant-chat-action="delete" title="ลบแชทปัจจุบัน">ลบแชท</button>
+                  <button type="button" class="button" data-assistant-chat-action="new">＋ แชทใหม่</button>
                 </div>
               </div>
               <div class="assistant-messages" id="assistant-page-messages" role="log" aria-live="polite"></div>
+              <button type="button" class="advisor-latest" data-log="assistant-page-messages" hidden>↓ ข้อความล่าสุด</button>
               <div class="assistant-composer-dock">
                 <div class="assistant-status-row">
                   <div class="assistant-status" id="assistant-page-status" role="status" aria-live="polite">กำลังตรวจสอบการเชื่อมต่อ…</div>
@@ -1603,7 +1603,7 @@
                   </select>
                 </div>
                 <form class="assistant-compose" id="assistant-page-form">
-                  <textarea id="assistant-page-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="ถามเรื่องพล็อต ตัวละคร หรือส่งข้อความที่เขียนติดอยู่…"></textarea>
+                  <textarea rows="1" id="assistant-page-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="พิมพ์คำถามหรือวางต้นฉบับ…"></textarea>
                   <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
                 </form>
                 <p class="assistant-composer-note">Gemini รุ่นฟรีอาจใช้ข้อมูลปรับปรุงบริการและอาจมีผู้ตรวจสอบ · อย่าส่งข้อมูลลับ · AI อาจคลาดเคลื่อน</p>
@@ -1640,6 +1640,7 @@
             </section>
             <div class="assistant-widget-chat" id="assistant-widget-chat">
               <div class="assistant-messages" id="assistant-widget-messages" role="log" aria-live="polite"></div>
+              <button type="button" class="advisor-latest" data-log="assistant-widget-messages" hidden>↓ ข้อความล่าสุด</button>
             </div>
             <div class="assistant-widget-composer">
               <div class="assistant-status-row">
@@ -1655,7 +1656,7 @@
                 </select>
               </div>
               <form class="assistant-compose" id="assistant-widget-form">
-                <textarea id="assistant-widget-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="เริ่มคุยปรึกษา"></textarea>
+                <textarea rows="1" id="assistant-widget-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="พิมพ์คำถามเกี่ยวกับนิยาย…"></textarea>
                 <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
               </form>
               <p class="assistant-composer-note">รุ่นฟรีอาจใช้ข้อมูลปรับปรุงบริการและอาจมีผู้ตรวจสอบ · อย่าส่งข้อมูลลับ</p>
