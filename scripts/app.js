@@ -1123,6 +1123,7 @@
     advisorCompact.addEventListener("change",()=>showAdvisorHistory(false));
     document.addEventListener("keydown",event=>{
       if(event.key!=="Escape"||document.querySelector("dialog[open]"))return;
+      if(advisorTrigger){event.preventDefault();closeAdvisorMenu(true);return}
       if($("#assistant").matches(".active.history-visible"))$("#advisor-back").click();
       else if(!$("#assistant-panel").hidden)$("#assistant-close").click();
     });
@@ -1169,7 +1170,88 @@
       });
       return button;
     }
+    const advisorMenu=document.createElement("div");
+    advisorMenu.className="advisor-menu";
+    advisorMenu.id="advisor-actions";
+    advisorMenu.hidden=true;
+    advisorMenu.setAttribute("role","group");
+    let advisorTrigger=null;
+    function closeAdvisorMenu(restoreFocus=false){
+      if(!advisorTrigger)return;
+      const trigger=advisorTrigger;
+      advisorTrigger=null;
+      trigger.setAttribute("aria-expanded","false");
+      advisorMenu.hidden=true;
+      advisorMenu.replaceChildren();
+      if(restoreFocus)trigger.focus({preventScroll:true});
+    }
+    function advisorOptions(label,actions){
+      const trigger=document.createElement("button");
+      trigger.type="button";
+      trigger.className="advisor-more";
+      trigger.setAttribute("aria-label",label);
+      trigger.setAttribute("aria-expanded","false");
+      trigger.title=label;
+      trigger.textContent="•••";
+      trigger.disabled=assistantChatBusy;
+      trigger.addEventListener("click",()=>{
+        const wasOpen=advisorTrigger===trigger;
+        closeAdvisorMenu();
+        if(wasOpen||assistantChatBusy)return;
+        advisorTrigger=trigger;
+        trigger.setAttribute("aria-expanded","true");
+        advisorMenu.setAttribute("aria-label",label);
+        for(const [text,action,danger] of actions){
+          const item=document.createElement("button");
+          item.type="button";
+          item.textContent=text;
+          if(danger)item.className="advisor-danger";
+          item.addEventListener("click",()=>{
+            closeAdvisorMenu(true);
+            action();
+          });
+          advisorMenu.append(item);
+        }
+        trigger.closest("#assistant-widget,#assistant").append(advisorMenu);
+        advisorMenu.hidden=false;
+        const rect=trigger.getBoundingClientRect(),viewport=window.visualViewport;
+        const top=(viewport?.offsetTop||0)+8,left=(viewport?.offsetLeft||0)+8;
+        const bottom=top+(viewport?.height||innerHeight)-16;
+        const right=left+(viewport?.width||innerWidth)-16;
+        const y=rect.bottom+6+advisorMenu.offsetHeight<=bottom?rect.bottom+6:rect.top-advisorMenu.offsetHeight-6;
+        advisorMenu.style.left=Math.max(left,Math.min(rect.right,right)-advisorMenu.offsetWidth)+"px";
+        advisorMenu.style.top=Math.max(top,y)+"px";
+        advisorMenu.firstElementChild.focus({preventScroll:true});
+      });
+      return trigger;
+    }
+    document.addEventListener("pointerdown",event=>{
+      if(advisorTrigger&&!advisorTrigger.contains(event.target)&&!advisorMenu.contains(event.target))closeAdvisorMenu();
+    });
+    document.addEventListener("focusin",event=>{
+      if(advisorTrigger&&event.target!==advisorTrigger&&!advisorMenu.contains(event.target))closeAdvisorMenu();
+    });
+    document.addEventListener("scroll",event=>{
+      if(advisorTrigger&&!advisorMenu.contains(event.target))closeAdvisorMenu();
+    },true);
+    window.addEventListener("resize",()=>closeAdvisorMenu());
+    function deleteAdvisorMessage(projectId,chatId,message,index){
+      if(assistantChatBusy||data?.id!==projectId)return;
+      const author=message.role==="user"?"ข้อความของคุณ":"คำตอบของที่ปรึกษา";
+      requestDeleteConfirmation("ลบ"+author+"ออกจากการสนทนานี้ทั้งในแชทหลักและมินิแชทหรือไม่?",()=>{
+        const chat=activeAssistantChat(projectId);
+        if(assistantChatBusy||data?.id!==projectId||chat?.id!==chatId||chat.messages[index]!==message){
+          setAssistantStatus("บทสนทนาเปลี่ยนไป กรุณาเลือกข้อความอีกครั้ง");
+          return;
+        }
+        chat.messages.splice(index,1);
+        saveAssistantChat(projectId,chat);
+        renderAssistantChat();
+        setAssistantStatus("ลบข้อความแล้ว");
+      },"ลบข้อความนี้?","ลบข้อความ");
+    }
     function renderAssistantHistory(state=normalizeAssistantChatState(workspace.assistantChats?.[data?.id])) {
+      closeAdvisorMenu();
       const list=$("#assistant-chat-history");
       const search=$("#assistant-chat-search");
       const query=search?.value.trim().toLocaleLowerCase()||"";
@@ -1188,37 +1270,13 @@
         }
         visibleChats.forEach(chat=>{
           const latestMessage=chat.messages[chat.messages.length-1]?.content;
-          if(mini){
-            const item=document.createElement("div");
-            item.className=`assistant-mini-history-item${chat.id===state.activeChatId?" active":""}`;
-            item.setAttribute("role","listitem");
-            const open=document.createElement("button");
-            open.type="button";
-            open.className="assistant-mini-history-open";
-            open.dataset.assistantChatOpen=chat.id;
-            open.setAttribute("aria-current",String(chat.id===state.activeChatId));
-            const title=document.createElement("strong");
-            title.textContent=chat.title||"แชทใหม่";
-            const meta=document.createElement("span");
-            meta.textContent=latestMessage?`${assistantChatTimeLabel(chat.updatedAt)} · ${latestMessage}`:assistantChatTimeLabel(chat.updatedAt);
-            open.append(title,meta);
-            const rename=document.createElement("button");
-            rename.type="button";
-            rename.className="assistant-mini-history-edit";
-            rename.dataset.assistantChatRename=chat.id;
-            rename.setAttribute("aria-label",`แก้ชื่อแชท ${chat.title||"แชทใหม่"}`);
-            rename.title="แก้ชื่อแชท";
-            rename.textContent="✎";
-            item.append(open,rename);
-            target.append(item);
-            return;
-          }
           const item=document.createElement("div");
-          item.className=`assistant-history-item${chat.id===state.activeChatId?" active":""}`;
+          const prefix=mini?"assistant-mini-history":"assistant-history";
+          item.className=prefix+"-item"+(chat.id===state.activeChatId?" active":"");
           item.setAttribute("role","listitem");
           const open=document.createElement("button");
           open.type="button";
-          open.className="assistant-history-open";
+          open.className=prefix+"-open";
           open.dataset.assistantChatOpen=chat.id;
           open.setAttribute("aria-current",String(chat.id===state.activeChatId));
           const title=document.createElement("strong");
@@ -1226,21 +1284,11 @@
           const meta=document.createElement("span");
           meta.textContent=latestMessage?`${assistantChatTimeLabel(chat.updatedAt)} · ${latestMessage}`:assistantChatTimeLabel(chat.updatedAt);
           open.append(title,meta);
-          const remove=document.createElement("button");
-          remove.type="button";
-          remove.className="assistant-history-delete";
-          remove.dataset.assistantChatDelete=chat.id;
-          remove.setAttribute("aria-label",`ลบแชท ${chat.title||"แชทใหม่"}`);
-          remove.title="ลบแชทนี้";
-          remove.textContent="×";
-          const rename=document.createElement("button");
-          rename.type="button";
-          rename.className="assistant-history-rename";
-          rename.dataset.assistantChatRename=chat.id;
-          rename.setAttribute("aria-label",`แก้ชื่อแชท ${chat.title||"แชทใหม่"}`);
-          rename.title="แก้ชื่อแชท";
-          rename.textContent="✎";
-          item.append(open,rename,remove);
+          const more=advisorOptions("ตัวเลือกแชท "+title.textContent,[
+            ["เปลี่ยนชื่อแชท",()=>openAssistantRename(chat.id)],
+            ["ลบแชท",()=>deleteAssistantConversation(chat.id),true]
+          ]);
+          item.append(open,more);
           target.append(item);
         });
       };
@@ -1326,13 +1374,21 @@
             container.append(empty);
           }
         }else{
-          assistantChatMessages.forEach(message=>{
+          const projectId=data?.id,chatId=state.activeChatId;
+          assistantChatMessages.forEach((message,index)=>{
             const bubble=document.createElement("div");
             bubble.className=`assistant-message ${message.role}`;
             if(message.streamId)bubble.dataset.assistantStreamId=message.streamId;
             bubble.textContent=message.content;
             container.append(bubble);
-            if(message.role==="assistant"&&!message.streamId&&message.content)container.append(copyReplyButton(bubble));
+            if(message.streamId)return;
+            const actions=document.createElement("div");
+            actions.className="advisor-message-actions "+message.role;
+            if(message.role==="assistant"&&message.content)actions.append(copyReplyButton(bubble));
+            actions.append(advisorOptions("ตัวเลือกข้อความที่ "+(index+1),[
+              ["ลบข้อความ",()=>deleteAdvisorMessage(projectId,chatId,message,index),true]
+            ]));
+            container.append(actions);
           });
         }
         container.scrollTop=preserve?position:container.scrollHeight;
@@ -1435,7 +1491,6 @@
       workspace.assistantChats[data.id]=state;
       persistAssistantChatState(data.id);
       renderAssistantChat();
-      if($("#assistant-widget-history").hidden)$("#assistant-widget-title").textContent=chat.title;
       closeAssistantRename();
     });
     $("#close-assistant-rename").addEventListener("click",closeAssistantRename);
@@ -1468,16 +1523,6 @@
       renderAssistantHistory();
     });
     document.addEventListener("click",event=>{
-      const renameChat=event.target.closest("[data-assistant-chat-rename]");
-      if(renameChat){
-        openAssistantRename(renameChat.dataset.assistantChatRename);
-        return;
-      }
-      const deleteChat=event.target.closest("[data-assistant-chat-delete]");
-      if(deleteChat){
-        deleteAssistantConversation(deleteChat.dataset.assistantChatDelete);
-        return;
-      }
       const openChat=event.target.closest("[data-assistant-chat-open]");
       if(openChat){
         if(openChat.closest("#assistant-widget-history"))openAssistantWidgetChat(openChat.dataset.assistantChatOpen);
@@ -3324,6 +3369,7 @@
       if(page!=="phrases")cancelPhraseRenderQueue();
       if(page!=="chapters")cancelSpellingScan();
       $(".app").classList.toggle("assistant-mode",page==="assistant");
+      closeAdvisorMenu();
       if(page!=="assistant")showAdvisorHistory(false);
       $("#assistant-widget").hidden=!data||page==="assistant";
       if(!data||page==="assistant"){
