@@ -10,7 +10,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js" crossorigin>
   <script src="scripts/config/firebase-config.js" defer></script>
   <script src="scripts/data/library-store.js?v=3" defer></script>
-  <script src="scripts/app.js?v=world-fit-2" defer></script>
+  <script src="scripts/app.js?v=advisor-3" defer></script>
   <script>
     (() => {
       const key="fable.appearance.theme";
@@ -843,10 +843,6 @@
     .assistant-mini-history-open[aria-current="true"]::before { width:6px; height:6px; background:#c9d4b0; }
     .assistant-mini-history-open strong { width:100%; overflow:hidden; font-size:12px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
     .assistant-mini-history-open span { width:100%; overflow:hidden; color:var(--appearance-muted, #93979e); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
-    .assistant-mini-history-edit { width:25px; height:25px; display:grid; place-items:center; border:0; border-radius:7px; background:transparent; color:var(--appearance-muted, #9297a0); font-size:13px; opacity:0; }
-    .assistant-mini-history-edit,.assistant-history-rename { transform:scaleX(-1); }
-    .assistant-mini-history-item:hover .assistant-mini-history-edit,.assistant-mini-history-item:focus-within .assistant-mini-history-edit { opacity:1; }
-    .assistant-mini-history-edit:hover { background:var(--appearance-panel-soft, #3a3b3e); color:var(--appearance-text, #e5e7ea); }
     .assistant-mini-history-empty { margin:auto 8px; color:var(--appearance-muted, #979ba2); font-size:11px; line-height:1.6; text-align:center; }
     .assistant-widget-chat { display:flex; min-height:0; flex:1; flex-direction:column; }
     .assistant-widget-chat[hidden] { display:none !important; }
@@ -857,9 +853,6 @@
     .assistant-widget-composer .assistant-compose textarea { min-height:34px; padding:7px 0; }
     .assistant-widget-composer .assistant-compose button { width:34px; height:34px; padding:0; }
     .assistant-widget-composer .assistant-composer-note { font-size:8px; }
-    .assistant-history-rename { width:25px; height:25px; display:grid; place-items:center; border:0; border-radius:7px; background:transparent; color:var(--appearance-muted, #828b82); font-size:12px; opacity:0; }
-    .assistant-history-item:hover .assistant-history-rename,.assistant-history-item:focus-within .assistant-history-rename { opacity:1; }
-    .assistant-history-rename:hover { background:var(--appearance-panel-soft, #343a35); color:var(--text); }
     .assistant-panel-back { width:30px; height:30px; display:grid; flex:none; place-items:center; border:1px solid transparent !important; border-radius:50% !important; color:#c8cbd0 !important; font-size:18px !important; }
     .assistant-panel-back[hidden] { display:none !important; }
     .assistant-panel-back:hover { border-color:#414348 !important; background:#303134 !important; }
@@ -893,9 +886,6 @@
     .assistant-history-open strong { width:100%; overflow:hidden; font-size:10px; font-weight:560; text-overflow:ellipsis; white-space:nowrap; }
     .assistant-history-open span { width:100%; overflow:hidden; color:var(--appearance-muted, #89928a); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
     .assistant-history-item.active .assistant-history-open strong { color:var(--appearance-text, #e4eadc); }
-    .assistant-history-delete { width:25px; height:25px; display:grid; place-items:center; border:0; border-radius:7px; background:transparent; color:var(--appearance-muted, #828b82); font-size:15px; opacity:0; transition:opacity .15s,background .15s,color .15s; }
-    .assistant-history-item:hover .assistant-history-delete,.assistant-history-item:focus-within .assistant-history-delete { opacity:1; }
-    .assistant-history-delete:hover { background:var(--appearance-panel-soft, #44322f); color:#efb9ac; }
     .assistant-history-footer { padding:8px 4px 1px; border-top:1px solid #353b36; color:var(--appearance-muted, #798279); font-size:9px; }
     .assistant-page-card { width:100%; min-width:0; display:flex; flex:1; min-height:0; flex-direction:column; align-self:stretch; padding:0; overflow:hidden; border:1px solid #343a35; border-radius:18px; background:var(--appearance-panel, #232724); box-shadow:0 12px 36px #0002; }
     .assistant-disclosure { padding:10px 15px; border-bottom:1px solid var(--line); color:var(--appearance-muted, #c8c0a3); background:var(--appearance-panel, #302e27); font-size:11px; }
@@ -989,7 +979,6 @@
       .assistant-history-open { gap:1px; padding:3px 5px; }
       .assistant-history-open strong { font-size:9px; }
       .assistant-history-open span { font-size:8px; }
-      .assistant-history-delete { width:22px; height:22px; opacity:.72; }
       .assistant-history-empty { width:100%; margin:0 5px; text-align:left; font-size:9px; }
       .assistant-page-card { min-height:0; border-radius:14px; }
       .assistant-page-card { border-radius:14px; }
@@ -1314,6 +1303,7 @@
     }
   </style>
   <link rel="stylesheet" href="styles/appearance-palettes.css">
+  <link rel="stylesheet" href="styles/advisor.css?v=3">
 </head>
 <body class="auth-required">
   <div class="app">
@@ -1577,19 +1567,16 @@
           <div class="phrase-entry-list" id="phrase-entry-list"></div>
           <button type="button" class="button primary quick-add-floating" id="add-phrase-entry-floating" disabled>＋ เพิ่มสำนวน</button>
         </section>
-        <section class="page" id="assistant">
-          <div class="page-heading">
-            <div><div class="eyebrow">WRITING COMPANION</div><h1>ปรึกษานิยาย</h1><p class="subtitle">คุยเรื่องพล็อต ตัวละคร และต้นฉบับ โดยอ้างอิงข้อมูลนิยายเรื่องที่เปิดอยู่</p></div>
-          </div>
+        <section class="page" id="assistant" aria-label="ปรึกษานิยาย">
           <div class="assistant-workspace">
-            <aside class="assistant-history-sidebar" aria-label="ประวัติแชท">
+            <aside class="assistant-history-sidebar" id="advisor-history" aria-label="ประวัติแชท">
               <div class="assistant-history-top">
-                <strong>บทสนทนา</strong>
+                <strong>บทสนทนา</strong><button type="button" id="advisor-back">กลับไปแชท</button>
                 <button type="button" class="assistant-history-new" data-assistant-chat-action="new">＋ แชทใหม่</button>
               </div>
               <label class="assistant-history-search">
                 <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.6" stroke="currentColor" stroke-width="1.5"></circle><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
-                <input type="search" id="assistant-chat-search" placeholder="ค้นหาแชท" aria-label="ค้นหาประวัติแชท">
+                <input type="search" id="assistant-chat-search" placeholder="ค้นหาชื่อหรือข้อความ" aria-label="ค้นหาประวัติแชท">
               </label>
               <div class="assistant-history-caption"><span>ล่าสุด</span><span id="assistant-chat-count">0 แชท</span></div>
               <div class="assistant-chat-history" id="assistant-chat-history" role="list" aria-label="รายการแชท"></div>
@@ -1597,15 +1584,17 @@
             </aside>
             <div class="card assistant-page-card">
               <div class="assistant-chat-toolbar">
+                <button type="button" id="advisor-history-toggle" aria-controls="advisor-history" aria-expanded="false">ประวัติ</button>
                 <div class="assistant-chat-heading">
                   <span class="assistant-chat-mark" aria-hidden="true">✦</span>
                   <div><strong id="assistant-active-chat-title">แชทใหม่</strong><span id="assistant-chat-project-label">อ้างอิงข้อมูลจากนิยายที่เปิดอยู่</span></div>
                 </div>
                 <div class="assistant-chat-controls">
-                  <button type="button" class="button" data-assistant-chat-action="delete" title="ลบแชทปัจจุบัน">ลบแชท</button>
+                  <button type="button" class="button" data-assistant-chat-action="new">＋ แชทใหม่</button>
                 </div>
               </div>
               <div class="assistant-messages" id="assistant-page-messages" role="log" aria-live="polite"></div>
+              <button type="button" class="advisor-latest" data-log="assistant-page-messages" hidden>↓ ข้อความล่าสุด</button>
               <div class="assistant-composer-dock">
                 <div class="assistant-status-row">
                   <div class="assistant-status" id="assistant-page-status" role="status" aria-live="polite">กำลังตรวจสอบการเชื่อมต่อ…</div>
@@ -1620,7 +1609,7 @@
                   </select>
                 </div>
                 <form class="assistant-compose" id="assistant-page-form">
-                  <textarea id="assistant-page-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="ถามเรื่องพล็อต ตัวละคร หรือส่งข้อความที่เขียนติดอยู่…"></textarea>
+                  <textarea rows="1" id="assistant-page-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="พิมพ์คำถามหรือวางต้นฉบับ…"></textarea>
                   <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
                 </form>
                 <p class="assistant-composer-note">Gemini รุ่นฟรีอาจใช้ข้อมูลปรับปรุงบริการและอาจมีผู้ตรวจสอบ · อย่าส่งข้อมูลลับ · AI อาจคลาดเคลื่อน</p>
@@ -1646,7 +1635,7 @@
               </div>
               <div class="assistant-panel-actions">
                 <button type="button" class="assistant-panel-new-chat" data-assistant-chat-action="new" aria-label="เริ่มแชทใหม่" title="เริ่มแชทใหม่">+</button>
-                <button type="button" id="assistant-close" aria-label="ปิดหน้าต่างแชต" title="ปิด">×</button>
+                <button type="button" id="assistant-close" aria-label="ย่อมินิแชท" title="ย่อมินิแชท"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 7 6 6 6-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               </div>
             </header>
             <section class="assistant-widget-history" id="assistant-widget-history" aria-label="ประวัติแชท">
@@ -1657,6 +1646,7 @@
             </section>
             <div class="assistant-widget-chat" id="assistant-widget-chat">
               <div class="assistant-messages" id="assistant-widget-messages" role="log" aria-live="polite"></div>
+              <button type="button" class="advisor-latest" data-log="assistant-widget-messages" hidden>↓ ข้อความล่าสุด</button>
             </div>
             <div class="assistant-widget-composer">
               <div class="assistant-status-row">
@@ -1672,7 +1662,7 @@
                 </select>
               </div>
               <form class="assistant-compose" id="assistant-widget-form">
-                <textarea id="assistant-widget-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="เริ่มคุยปรึกษา"></textarea>
+                <textarea rows="1" id="assistant-widget-input" maxlength="4000" aria-label="พิมพ์ข้อความปรึกษานิยาย" placeholder="พิมพ์คำถามเกี่ยวกับนิยาย…"></textarea>
                 <button type="submit" class="button primary" aria-label="ส่งข้อความ" title="ส่งข้อความ"><svg class="ui-arrow-icon ui-arrow-icon--up" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
               </form>
               <p class="assistant-composer-note">รุ่นฟรีอาจใช้ข้อมูลปรับปรุงบริการและอาจมีผู้ตรวจสอบ · อย่าส่งข้อมูลลับ</p>

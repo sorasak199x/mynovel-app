@@ -1,0 +1,200 @@
+/* Novel advisor — keep the conversation and composer in one viewport. */
+.app.assistant-mode { height:var(--advisor-height,100dvh); overflow:hidden }
+.app.assistant-mode .content { padding:clamp(10px,2vw,28px) }
+.app.assistant-mode .sidebar { max-height:100% }
+.app.assistant-mode .quick-add-floating, #advisor-back, #advisor-history-toggle,
+#assistant .assistant-chat-controls, .advisor-latest[hidden] { display:none }
+#assistant .assistant-workspace {
+  width:min(100%,1280px);
+  grid-template-columns:clamp(236px,23vw,302px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  gap:0; overflow:hidden;
+  border:1px solid var(--line); border-radius:18px;
+  background:var(--panel);
+}
+:is(#assistant,#assistant-panel) { --quiet:color-mix(in srgb,var(--text) 70%,var(--panel)) }
+:is(#assistant,#assistant-panel) button { cursor:pointer }
+:is(#assistant,#assistant-panel) button:disabled { cursor:default; opacity:.58 }
+:is(#assistant,#assistant-panel) button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px }
+#advisor-history {
+  display:flex; min-width:0; gap:14px; padding:18px 12px;
+  border:0; border-radius:0; border-right:1px solid var(--line); background:var(--sidebar);
+}
+#assistant .assistant-history-top strong { font-size:16px; color:var(--text) }
+#assistant .assistant-history-top { padding:0 3px }
+#assistant .assistant-history-new, #assistant .assistant-chat-controls button,
+#advisor-history-toggle, #advisor-back, .advisor-latest {
+  min-height:40px; padding:6px 12px; border:1px solid var(--line); border-radius:11px;
+  font:inherit; font-size:14px; font-weight:550; color:var(--text); background:var(--panel-soft); white-space:nowrap;
+}
+#assistant .assistant-history-new, #assistant .assistant-chat-controls button {
+  background:var(--accent); color:var(--accent-ink); border-color:transparent;
+}
+#assistant .assistant-history-search { display:flex; min-height:44px; background:var(--panel); border-color:var(--line); color:var(--quiet) }
+#assistant .assistant-history-search:focus-within { border-color:var(--accent) }
+#assistant-chat-search { color:var(--text); font-size:14px; padding:5px 0 }
+#assistant .assistant-history-caption { display:flex; color:var(--quiet); font-size:12px }
+#assistant .assistant-history-caption span, #assistant .assistant-history-open span,
+#assistant .assistant-history-footer, #assistant .assistant-history-empty { color:var(--quiet); font-size:12px }
+#assistant .assistant-history-footer { border-color:var(--line) }
+#assistant-chat-history { flex-direction:column; align-items:stretch; overflow:auto; gap:6px }
+#assistant .assistant-history-item {
+  width:100%; min-width:0; grid-template-columns:minmax(0,1fr) 44px;
+  min-height:64px; gap:0; padding:4px; border-radius:10px;
+}
+#assistant .assistant-history-item:is(:hover,.active), #assistant-panel .assistant-mini-history-item.active {
+  background:color-mix(in srgb,var(--accent) 10%,var(--panel)); border-color:var(--line);
+}
+#assistant .assistant-history-open strong, #assistant-panel .assistant-mini-history-open strong { font-size:14px; color:var(--text) }
+#assistant .assistant-history-open { padding:6px; gap:4px }
+
+#assistant .assistant-page-card { border:0; border-radius:0; background:var(--panel); box-shadow:none }
+#assistant .assistant-chat-toolbar, #assistant-panel .assistant-panel-header {
+  flex:none; flex-direction:row; align-items:center; gap:10px;
+  background:var(--panel); padding:14px 20px; border-color:var(--line);
+}
+#assistant .assistant-chat-heading { flex:1 }
+#assistant .assistant-chat-heading>div, #assistant-widget-title { min-width:0 }
+#assistant-active-chat-title, #assistant-widget-title, #assistant-chat-project-label {
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:100%; font-size:16px;
+}
+#assistant #assistant-chat-project-label { color:var(--quiet); font-size:12px; max-width:100% }
+#assistant .assistant-chat-mark, #assistant .assistant-empty-mark {
+  display:grid; place-items:center; background:color-mix(in srgb,var(--accent) 12%,var(--panel));
+  color:var(--accent); box-shadow:none; border:0;
+}
+#assistant .assistant-chat-mark { width:38px; height:38px; font-size:19px }
+#assistant .assistant-empty-state { flex:none; width:min(100%,640px); padding:18px 0 }
+#assistant .assistant-empty-state h2 { font-size:clamp(20px,2vw,26px); line-height:1.45 }
+#assistant .assistant-empty-state p { font-size:14px; color:var(--quiet) }
+#assistant .assistant-prompt-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+@media(min-width:901px) and (max-width:1160px){
+  #assistant .assistant-prompt-grid { grid-template-columns:1fr }
+  #assistant .assistant-prompt { min-height:48px; padding:10px 14px }
+  #assistant .assistant-prompt span { display:inline; margin-right:10px }
+}
+#assistant .assistant-prompt { padding:15px; font-size:14px; background:var(--panel-soft); color:var(--text); border-color:var(--line) }
+#assistant .assistant-prompt span { display:block; font-weight:600; font-size:14px; margin-bottom:6px }
+#assistant .assistant-prompt:hover { border-color:var(--accent) }
+:is(#assistant,#assistant-panel) .assistant-messages { gap:10px; background:var(--panel); overflow-anchor:none; padding:18px clamp(14px,3vw,40px); min-width:0 }
+:is(#assistant,#assistant-panel) .assistant-message {
+  flex:none; font-size:16px; line-height:1.85; color:var(--text); overflow-wrap:anywhere; padding:8px 0;
+}
+:is(#assistant,#assistant-panel) .assistant-message.assistant::before { display:none }
+:is(#assistant,#assistant-panel) .assistant-message.user {
+  max-width:min(85%,670px); background:color-mix(in srgb,var(--accent) 15%,var(--panel));
+  padding:10px 16px; border-radius:18px 18px 4px 18px;
+}
+.advisor-copy { margin:0; padding:4px 10px; font:inherit; font-size:13px; color:var(--quiet); border:1px solid var(--line); background:transparent; border-radius:9px }
+.advisor-copy:hover { background:var(--panel-soft) }
+.advisor-latest { align-self:center; flex:none; margin:4px auto; min-height:32px; padding:4px 12px; font-size:13px }
+:is(#assistant,#assistant-panel) :is(.assistant-composer-dock,.assistant-widget-composer) {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px;
+  width:min(100%,848px); margin-inline:auto; padding:8px 20px 14px; background:var(--panel); border:0;
+}
+:is(#assistant,#assistant-panel) .assistant-status-row { margin:0; min-width:0; flex-wrap:wrap; gap:4px }
+:is(#assistant,#assistant-panel) .assistant-status { color:var(--quiet); font-size:12px; overflow:auto; overflow-wrap:anywhere; max-height:3.2em }
+:is(#assistant,#assistant-panel) .assistant-stop-button { height:36px; font-size:13px; color:var(--text); background:var(--panel-soft); border-color:var(--line) }
+:is(#assistant,#assistant-panel) .assistant-model-row { margin:0; width:auto }
+:is(#assistant,#assistant-panel) .assistant-model-row label { display:none }
+:is(#assistant,#assistant-panel) .assistant-model-select { width:180px; height:36px; font-size:13px; background:var(--panel); border-color:var(--line) }
+:is(#assistant,#assistant-panel) .assistant-compose {
+  grid-column:1/-1; grid-template-columns:minmax(0,1fr) 44px; align-items:end; padding:7px 8px 7px 16px;
+  border:1px solid color-mix(in srgb,var(--text) 24%,var(--panel)); background:var(--panel-soft);
+  border-radius:18px; box-shadow:none;
+}
+:is(#assistant,#assistant-panel) .assistant-compose:focus-within { border-color:var(--accent) }
+:is(#assistant,#assistant-panel) .assistant-compose textarea {
+  min-width:0; min-height:44px; max-height:min(160px,24dvh); padding:9px 0; font-size:16px;
+  background:transparent; color:var(--text); overflow-y:auto;
+}
+:is(#assistant,#assistant-panel) .assistant-compose button { width:44px; height:44px; padding:0; border-radius:14px; background:var(--accent); color:var(--accent-ink) }
+:is(#assistant,#assistant-panel) .assistant-composer-note { grid-column:1/-1; font-size:11px; color:var(--quiet); margin:0; line-height:1.5 }
+#assistant-panel { background:var(--panel); border-color:var(--line); width:min(430px,calc(100vw - 28px)); height:min(690px,calc(100dvh - 108px)) }
+#assistant-panel .assistant-panel-header { padding:8px 12px }
+#assistant-panel .assistant-messages { padding:14px }
+#assistant-panel .assistant-widget-composer { padding:8px 12px 12px }
+#assistant-panel .assistant-panel-header button { min-width:44px; height:44px; color:var(--text)!important; background:var(--panel-soft)!important; border-color:var(--line)!important }
+#assistant-panel .assistant-mini-history-item { grid-template-columns:minmax(0,1fr) 44px; border-color:var(--line); background:var(--panel-soft) }
+#assistant-panel .assistant-mini-history-open span, #assistant-panel .assistant-empty, #assistant-panel .assistant-mini-history-empty, #assistant-connection-label { color:var(--quiet); font-size:13px }
+@media(max-width:900px){
+  #assistant .assistant-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); border-radius:12px }
+  #assistant:not(.history-visible) #advisor-history, #assistant.history-visible .assistant-page-card { display:none }
+  #advisor-history-toggle, #advisor-back, #assistant .assistant-chat-controls { display:flex; align-items:center; flex:none; width:auto }
+  #advisor-history { border:0; padding:12px }
+  #assistant .assistant-chat-mark { display:none }
+  #assistant .assistant-chat-toolbar { padding:8px 10px; gap:8px }
+  #assistant .assistant-chat-toolbar button, #advisor-history button { min-height:44px; min-width:44px }
+
+  #assistant-chat-search { font-size:16px }
+  #assistant .assistant-composer-dock { padding:5px 12px 10px }
+  :is(#assistant,#assistant-panel) .assistant-model-select { max-width:46vw; font-size:16px; height:42px }
+  .advisor-copy { min-height:40px }
+}
+@media(max-width:800px){
+  .app.assistant-mode { display:flex; flex-direction:column; position:fixed; inset:var(--advisor-top,0px) 0 auto; width:100% }
+  .app.assistant-mode .sidebar { width:100%; flex:none; height:auto; position:static; padding:calc(4px + env(safe-area-inset-top)) 8px 4px }
+  .app.assistant-mode .sidebar>:not(#project-nav), .app.assistant-mode .topbar { display:none!important }
+  .app.assistant-mode #project-nav { display:flex; flex-wrap:nowrap; overflow-x:auto; padding:0; margin:0; border:0 }
+  .app.assistant-mode #project-nav button { flex:none; min-height:44px }
+  .app.assistant-mode #project-nav .nav-text { display:block; font-size:12px }
+  .app.assistant-mode .main { flex:1; min-height:0 }
+  .app.assistant-mode .content { padding:0 }
+  .app.assistant-mode .main { width:100% }
+  #assistant .assistant-workspace { border:0; border-radius:0 }
+  #assistant-panel { position:fixed; inset:var(--advisor-top,0px) 0 auto; height:var(--advisor-height,100dvh); max-height:none; width:100%; padding:env(safe-area-inset-top) 0 0; border:0; border-radius:0 }
+  body:has(#assistant-widget:not([hidden]) #assistant-panel:not([hidden])) { overflow:hidden }
+  :is(#assistant,#assistant-panel) :is(.assistant-composer-dock,.assistant-widget-composer) { padding:4px 10px calc(8px + env(safe-area-inset-bottom)); gap:5px }
+  #assistant .assistant-prompt-grid { grid-template-columns:1fr; margin-top:18px; gap:8px }
+  #assistant .assistant-prompt { min-height:48px; padding:10px 12px }
+  #assistant .assistant-prompt span { display:inline; margin-right:10px }
+  #assistant .assistant-empty-mark { margin-bottom:12px }
+  #assistant .assistant-empty-state { padding:4px 0 }
+  .advisor-short .app.assistant-mode:has(textarea:focus,input:focus) .sidebar { display:none }
+  .advisor-short :is(#assistant,#assistant-panel) .assistant-compose textarea { max-height:76px }
+  .advisor-short :is(#assistant,#assistant-panel) .assistant-composer-note { max-height:1.6em; overflow:auto }
+}
+@media(max-width:900px){
+  .advisor-short #assistant .assistant-chat-toolbar { padding:2px 8px }
+  .advisor-short #assistant-chat-project-label { display:none }
+  .advisor-short :is(#assistant,#assistant-panel) .assistant-messages { padding:6px 12px }
+  .advisor-short :is(#assistant,#assistant-panel) .assistant-compose { padding:2px 5px 2px 10px }
+  .advisor-short :is(#assistant,#assistant-panel) .assistant-model-select { height:34px; font-size:14px }
+  .advisor-short :is(#assistant,#assistant-panel) :is(.assistant-composer-dock,.assistant-widget-composer) { gap:2px; padding-top:0 }
+  .advisor-short #advisor-history { gap:6px; padding:6px 10px }
+  .advisor-short #assistant .assistant-history-footer { display:none }
+}
+
+.advisor-message-actions {
+  display:flex; flex:none; align-items:center; gap:6px; width:min(100%,800px);
+  margin:-10px auto 4px;
+}
+.advisor-message-actions.user { justify-content:flex-end }
+.advisor-more {
+  display:grid; place-items:center; width:44px; height:40px; padding:0;
+  border:0; border-radius:11px; color:var(--quiet); background:transparent;
+  font:600 14px/1 system-ui; letter-spacing:2px;
+}
+.advisor-more:is(:hover,[aria-expanded="true"]) { background:var(--panel-soft); color:var(--text) }
+.advisor-menu {
+  position:fixed; z-index:110; width:184px; padding:5px; margin:0;
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 6px 28px #0003;
+}
+.advisor-menu[hidden] { display:none }
+.advisor-menu button {
+  display:block; text-align:left; width:100%; min-height:44px; padding:8px 14px;
+  border:0; background:transparent; color:var(--text); border-radius:9px; font:inherit; font-size:15px;
+}
+.advisor-menu button:is(:hover,:focus-visible) { background:var(--panel-soft) }
+.advisor-menu .advisor-danger { color:#f0958e }
+:root:is([data-theme="paper"],[data-theme="sakura"]) .advisor-danger { color:#ae3033 }
+@media(pointer:coarse),(max-width:900px){
+  .advisor-more { height:44px }
+}
+
+:is(.assistant-history-open,.assistant-mini-history-open) strong svg {
+  width:15px; height:15px; margin-inline-end:6px; vertical-align:-2px;
+  stroke:currentColor; fill:none; stroke-width:1.9; stroke-linejoin:round;
+  stroke-linecap:round; transform:rotate(35deg);
+}
