@@ -717,6 +717,7 @@
       const chats=Array.isArray(value.chats)?value.chats.filter(chat=>chat&&typeof chat==="object"&&!Array.isArray(chat)&&typeof chat.id==="string"&&chat.id).map(chat=>({
         id:chat.id,
         title:typeof chat.title==="string"&&chat.title.trim()?chat.title.trim().slice(0,80):"แชทใหม่",
+        pinned:chat.pinned===true,
         updatedAt:Number.isFinite(chat.updatedAt)?chat.updatedAt:0,
         messages:sanitizeAssistantMessages(chat.messages)
       })):[];
@@ -1250,12 +1251,21 @@
         setAssistantStatus("ลบข้อความแล้ว");
       },"ลบข้อความนี้?","ลบข้อความ");
     }
+    function toggleAssistantPin(projectId,chatId) {
+      if(assistantChatBusy||!projectId||projectId!==data?.id)return;
+      const chat=workspace.assistantChats?.[projectId]?.chats?.find(item=>item.id===chatId);
+      if(!chat)return;
+      chat.pinned=chat.pinned!==true;
+      persistAssistantChatState(projectId);
+      renderAssistantHistory();
+    }
     function renderAssistantHistory(state=normalizeAssistantChatState(workspace.assistantChats?.[data?.id])) {
       closeAdvisorMenu();
       const list=$("#assistant-chat-history");
       const search=$("#assistant-chat-search");
       const query=search?.value.trim().toLocaleLowerCase()||"";
-      const chats=[...state.chats].sort((a,b)=>b.updatedAt-a.updatedAt);
+      const projectId=data?.id;
+      const chats=[...state.chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.updatedAt-a.updatedAt);
       if($("#assistant-chat-count"))$("#assistant-chat-count").textContent=`${chats.length} แชท`;
       if($("#assistant-widget-chat-count"))$("#assistant-widget-chat-count").textContent=String(chats.length);
       const renderList=(target,visibleChats,mini=false)=>{
@@ -1281,11 +1291,20 @@
           open.setAttribute("aria-current",String(chat.id===state.activeChatId));
           const title=document.createElement("strong");
           title.textContent=chat.title||"แชทใหม่";
+          if(chat.pinned){
+            const pin=document.createElementNS("http://www.w3.org/2000/svg","svg");
+            pin.setAttribute("viewBox","0 0 24 24");
+            pin.setAttribute("aria-label","ปักหมุดแล้ว");
+            pin.setAttribute("role","img");
+            pin.innerHTML='<path d="M8 3h8l-1 8 4 4v1H5v-1l4-4zM12 16v6"/>';
+            title.prepend(pin);
+          }
           const meta=document.createElement("span");
           meta.textContent=latestMessage?`${assistantChatTimeLabel(chat.updatedAt)} · ${latestMessage}`:assistantChatTimeLabel(chat.updatedAt);
           open.append(title,meta);
           const more=advisorOptions("ตัวเลือกแชท "+title.textContent,[
             ["เปลี่ยนชื่อแชท",()=>openAssistantRename(chat.id)],
+            [chat.pinned?"เลิกปักหมุด":"ปักหมุดแชท",()=>toggleAssistantPin(projectId,chat.id)],
             ["ลบแชท",()=>deleteAssistantConversation(chat.id),true]
           ]);
           item.append(open,more);
@@ -2335,10 +2354,13 @@
           const baseChat=baseById.get(chatId)||null;
           const localChat=localById.get(chatId)||null;
           const remoteChat=remoteById.get(chatId)||null;
-          const localChanged=!sameWorkspaceValue(localChat,baseChat);
-          const remoteChanged=!sameWorkspaceValue(remoteChat,baseChat);
-          const chosen=localChanged?localChat:remoteChat;
-          if(chosen)chats.push(chosen);
+          // Merge pin changes independently so pinning cannot overwrite a new reply.
+          const localContentChanged=!sameWorkspaceValue(localChat&&{...localChat,pinned:false},baseChat&&{...baseChat,pinned:false});
+          const chosen=localContentChanged?localChat:remoteChat;
+          if(chosen){
+            const pinned=localChat?.pinned!==baseChat?.pinned?localChat?.pinned:remoteChat?.pinned;
+            chats.push({...chosen,pinned:pinned===true});
+          }
         });
         const localActiveChanged=localState.activeChatId!==baseState.activeChatId;
         const activeCandidate=localActiveChanged?localState.activeChatId:remoteState.activeChatId;

@@ -192,3 +192,9 @@
 @media(pointer:coarse),(max-width:900px){
   .advisor-more { height:44px }
 }
+
+:is(.assistant-history-open,.assistant-mini-history-open) strong svg {
+  width:15px; height:15px; margin-inline-end:6px; vertical-align:-2px;
+  stroke:currentColor; fill:none; stroke-width:1.9; stroke-linejoin:round;
+  stroke-linecap:round; transform:rotate(35deg);
+}
