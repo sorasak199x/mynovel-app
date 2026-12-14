@@ -49,7 +49,24 @@ const terrainGenerator=(()=>{
     }
     return {pixels,width,height,marks};
   }
-  return generateTerrain;
+  return function generateWorld(world){
+    if(!world.continental)return generateTerrain(world);
+    const width=1920,height=1200,worldWidth=12800,worldHeight=8000;
+    const pixels=new Uint8ClampedArray(width*height*4),marks=[];
+    for(let i=0;i<6;i++){
+      const seed=world.seed+i*7919;
+      const region=generateTerrain({...world,seed});
+      const left=i%3*640,top=Math.floor(i/3)*600+Math.floor(28+hash(i,3,seed)*150);
+      for(let y=0;y<region.height;y++){
+        const start=y*region.width*4;
+        pixels.set(region.pixels.subarray(start,start+region.width*4),((top+y)*width+left)*4);
+      }
+      for(const mark of region.marks){
+        marks.push({...mark,x:(left+mark.x/2)*worldWidth/width,y:(top+mark.y/2)*worldHeight/height});
+      }
+    }
+    return {pixels,width,height,marks};
+  };
 })();
 if(typeof document==="undefined"){
   self.onmessage=({data})=>{
