@@ -255,6 +255,52 @@ async function run() {
   await page("chapters");
   await until("Word local cache", () => $("[data-open-chapter-word-file]"));
   log("OK sign out, commit to simulated database, return and read persisted data");
+  await page("assistant");
+  const latest = () =>
+    [...w.document.querySelectorAll("#assistant-page-messages .assistant-message.assistant")].at(-1);
+  const idle = () => $("#assistant [data-assistant-stop]").hidden;
+  const sendMessage = text => {
+    input("#assistant-page-input", text);
+    submit("#assistant-page-form");
+  };
+  const before = window.posts;
+  sendMessage("ทดสอบตอบต่อ");
+  await until("automatic continuation", () => idle() && latest()?.textContent === "ตัวเอกออกเดินทางเพื่อตามหาน้องสาว");
+  check(window.posts === before + 2, "one continuation request");
+  log("OK token limit automatically continues in a single bubble without duplicate text");
+  sendMessage("ทดสอบหยุด");
+  await until("partial response", () => latest()?.textContent === "ตัวเอกออกเดินทาง");
+  click("#assistant [data-assistant-stop]");
+  await until("resume available", () => idle() && $("#assistant-page-messages .advisor-resume"));
+  check($("#assistant-widget-messages .advisor-resume"), "same resume control on the widget");
+  check(window.posts === before + 3, "stop does not auto-retry");
+  click("#signout-button");
+  await until("sign out with paused answer", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
+  click("#google-signin");
+  await until(
+    "restore conversation",
+    () =>
+      $("#auth-gate").hidden &&
+      count("[data-open-novel]") === 1 &&
+      $("#novel-grid").getAttribute("aria-busy") === "false"
+  );
+  click("[data-open-novel]");
+  await active("overview");
+  click("#assistant-launcher");
+  click("#assistant-widget-history-list [data-assistant-chat-open]");
+  click("#assistant-widget-messages .advisor-resume");
+  await until("widget resume", () => idle() && latest()?.textContent === "ตัวเอกออกเดินทางเพื่อตามหาน้องสาว");
+  check(!$(".advisor-resume") && window.posts === before + 4, "manual continuation completed once");
+  click("#assistant-close");
+  log("OK stop, sign out, restore paused answer, resume from widget and clear incomplete status");
+  await page("timeline");
+  input('.timeline-item [data-event-key="details"]', "เหตุการณ์สำคัญ ".repeat(5200));
+  await page("assistant");
+  sendMessage("ทดสอบสรุปยาว");
+  await until("summary synthesis", () => idle() && latest()?.textContent === "สรุปจากทุกส่วนแล้ว");
+  check(window.posts >= before + 7, "summary includes multiple requests");
+  check(!$("#assistant-page-messages").textContent.includes("หมายเหตุส่วน"), "no intermediate notes in transcript");
+  log("OK large timeline split into parts with a single synthesized reply");
   await delay(300);
   if (!failures.length) log("PASS · no runtime errors");
 }

@@ -17,6 +17,7 @@ import {
 import { loadSignedInWorkspace, stopWorkspaceSync } from "../data/cloud-sync.js";
 import { cancelPendingSaves, flushPendingWorkspaceSave, save } from "../data/save.js";
 import { refreshWordArchive } from "../features/chapters.js";
+import { cancelAssistantRequest } from "../features/advisor/index.js";
 import { checkinProjectCache } from "../features/checkins.js";
 import {
   bindDriveConnection,
@@ -47,6 +48,7 @@ function showLibraryWhileLoading() {
 
 async function handleAuthStateChange(user) {
   if (user && authenticatedUser?.uid === user.uid && cloudWorkspaceLoaded && libraryStore) return;
+  cancelAssistantRequest();
   const generation = nextAuthGeneration();
   libraryStore?.releaseSlot?.();
   setLibraryStore(null);
@@ -162,6 +164,7 @@ export async function initializeCloudSync() {
       document.body.classList.add("auth-required");
       updateAuthGate("กำลังบันทึกข้อมูลก่อนออกจากระบบ...");
       try {
+        cancelAssistantRequest();
         if (cloudWorkspaceLoaded) await flushPendingWorkspaceSave();
         await authApi.signOut(firebaseAuth);
       } catch (error) {
