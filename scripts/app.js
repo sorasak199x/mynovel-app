@@ -5,7 +5,7 @@ import { initRouter } from "./app/router.js";
 import { workspace } from "./app/session.js";
 import { setupProjectToolReordering } from "./app/tool-order.js";
 import { loadLocalAssistantChats } from "./data/local.js";
-import { configureSaveFeedback } from "./data/save.js";
+import { configureSaveFeedback, savePendingDraft } from "./data/save.js";
 import { openAdvisorPage, syncAdvisorNavigation } from "./features/advisor/index.js";
 import "./features/backup.js";
 import { chapterView } from "./features/chapters.js";
@@ -32,6 +32,10 @@ const story = lazyView(
 
 workspace.assistantChats = loadLocalAssistantChats();
 configureSaveFeedback(setSaveStatus, reportCloudError);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) savePendingDraft();
+});
+window.addEventListener("pagehide", savePendingDraft);
 
 initRouter({
   library: { render: renderLibrary },

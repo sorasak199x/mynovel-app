@@ -20,21 +20,25 @@ export function bindDriveConnection(refreshWordArchive) {
     button.disabled = true;
     button.textContent = "กำลังเชื่อมต่อ Google Drive…";
     const user = authenticatedUser;
+    const generation = authGeneration;
+    const isCurrent = () => generation === authGeneration && user.uid === authenticatedUser?.uid;
     try {
-      const codePromise = requestChapterWordDriveAuthorizationCode();
-      const authorizationCode = await codePromise;
-      if (authenticatedUser?.uid !== user.uid) throw new Error("บัญชีที่เข้าสู่ระบบเปลี่ยนไป กรุณาลองใหม่");
+      const authorizationCode = await requestChapterWordDriveAuthorizationCode();
+      if (!isCurrent()) return;
       const tokens = await exchangeChapterWordDriveAuthorizationCode(user, authorizationCode);
+      if (!isCurrent()) return;
       driveAccessToken = tokens.accessToken;
       driveTokenUserUid = user.uid;
       driveFolderId = null;
       driveFolderUserUid = null;
       await ensureChapterWordDriveFolder();
+      if (!isCurrent()) return;
       $("#chapter-word-archive-status").textContent =
         "อนุญาต Google Drive แล้ว ระบบจะต่ออายุสิทธิ์ให้อัตโนมัติเมื่อเข้าเว็บครั้งถัดไป";
       updateChapterWordDriveButton();
       await refreshWordArchive();
     } catch (error) {
+      if (!isCurrent()) return;
       driveAccessToken = null;
       driveTokenUserUid = null;
       driveFolderId = null;
@@ -44,13 +48,22 @@ export function bindDriveConnection(refreshWordArchive) {
         `เชื่อมต่อ Google Drive ไม่สำเร็จ: ${error.message || "กรุณาลองอีกครั้ง"}`;
       updateChapterWordDriveButton();
     } finally {
-      button.disabled = false;
+      if (isCurrent()) button.disabled = false;
     }
   });
 }
 
 export function chapterWordCloudDatabaseReady() {
   return Boolean(authenticatedUser && firebaseDatabaseApi && firebaseDatabase && cloudWorkspaceLoaded);
+}
+
+export function captureChapterWordAccount() {
+  const generation = authGeneration;
+  const uid = authenticatedUser?.uid;
+  return () => {
+    if (generation !== authGeneration || uid !== authenticatedUser?.uid)
+      throw new Error("บัญชีที่เข้าสู่ระบบเปลี่ยนไป กรุณาลองใหม่");
+  };
 }
 
 const GOOGLE_DRIVE_API_ROOT = "https://www.googleapis.com/drive/v3";
@@ -252,10 +265,12 @@ export function chapterWordCloudMetadataFromValue(novelId, fileId, value) {
 }
 
 async function chapterWordDriveRequest(url, options = {}) {
+  const assertSession = captureChapterWordAccount();
   if (!chapterWordDriveTokenReady()) throw new Error(chapterWordDriveSetupMessage());
   const headers = new Headers(options.headers || {});
   headers.set("Authorization", `Bearer ${driveAccessToken}`);
   let response = await fetch(url, { ...options, headers });
+  assertSession();
   if (response.status === 401) {
     const user = authenticatedUser;
     driveAccessToken = null;
@@ -263,13 +278,15 @@ async function chapterWordDriveRequest(url, options = {}) {
     updateChapterWordDriveButton();
     try {
       const tokens = await refreshChapterWordDriveAccessToken(user);
-      if (authenticatedUser?.uid !== user?.uid) throw new Error("บัญชีที่เข้าสู่ระบบเปลี่ยนไป กรุณาลองใหม่");
+      assertSession();
       driveAccessToken = tokens.accessToken;
       driveTokenUserUid = user.uid;
       headers.set("Authorization", `Bearer ${driveAccessToken}`);
       response = await fetch(url, { ...options, headers });
+      assertSession();
       if (response.status === 401) throw new Error("Google ปฏิเสธสิทธิ์ Drive ที่ต่ออายุแล้ว");
     } catch (error) {
+      assertSession();
       driveAccessToken = null;
       driveTokenUserUid = null;
       driveFolderId = null;
@@ -300,6 +317,7 @@ async function chapterWordDriveRequest(url, options = {}) {
 }
 
 async function ensureChapterWordDriveFolder() {
+  const assertSession = captureChapterWordAccount();
   if (!chapterWordDriveTokenReady()) throw new Error(chapterWordDriveSetupMessage());
   if (driveFolderId && driveFolderUserUid === authenticatedUser.uid) return driveFolderId;
   const query = new URLSearchParams({
@@ -309,6 +327,7 @@ async function ensureChapterWordDriveFolder() {
   });
   const listResponse = await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files?${query}`);
   const result = await listResponse.json();
+  assertSession();
   if (!Array.isArray(result.files)) throw new Error("Google Drive ไม่ส่งรายการโฟลเดอร์กลับมา");
   let folder = result.files.find(
     file =>
@@ -329,6 +348,7 @@ async function ensureChapterWordDriveFolder() {
       }
     );
     folder = await createResponse.json();
+    assertSession();
   }
   if (typeof folder.id !== "string" || !folder.id)
     throw new Error("สร้างหรือค้นหาโฟลเดอร์ Fable ใน Google Drive ไม่สำเร็จ");
@@ -343,8 +363,10 @@ function chapterWordDriveQueryValue(value) {
 }
 
 async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
+  const assertSession = captureChapterWordAccount();
   if (typeof novelId !== "string" || !novelId) throw new Error("ไม่พบรหัสนิยายสำหรับสร้างโฟลเดอร์ Google Drive");
   const rootFolderId = await ensureChapterWordDriveFolder();
+  assertSession();
   const escapedNovelId = chapterWordDriveQueryValue(novelId);
   const escapedRootFolderId = chapterWordDriveQueryValue(rootFolderId);
   const query = new URLSearchParams({
@@ -354,6 +376,7 @@ async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
   });
   const listResponse = await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files?${query}`);
   const result = await listResponse.json();
+  assertSession();
   if (!Array.isArray(result.files)) throw new Error("Google Drive ไม่ส่งรายการโฟลเดอร์นิยายกลับมา");
   let folder = result.files.find(
     file =>
@@ -400,11 +423,13 @@ async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
 }
 
 async function moveChapterWordDriveFileToFolder(driveFileId, folderId) {
+  const assertSession = captureChapterWordAccount();
   const query = new URLSearchParams({ fields: "id,parents" });
   const response = await chapterWordDriveRequest(
     `${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}?${query}`
   );
   const file = await response.json();
+  assertSession();
   const parents = Array.isArray(file.parents) ? file.parents : [];
   const parentsToRemove = parents.filter(parent => parent !== folderId);
   if (parents.includes(folderId) && !parentsToRemove.length) return;
@@ -417,12 +442,15 @@ async function moveChapterWordDriveFileToFolder(driveFileId, folderId) {
 }
 
 export async function uploadChapterWordFileToDrive(record, current = null) {
+  const assertSession = captureChapterWordAccount();
   const folderId = await ensureChapterWordNovelDriveFolder(
     record.novelId,
     data?.id === record.novelId ? data.title : ""
   );
   const driveFileId = current?.driveFileId || record.driveFileId || "";
+  assertSession();
   if (driveFileId) await moveChapterWordDriveFileToFolder(driveFileId, folderId);
+  assertSession();
   const query = new URLSearchParams({ uploadType: "resumable", fields: "id,name,mimeType,size,modifiedTime" });
   const url = driveFileId
     ? `${GOOGLE_DRIVE_UPLOAD_ROOT}/files/${encodeURIComponent(driveFileId)}?${query}`
@@ -446,6 +474,7 @@ export async function uploadChapterWordFileToDrive(record, current = null) {
     }),
   });
   const uploadUrl = initiation.headers.get("Location");
+  assertSession();
   if (!uploadUrl) throw new Error("Google Drive ไม่ได้ส่ง URL สำหรับอัปโหลดไฟล์กลับมา");
   const uploadResponse = await chapterWordDriveRequest(uploadUrl, {
     method: "PUT",
@@ -491,4 +520,6 @@ export function resetDriveAccess() {
   driveTokenUserUid = null;
   driveFolderId = null;
   driveFolderUserUid = null;
+  const button = $("#chapter-word-connect-drive");
+  if (button) button.disabled = false;
 }

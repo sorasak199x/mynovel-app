@@ -3,7 +3,9 @@ import { workspaceSnapshot } from "./local.js";
 import { hasLegacyProjectContent, normalizeProjectSection } from "./models.js";
 import { ACCOUNT_CACHE_PREFIX, PROJECT_INDEX_KEY, PROJECT_SECTIONS, STORAGE_KEY } from "./schema.js";
 
-let saveTimer;
+const LOCAL_MAX_WAIT_MS = 2000;
+const CLOUD_SAVE_IDLE_MS = 15000;
+let pendingLocal;
 let cloudSaveTimer;
 let setStatus = () => {};
 let reportError = error => console.error(error);
@@ -23,29 +25,55 @@ export function cacheWorkspaceLocally() {
     if (!workspace.projects.some(project => project.storageSchema === 2 && !hasLegacyProjectContent(project))) {
       localStorage.removeItem(PROJECT_INDEX_KEY);
     }
+    return true;
   } catch (error) {
     console.error("Could not cache novel workspace locally:", error);
     setStatus("ซิงก์คลาวด์แล้ว แต่บันทึกในเครื่องไม่สำเร็จ");
+    return false;
   }
 }
 
-async function flushLocalWorkspaceChanges() {
-  if (libraryStore) {
-    const store = libraryStore;
-    await store.enqueue(() => store.draft());
+function takeLocalBatch() {
+  const batch = pendingLocal;
+  if (!batch) return;
+  pendingLocal = null;
+  clearTimeout(batch.idle);
+  clearTimeout(batch.deadline);
+  return batch;
+}
+
+export async function flushLocalWorkspaceChanges() {
+  const batch = takeLocalBatch();
+  const store = libraryStore;
+  const revision = store?.editRevision;
+  let success = false;
+  try {
+    const saved = store ? await store.draft() : cacheWorkspaceLocally();
+    if (store !== libraryStore) return false;
+    if (revision === store?.editRevision) {
+      if (store && !saved) setStatus("เก็บร่างในเครื่องไม่ได้—รอซิงก์คลาวด์");
+      else if (saved && authenticatedUser) setStatus("บันทึกในเครื่องแล้ว—รอซิงก์คลาวด์");
+      else if (saved && data) setStatus("บันทึกในเครื่องแล้ว");
+    }
+    success = Boolean(saved);
+    return success;
+  } catch (error) {
+    if (store === libraryStore && revision === store?.editRevision) {
+      console.error("Could not save split novel data locally:", error);
+      setStatus(`บันทึกไม่สำเร็จ: ${error.message || "กรุณาตรวจสอบพื้นที่จัดเก็บ"}`);
+    }
+    throw error;
+  } finally {
+    batch?.resolve(success);
   }
-  cacheWorkspaceLocally();
-  if (authenticatedUser) setStatus("บันทึกในเครื่องแล้ว—รอซิงก์คลาวด์");
-  else if (data) setStatus("บันทึกในเครื่องแล้ว");
 }
 
 export async function flushPendingWorkspaceSave() {
-  const localSavePending = Boolean(saveTimer);
-  cancelPendingSaves();
-  if (localSavePending) await flushLocalWorkspaceChanges();
-  if (authenticatedUser) {
-    await queueCloudWorkspaceSave();
-  }
+  const store = libraryStore;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = null;
+  if (pendingLocal) await flushLocalWorkspaceChanges();
+  if (store && store === libraryStore) await queueCloudWorkspaceSave();
 }
 
 export function queueCloudWorkspaceSave() {
@@ -54,47 +82,49 @@ export function queueCloudWorkspaceSave() {
   return store.enqueue(() => store.commit());
 }
 
-const CLOUD_SAVE_IDLE_MS = 15000;
+export function savePendingDraft() {
+  if (!pendingLocal) return;
+  // flushLocalWorkspaceChanges reports errors and resolves any waiting UI.
+  void flushLocalWorkspaceChanges().catch(() => {});
+}
 
 function scheduleWorkspaceSave(delay = 250) {
-  if (authenticatedUser && !cloudWorkspaceLoaded) return;
-  clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    saveTimer = null;
-    void flushLocalWorkspaceChanges().catch(error => {
-      console.error("Could not save split novel data locally:", error);
-      setStatus(`บันทึกไม่สำเร็จ: ${error.message || "กรุณาตรวจสอบพื้นที่จัดเก็บ"}`);
-    });
-  }, delay);
+  if (authenticatedUser && !cloudWorkspaceLoaded) return Promise.resolve(false);
+  const store = libraryStore;
+  if (store) store.editRevision++;
+  if (!pendingLocal) {
+    const batch = { deadline: window.setTimeout(savePendingDraft, LOCAL_MAX_WAIT_MS) };
+    batch.saved = new Promise(resolve => { batch.resolve = resolve; });
+    pendingLocal = batch;
+  }
+  clearTimeout(pendingLocal.idle);
+  pendingLocal.idle = window.setTimeout(savePendingDraft, delay);
   if (authenticatedUser) {
     clearTimeout(cloudSaveTimer);
     cloudSaveTimer = window.setTimeout(async () => {
       cloudSaveTimer = null;
-      if (saveTimer) {
-        clearTimeout(saveTimer);
-        saveTimer = null;
-        await flushLocalWorkspaceChanges();
-      }
-      if (!authenticatedUser) return;
-      setStatus("กำลังซิงก์...");
       try {
+        if (pendingLocal) await flushLocalWorkspaceChanges();
+        if (!authenticatedUser || store !== libraryStore) return;
+        setStatus("กำลังซิงก์...");
         await queueCloudWorkspaceSave();
       } catch (error) {
-        if (libraryStore) libraryStore.error(error);
+        if (store) store.error(error);
         else reportError(error);
       }
     }, CLOUD_SAVE_IDLE_MS);
   }
+  return pendingLocal.saved;
 }
 
 export function persistProjectSectionChange(projectId, section, value, delay = 250) {
   if (!PROJECT_SECTIONS[section]) throw new RangeError(`Unknown project section: ${section}`);
   const project = workspace.projects.find(item => item.id === projectId);
-  if (!project) return;
+  if (!project) return Promise.resolve(false);
   const normalized = libraryStore ? value : normalizeProjectSection(project, section, value);
   Object.assign(project, normalized);
   if (data?.id === projectId) Object.assign(data, normalized);
-  scheduleWorkspaceSave(delay);
+  return scheduleWorkspaceSave(delay);
 }
 
 export function save(delay = 250) {
@@ -108,8 +138,19 @@ export function save(delay = 250) {
 }
 
 export function cancelPendingSaves() {
-  clearTimeout(saveTimer);
-  saveTimer = null;
+  takeLocalBatch()?.resolve(false);
   clearTimeout(cloudSaveTimer);
   cloudSaveTimer = null;
+}
+
+// Auth can also change from another tab, bypassing our sign-out button.
+// Capture the outgoing account synchronously, then keep its draft slot locked
+// only until its own local writes have finished.
+export function detachWorkspaceSaves() {
+  const store = libraryStore;
+  if (store && pendingLocal) {
+    void flushLocalWorkspaceChanges().catch(error => console.error("Could not save outgoing draft:", error));
+  }
+  cancelPendingSaves();
+  if (store) void store.draftQueue.then(() => store.releaseSlot?.());
 }

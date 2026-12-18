@@ -46,7 +46,12 @@ function chapterFileHeader(record) {
   return { ...metadata, hasBlob: blob instanceof Blob };
 }
 
-export async function listLocalChapterWordArchiveFiles(novelId) {
+// Archives created before ownership was recorded remain available for migration.
+export function matchesWordArchiveOwner(file, ownerUid) {
+  return file?.ownerUid === undefined || file.ownerUid === ownerUid;
+}
+
+export async function listLocalChapterWordArchiveFiles(novelId, ownerUid) {
   const database = await openChapterWordArchiveDatabase();
   const transaction = database.transaction("headers", "readonly");
   const done = chapterWordArchiveTransactionDone(transaction);
@@ -56,25 +61,52 @@ export async function listLocalChapterWordArchiveFiles(novelId) {
     request.onerror = () => reject(request.error || new Error("อ่านคลังไฟล์ Word ไม่สำเร็จ"));
   });
   await done;
-  return files.sort(
+  return files.filter(file => matchesWordArchiveOwner(file, ownerUid)).sort(
     (left, right) => right.createdAt - left.createdAt || left.name.localeCompare(right.name, "th")
   );
 }
 
-export async function saveLocalChapterWordArchiveFile(record) {
+// Read, check the revision and update both stores in the same transaction.
+// Returning null from update keeps the current copy (e.g. a newer edit).
+export async function updateLocalChapterWordArchiveFile(id, update) {
   const database = await openChapterWordArchiveDatabase();
   const transaction = database.transaction(["files", "headers"], "readwrite");
   const done = chapterWordArchiveTransactionDone(transaction);
-  transaction.objectStore("files").put(record);
-  transaction.objectStore("headers").put(chapterFileHeader(record));
-  await done;
+  const files = transaction.objectStore("files");
+  const request = files.get(id);
+  let result;
+  let failure;
+  request.onsuccess = () => {
+    try {
+      const record = update(request.result);
+      result = record ?? request.result;
+      if (!record) return;
+      files.put(record);
+      transaction.objectStore("headers").put(chapterFileHeader(record));
+    } catch (error) {
+      failure = error;
+      transaction.abort();
+    }
+  };
+  try {
+    await done;
+  } catch (error) {
+    throw failure || error;
+  }
+  return result;
 }
 
-export async function deleteLocalChapterWordArchiveFile(id) {
+export async function deleteLocalChapterWordArchiveFile(id, novelId, ownerUid) {
   const database = await openChapterWordArchiveDatabase();
   const transaction = database.transaction(["files", "headers"], "readwrite");
   const done = chapterWordArchiveTransactionDone(transaction);
-  transaction.objectStore("files").delete(id);
-  transaction.objectStore("headers").delete(id);
+  const files = transaction.objectStore("files");
+  const request = files.get(id);
+  request.onsuccess = () => {
+    const file = request.result;
+    if (file?.novelId !== novelId || !matchesWordArchiveOwner(file, ownerUid)) return;
+    files.delete(id);
+    transaction.objectStore("headers").delete(id);
+  };
   await done;
 }

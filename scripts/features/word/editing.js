@@ -436,16 +436,17 @@ export function chapterWordSetPreviewEditing(state, editing) {
   if (cancelButton) cancelButton.hidden = !editing;
   if (saveButton) {
     saveButton.hidden = !editing;
-    saveButton.disabled = !state.dirty;
+    saveButton.disabled = state.saving || !state.dirty;
   }
   if (editing) chapterWordUpdateFormatControls(state);
   if (note) note.textContent = "";
 }
 
 export function chapterWordMarkPreviewDirty(state) {
+  state.editRevision++;
   state.dirty = true;
   const saveButton = $("#chapter-word-preview-save");
-  if (saveButton) saveButton.disabled = false;
+  if (saveButton) saveButton.disabled = state.saving;
   const note = $("#chapter-word-preview-note");
   if (note) note.textContent = "มีการแก้ไขที่ยังไม่บันทึก";
 }
@@ -768,7 +769,8 @@ export function chapterWordRecordTextEdit(state, span) {
   if (after === pending.before) return;
   const time = Date.now();
   const selectionAfter = chapterWordCaptureRunSelection(span);
-  const previous = state.undoStack[state.undoStack.length - 1];
+  // Undo the first keystrokes after Save without undoing the saved text too.
+  const previous = state.editRevision === state.savingRevision ? null : state.undoStack[state.undoStack.length - 1];
   const wholeDocumentChange =
     previous?.type === "multi-text" &&
     previous.wholeDocument &&

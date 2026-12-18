@@ -15,10 +15,11 @@ import {
   workspace,
 } from "./session.js";
 import { loadSignedInWorkspace, stopWorkspaceSync } from "../data/cloud-sync.js";
-import { cancelPendingSaves, flushPendingWorkspaceSave, save } from "../data/save.js";
-import { refreshWordArchive } from "../features/chapters.js";
-import { cancelAssistantRequest } from "../features/advisor/index.js";
+import { detachWorkspaceSaves, flushPendingWorkspaceSave, save } from "../data/save.js";
+import { refreshWordArchive, resetWordSession } from "../features/chapters.js";
+import { cancelAssistantRequest, resetAdvisorSession } from "../features/advisor/index.js";
 import { checkinProjectCache } from "../features/checkins.js";
+import { resetLibrarySession } from "../features/library.js";
 import {
   bindDriveConnection,
   loadGoogleIdentityServices,
@@ -28,6 +29,7 @@ import {
 } from "../features/word/drive.js";
 import { reportCloudError, updateAuthGate } from "../ui/auth.js";
 import { $ } from "../ui/dom.js";
+import { clearAccountConfirmations } from "../ui/dialogs.js";
 import { setSaveStatus } from "../ui/feedback.js";
 
 let firebaseAuth = null;
@@ -49,17 +51,22 @@ function showLibraryWhileLoading() {
 async function handleAuthStateChange(user) {
   if (user && authenticatedUser?.uid === user.uid && cloudWorkspaceLoaded && libraryStore) return;
   cancelAssistantRequest();
+  detachWorkspaceSaves();
   const generation = nextAuthGeneration();
-  libraryStore?.releaseSlot?.();
   setLibraryStore(null);
+  $("#signout-button").disabled = false;
+  $("#auth-signout").disabled = false;
   setLibraryLoading(false);
   if (authenticatedUser?.uid !== user?.uid) {
-    cancelPendingSaves();
     setCloudWorkspaceLoaded(false);
     setActiveProject(null);
     workspace.projects = [];
     workspace.activeProjectId = null;
     workspace.assistantChats = {};
+    clearAccountConfirmations();
+    resetLibrarySession();
+    resetAdvisorSession();
+    resetWordSession();
     checkinProjectCache.clear();
     resetDriveAccess();
   }
@@ -98,6 +105,7 @@ async function handleAuthStateChange(user) {
 }
 
 export async function retryCloudSync() {
+  const generation = authGeneration;
   if (!authenticatedUser) {
     await initializeCloudSync();
     return;
@@ -108,10 +116,11 @@ export async function retryCloudSync() {
   }
   try {
     await flushPendingWorkspaceSave();
+    if (generation !== authGeneration) return;
     $("#auth-gate").hidden = true;
     document.body.classList.remove("auth-required");
   } catch (error) {
-    reportCloudError(error);
+    if (generation === authGeneration) reportCloudError(error);
   }
 }
 
@@ -159,6 +168,7 @@ export async function initializeCloudSync() {
     });
     bindDriveConnection(refreshWordArchive);
     const signOutAccount = async () => {
+      const generation = authGeneration;
       $("#signout-button").disabled = true;
       $("#auth-signout").disabled = true;
       document.body.classList.add("auth-required");
@@ -166,12 +176,15 @@ export async function initializeCloudSync() {
       try {
         cancelAssistantRequest();
         if (cloudWorkspaceLoaded) await flushPendingWorkspaceSave();
+        if (generation !== authGeneration) return;
         await authApi.signOut(firebaseAuth);
       } catch (error) {
-        reportCloudError(error);
+        if (generation === authGeneration) reportCloudError(error);
       } finally {
-        $("#signout-button").disabled = false;
-        $("#auth-signout").disabled = false;
+        if (generation === authGeneration) {
+          $("#signout-button").disabled = false;
+          $("#auth-signout").disabled = false;
+        }
       }
     };
     $("#signout-button").addEventListener("click", signOutAccount);
