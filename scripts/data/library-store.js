@@ -1,5 +1,16 @@
-let libraryStore=null;
-function catalogData(raw) {
+import {
+  authenticatedUser, data, firebaseDatabase, firebaseDatabaseApi, libraryStore, setActiveProject,
+  workspace
+} from "../app/session.js";
+import {
+  openProjectDataDatabase, projectSectionKey, readLocalProjectSection, writeLocalProjectSection
+} from "./indexed-db.js";
+import { firebaseSafeKey } from "./keys.js";
+import { cloneWorkspaceSnapshot, mergeWorkspaceField, sameWorkspaceValue, unresolvedEdit } from "./merge.js";
+import { normalizeProjectRecords, projectChecklistStatus, projectSectionPayload } from "./models.js";
+import { PROJECT_DATA_STORE, PROJECT_SECTIONS } from "./schema.js";
+
+export function catalogData(raw) {
   if(raw?.version!==3)throw new Error("ดัชนีคลังนิยายไม่ถูกต้อง");
   const projects=normalizeProjectRecords(raw.projects);
   const ids=new Set();
@@ -12,9 +23,11 @@ function catalogData(raw) {
   }
   return {version:3,projects,activeProjectId:raw.activeProjectId||null,assistantChats:raw.assistantChats||{}};
 }
+
 // A save first writes immutable payloads, then atomically switches the small catalog.
-class LibraryStore {
-  constructor(user){
+export class LibraryStore {
+  constructor(user,view){
+    this.view=view;
     this.uid=user.uid;
     this.root=firebaseDatabaseApi.ref(firebaseDatabase,`users/${user.uid}/workspaceV3`);
     this.index=firebaseDatabaseApi.child(this.root,"catalog");
@@ -178,10 +191,8 @@ class LibraryStore {
       if(value.assistantChats?.[key]!==this.chatRefs[key])delete workspace.assistantChats[id];
     }
     this.chatRefs={...value.assistantChats};
-    const page=document.querySelector(".page.active")?.id||"library";
-    data=workspace.projects.find(p=>p.id===data?.id)||null;
-    checkinProjectCache.clear();
-    showPage(data?page:"library");
+    setActiveProject(workspace.projects.find(p=>p.id===data?.id)||null);
+    this.view.onApply();
   }
   merge(base,local,remote){
     const old=new Map(base.projects.map(p=>[p.id,p]));
@@ -262,7 +273,7 @@ class LibraryStore {
   error(error){
     if(!this.current())return;
     console.error("Library sync failed:",error);
-    $("#save-label").textContent="ยังไม่ซิงก์: "+error.message;
+    this.view.setStatus("ยังไม่ซิงก์: "+error.message);
   }
   async uploadAll(entries){
     let patch={},size=0;
@@ -331,7 +342,7 @@ class LibraryStore {
     const live=this.references(accepted),remove={};
     for(const key of this.references(base))if(!live.has(key)){remove["records/"+key]=null;this.values.delete(key);}
     if(Object.keys(remove).length)await firebaseDatabaseApi.update(this.root,remove);
-    $("#save-label").textContent="บันทึกบนคลาวด์แล้ว";
+    this.view.setStatus("บันทึกบนคลาวด์แล้ว");
   }
   blocks(text){return text.match(/[\s\S]{1,65536}/gu)||[""]}
 }

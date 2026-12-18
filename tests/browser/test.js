@@ -1,0 +1,261 @@
+// Independent UI checks. Use real DOM controls and real browser IndexedDB on an isolated loopback origin.
+window.posts = 0;
+const failures = [];
+window.recordFailure = reason => {
+  failures.push(reason);
+  document.querySelector("#failure").textContent = "FAIL\n" + failures.slice(0, 6).join("\n");
+};
+const results = document.querySelector("#results");
+const log = msg => (results.textContent += msg + "\n");
+if (location.hostname !== "127.0.0.1") throw new Error("Run the local browser test server first");
+const frame = document.createElement("iframe");
+frame.setAttribute("aria-hidden", "true");
+if (new URLSearchParams(location.search).has("mobile")) {
+  frame.style.width = "390px";
+  frame.style.height = "844px";
+}
+frame.src = "/current/";
+document.body.append(frame);
+const w = frame.contentWindow;
+const $ = s => w.document.querySelector(s);
+const count = s => w.document.querySelectorAll(s).length;
+const check = (ok, name) => {
+  if (!ok) throw Error("Assertion failed: " + name);
+};
+const click = s => {
+  const item = $(s);
+  check(item && !item.disabled, "enabled " + s);
+  item.click();
+};
+const input = (s, value) => {
+  $(s).value = value;
+  $(s).dispatchEvent(new w.Event("input", { bubbles: true }));
+};
+const submit = s => $(s).requestSubmit();
+const delay = ms => new Promise(r => setTimeout(r, ms));
+async function until(name, fn, timeout = 8000) {
+  const start = Date.now();
+  while (!fn()) {
+    if (failures.length) throw Error("Runtime failure at " + name);
+    if (Date.now() - start > timeout)
+      throw Error(
+        "Timeout " +
+          name +
+          "; auth=" +
+          $("#auth-message")?.textContent +
+          "; page=" +
+          $(".page.active")?.id +
+          "; status=" +
+          $("#chapter-word-archive-status")?.textContent
+      );
+    await delay(40);
+  }
+}
+function once(button, items) {
+  const before = count(items);
+  click(button);
+  check(count(items) === before + 1, "one increment for " + button);
+}
+async function active(id) {
+  await until("page " + id, () => $(".page.active")?.id === id && !$("#" + id)?.hasAttribute("aria-busy"));
+  check(count(".page.active") === 1, "one active page");
+  check(!$(".page.active .project-data-load-error"), "no load error");
+}
+async function page(id) {
+  click('#project-nav [data-page="' + id + '"]');
+  await active(id);
+}
+function fixtureDocx() {
+  const enc = new TextEncoder();
+  const path = enc.encode("word/document.xml");
+  const data = enc.encode(
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>บททดสอบ</w:t></w:r></w:p></w:body></w:document>'
+  );
+  let crc = -1;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  crc = (crc ^ -1) >>> 0;
+  const local = 30 + path.length + data.length,
+    central = 46 + path.length;
+  const bytes = new Uint8Array(local + central + 22),
+    v = new DataView(bytes.buffer);
+  const word = (at, x) => v.setUint16(at, x, true),
+    dword = (at, x) => v.setUint32(at, x, true);
+  dword(0, 0x04034b50);
+  word(4, 20);
+  dword(14, crc);
+  dword(18, data.length);
+  dword(22, data.length);
+  word(26, path.length);
+  bytes.set(path, 30);
+  bytes.set(data, 30 + path.length);
+  dword(local, 0x02014b50);
+  word(local + 4, 20);
+  word(local + 6, 20);
+  dword(local + 16, crc);
+  dword(local + 20, data.length);
+  dword(local + 24, data.length);
+  word(local + 28, path.length);
+  bytes.set(path, local + 46);
+  dword(local + central, 0x06054b50);
+  word(local + central + 8, 1);
+  word(local + central + 10, 1);
+  dword(local + central + 12, central);
+  dword(local + central + 16, local);
+  return new w.File([bytes], "fixture.docx", {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  });
+}
+async function run() {
+  log(`Checking ${frame.offsetWidth}px with synthetic Firebase, Drive, chat, Word and local IndexedDB`);
+  await until(
+    "login",
+    () =>
+      $("#auth-gate")?.hidden &&
+      $("#novel-grid")?.getAttribute("aria-busy") === "false" &&
+      $("#account-name")?.textContent === "demo@example.invalid"
+  );
+  await active("library");
+  check(count(".calendar-day") === 42, "calendar size");
+  const month = $("#calendar-month-label").textContent;
+  click("#calendar-next");
+  check($("#calendar-month-label").textContent !== month, "calendar next");
+  click("#calendar-prev");
+  check($("#calendar-month-label").textContent === month, "calendar prev");
+  click("#appearance-open");
+  check($("#appearance-dialog").open, "appearance dialog");
+  $("#appearance-dialog").close();
+  log("OK login, library, calendar, appearance");
+  click("#create-novel");
+  input("#new-novel-title", "นิยายจำลอง");
+  submit("#novel-form");
+  await active("overview");
+  check($("#title").value === "นิยายจำลอง", "new novel title");
+  input("#tagline", "คำโปรยจำลอง");
+  once("#add-checklist-item", "[data-checklist-row]");
+  log("OK novel creation, overview, checklist");
+  const loaded = path => w.performance.getEntriesByType("resource").some(entry => entry.name.endsWith(path));
+  for (const name of ["characters", "story", "word/index", "legacy-chapters"]) {
+    check(!loaded("/features/" + name + ".js"), "defer " + name);
+  }
+  log("OK character graph, story, Word and legacy editor absent at startup");
+  await page("characters");
+  click("#add-character");
+  input("#character-name", "วายุ");
+  submit("#character-form");
+  click("#close-dialog");
+  await page("character-info");
+  check(
+    count("[data-character-record]") === 1 && $('[data-character-field="name"]').value === "วายุ",
+    "character details"
+  );
+  log("OK character graph and record");
+  await page("worldbuilding");
+  click("#add-worldbuilding-section");
+  input("[data-worldbuilding-section-title]", "แดนจำลอง");
+  check($("#worldbuilding-entry-count").textContent.startsWith("1 "), "one section");
+  log("OK worldbuilding");
+  await page("treatment");
+  once("#add-treatment-episode", ".treatment-episode");
+  input('[data-treatment-episode-key="title"]', "ตอนหนึ่ง");
+  await page("timeline");
+  once("#add-event", ".timeline-item");
+  input('.timeline-item [data-event-key="details"]', "เดินทาง");
+  log("OK treatment and timeline");
+  await page("vocabulary");
+  input("#spelling-correct-word", "อนุญาต");
+  submit("#spelling-dictionary-form");
+  check($("#spelling-dictionary-list").textContent.includes("อนุญาต"), "vocabulary");
+  await page("phrases");
+  click("#add-phrase-category");
+  input("#phrase-category-name", "อารมณ์");
+  submit("#phrase-category-form");
+  click("#add-phrase-entry");
+  input("#phrase-entry-text", "ใจเต้นแรง");
+  submit("#phrase-entry-form");
+  await until("phrase", () => $("[data-phrase-entry]")?.value === "ใจเต้นแรง");
+  log("OK vocabulary and phrase entries");
+  await page("assistant");
+  input("#assistant-page-input", "สวัสดี");
+  submit("#assistant-page-form");
+  await until("chat response", () => $("#assistant-page-messages").textContent.includes("คำตอบจำลอง"));
+  check(window.posts === 1, "one POST per chat submission");
+  log("OK chat, one request");
+  for (const id of ["chapters", "chapters", "overview", "chapters", "overview"]) {
+    click('#project-nav [data-page="' + id + '"]');
+  }
+  await active("overview");
+  await until("background editor import", () => loaded("/features/word/index.js"));
+  // Join the same module load in the iframe, even if it has already finished.
+  await new Promise((resolve, reject) => {
+    const script = w.document.createElement("script");
+    script.type = "module";
+    script.src = "scripts/features/word/index.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Word module failed to load"));
+    w.document.head.append(script);
+  });
+  check($(".page.active").id === "overview" && !$("#chapters").hasAttribute("aria-busy"), "navigation completed");
+  check(!$("#chapter-word-archive-list").textContent.includes("ยังไม่มีไฟล์"), "stale Word render skipped");
+  log("OK rapid chapter and overview switches without stale rendering");
+  await page("chapters");
+  await until("empty Word archive", () => $("#chapter-word-archive-list").textContent.includes("ยังไม่มีไฟล์"));
+  const transfer = new w.DataTransfer();
+  transfer.items.add(fixtureDocx());
+  $("#chapter-word-file").files = transfer.files;
+  $("#chapter-word-file").dispatchEvent(new w.Event("change", { bubbles: true }));
+  await until("local Word archive", () => $("[data-open-chapter-word-file]"));
+  check(count("[data-open-chapter-word-file]") === 1, "one Word archive item");
+  click("[data-open-chapter-word-file]");
+  await until("Word preview", () => $(".chapter-word-preview-pages")?.textContent.includes("บททดสอบ"));
+  click("#chapter-word-preview-edit");
+  check($(".chapter-word-preview-pages").isContentEditable, "Word edit mode");
+  click("#chapter-word-preview-cancel");
+  log("OK Word upload to temporary IndexedDB, preview, edit and cancel");
+  await page("maps");
+  await until(
+    "map editor",
+    () => $("#cartographer-frame").contentDocument?.querySelector("canvas") && $("#map-opening").hidden,
+    18000
+  );
+  log("OK map iframe and first canvas frame");
+  await page("overview");
+  await page("treatment");
+  once("#add-treatment-episode", ".treatment-episode");
+  check(count(".treatment-episode") === 2, "no repeated listeners");
+  await page("timeline");
+  once("#add-event", ".timeline-item");
+  check(count(".timeline-item") === 2, "no duplicate timeline entries");
+  click("#library-link");
+  await active("library");
+  check(count("[data-open-novel]") === 1, "one library item");
+  click("[data-open-novel]");
+  await active("overview");
+  check($("#tagline").value === "คำโปรยจำลอง", "rehydrated overview");
+  log("OK repeated navigation, one change per action, return to library and reopen");
+  click("#signout-button");
+  await until("sign out", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
+  click("#google-signin");
+  await until(
+    "mock sign in",
+    () =>
+      $("#auth-gate").hidden &&
+      count("[data-open-novel]") === 1 &&
+      $("#novel-grid").getAttribute("aria-busy") === "false"
+  );
+  click("[data-open-novel]");
+  await active("overview");
+  check($("#tagline").value === "คำโปรยจำลอง", "cloud overview");
+  await page("treatment");
+  check(count(".treatment-episode") === 2, "cloud treatment");
+  await page("character-info");
+  check($('[data-character-field="name"]').value === "วายุ", "cloud character");
+  await page("chapters");
+  await until("Word local cache", () => $("[data-open-chapter-word-file]"));
+  log("OK sign out, commit to simulated database, return and read persisted data");
+  await delay(300);
+  if (!failures.length) log("PASS · no runtime errors");
+}
+run().catch(e => recordFailure(e.stack || String(e)));

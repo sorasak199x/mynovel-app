@@ -1,78 +1,222 @@
-const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
-const source = fs.readFileSync(require('node:path').join(__dirname,'../scripts/app.js'),'utf8').replace(/\r\n/g,'\n');
-function fn(name){return source.match(new RegExp('    (?:async )?function '+name+'\\([^]*?\\n    }'))[0]}
-const writes=[], reads=[], records={}, uid='test', doc=()=>({textContent:''});
-const sandbox={
-  crypto: require('node:crypto').webcrypto, console, window:{indexedDB:false}, document:{querySelector:()=>null},
-  firebaseDatabase:{},authenticatedUser:{uid},firebaseSafeKey:id=>'safe_'+id,workspace:{projects:[],assistantChats:{},activeProjectId:null},
-  $:doc,showPage(){},data:null,checkinProjectCache:new Map(),PROJECT_SECTIONS:{overview:['checklist'],maps:['maps','cartographer'],chapters:['chapters'],checkins:['checkins'],characters:['characters']},
-  projectChecklistStatus:()=> 'working',firebaseDatabaseApi:{
-    ref:(db,key)=>key,child:(r,key)=>r+'/'+key,get:async path=>{reads.push(path);const value=records[path];return {val:()=>value,exists:()=>value!=null}},
-    update:async(path,patch)=>{writes.push([path,Object.keys(patch)]);for(const [k,v] of Object.entries(patch)){if(v===null){delete records[path+'/'+k];continue}const i=k.lastIndexOf('/');const parent=i<0?path:path+'/'+k.slice(0,i);const idx=i<0?k:k.slice(i+1);(records[parent]??=[])[+idx]=v}},
-    runTransaction:async(path,fn)=>{const row=path.match(/^(.*catalog)\/projects\/(\d+)$/);const old=row?records[row[1]].projects[+row[2]]:records[path];const updated=JSON.parse(JSON.stringify(fn(old)));if(row)records[row[1]].projects[+row[2]]=updated;else records[path]=updated;return {committed:true,snapshot:{val:()=>updated,exists:()=>true}}}
-  }
-};
-vm.createContext(sandbox);
-vm.runInContext([fn('normalizeProjectRecords'),fn('emptyCloudNode'),fn('sameWorkspaceValue'),'const unresolvedEdit=Symbol();',fn('mergeWorkspaceField'),fn('cloneWorkspaceSnapshot'),fn('projectSectionPayload'),fs.readFileSync(require('node:path').join(__dirname,'../scripts/data/library-store.js'),'utf8'), 'globalThis.store=libraryStore=new LibraryStore(authenticatedUser);'].join('\n'),sandbox);
-const store=sandbox.store,from=(x)=>JSON.parse(JSON.stringify(x));
-const novels=Array.from({length:100},(_,i)=>({id:'n'+i,title:'novel '+i,genre:'fantasy',checklist:{items:[]},checkins:{},characters:[],maps:{},cartographer:{version:1,active:'w1',worlds:[{id:'w1',title:'first',strokes:['world A'.repeat(800)]},{id:'w2',title:'second',strokes:['world B'.repeat(800)]}]},chapters:[{id:'c1',title:'chapter',content:'abc'.repeat(10000)}],custom:'extra'}));
-(async()=>{
- sandbox.workspace.projects=novels;
- const initial=from(store.pack());
- assert(!JSON.stringify(initial).includes('world A'));assert(!JSON.stringify(initial).includes('abcabc'));
- await store.uploadAll(store.pending);
- records[store.index]=initial;store.base=initial;store.values.clear();store.pending.clear();sandbox.workspace.projects=[];
- store.apply(initial);assert.equal(reads.length,0);const a=sandbox.workspace.projects[0], b=sandbox.workspace.projects[1];
- await store.hydrate(a,['overview']);assert.equal(reads.length,1);assert.equal(a.custom,'extra');assert.equal(b.custom,undefined);
- await store.hydrate(a,['maps']);assert.equal(reads.length,2);
- const ref=a.cartographer.worlds[0].fableWorldRef;
- const map=await store.read(ref);assert.equal(reads.length,3);assert(!reads.includes(store.root+'/records/'+initial.projects[0].worlds[1].ref));
- map.strokes.push('change');a.cartographer.worlds[0]=map;
- writes.length=0;await store.commit();
- assert.equal(records[store.index].projects[0].worlds[1].ref,initial.projects[0].worlds[1].ref);
- assert.deepEqual(records[store.index].projects[1],initial.projects[1]);
- assert.notEqual(records[store.index].projects[0].worlds[0].ref,ref);
- const full=from(await store.full(a));assert.deepEqual(full.chapters,novels[0].chapters);assert.equal(full.cartographer.worlds[0].strokes.at(-1),'change');
- assert.equal(full.custom,'extra');const untouched=from(await store.full(b));assert.deepEqual(untouched,novels[1]);
- const base=from(store.base),local=from(base),remote=from(base);local.projects[0].title='edit1';remote.projects[1].title='edit2';
- assert.equal(store.merge(base,local,remote).projects[1].title,'edit2');remote.projects[0].title='conflict';assert.throws(()=>store.merge(base,local,remote));
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
 
- // A dropped payload upload must never publish a pointer to missing content.
- const held=from(records[store.index]),update=sandbox.firebaseDatabaseApi.update;
- a.custom='next draft';sandbox.firebaseDatabaseApi.update=async()=>{throw Error('offline')};
- await assert.rejects(store.commit(),/offline/);assert.deepEqual(records[store.index],held);
- sandbox.firebaseDatabaseApi.update=update;await store.commit();
- assert.equal((await store.full(a)).custom,'next draft');
- const sourceRoot='legacy',api=sandbox.firebaseDatabaseApi,asSnap=v=>({
-   val:()=>v??null,exists:()=>v!=null,child:k=>asSnap(v?.[k])
- });
- const one=novels[0],sourceWorkspace={projects:[one],activeProjectId:one.id,assistantChats:{}};
- records[sourceRoot]=sourceWorkspace;delete records[store.index];
- api.get=async k=>{reads.push(k);return asSnap(records[k])};
- const tx=api.runTransaction;api.runTransaction=async(k,fn,opts)=>{
-   if(!records[k]){const v=fn(null);records[k]=from(v);return {committed:true,snapshot:asSnap(records[k])}}
-   return tx(k,fn,opts);
- };
- api.onValue=()=>()=>{};
- Object.assign(sandbox,{authGeneration:1,workspaceRootReference:()=>sourceRoot,normalizeMonolithicWorkspace:v=>v,sessionStorage:{getItem:()=> 'tab',setItem(){}},navigator:{},setLibraryLoading(){},localStorage:{getItem:()=>true},LEGACY_CACHE_OWNER_KEY:'owner',stopWorkspaceListener:null,updateChapterWordDriveButton(){},reportCloudError:console.error,cloudProjectMetadataRecovered:false});
- sandbox.document.body={classList:{remove(){}}};
- vm.runInContext(fn('loadSignedInWorkspace'),sandbox);
- await sandbox.loadSignedInWorkspace({uid},1);
- assert.deepEqual(records[sourceRoot],sourceWorkspace);assert.equal(records[store.index].version,3);
- reads.length=0;
- await sandbox.loadSignedInWorkspace({uid},1);
- assert.deepEqual(reads,[store.index]);
- const current=vm.runInContext('libraryStore',sandbox);
- const edit=sandbox.workspace.projects[0];await current.hydrate(edit,['overview']);edit.custom='offline draft';
- sandbox.window.indexedDB=true;let journal;
- sandbox.writeLocalProjectSection=async(kind,key,value)=>{if(kind==='v3-draft')journal=from(value)};
- sandbox.readLocalProjectSection=async(kind)=>kind==='v3-draft'&&journal?{value:journal}:null;
- await current.draft();assert(journal.records && Object.keys(journal.records).length);
- sandbox.save=()=>{};await sandbox.loadSignedInWorkspace({uid},1);
- const recovered=vm.runInContext('libraryStore',sandbox), restored=sandbox.workspace.projects[0];
- await recovered.hydrate(restored,['overview']);assert.equal(restored.custom,'offline draft');
- await recovered.commit();assert.equal(journal,null);
- console.log('Local draft recovery and post-sync clearing passed.');
- console.log('Failed upload and retry, first migration and subsequent catalog-only login passed.');
- console.log('100 novels: catalog-only landing; scoped overview/map reads and writes; full backup round trip; independent edits and overlapping conflicts passed.');
-})().catch(e=>{console.error(e);process.exit(1)});
+function snapshot(value) {
+  return {
+    val: () => structuredClone(value ?? null),
+    exists: () => value != null,
+    child: key => snapshot(value?.[key])
+  };
+}
+
+// Keep database data separate from the objects edited by the app.
+function fakeFirebase() {
+  const records = new Map();
+  const reads = [];
+  const uploads = new Set();
+  const api = {
+    ref: (_, path) => path,
+    child: (parent, path) => parent + '/' + path,
+    async get(path) {
+      reads.push(path);
+      return snapshot(records.get(path));
+    },
+    async update(root, patch) {
+      for (const [key, value] of Object.entries(patch)) {
+        const path = root + '/' + key;
+        if (value === null) {
+          records.delete(path);
+          continue;
+        }
+        const parent = path.slice(0, path.lastIndexOf('/'));
+        const index = Number(path.slice(parent.length + 1));
+        if (!records.has(parent)) records.set(parent, []);
+        records.get(parent)[index] = value;
+        uploads.add(parent);
+      }
+    },
+    async runTransaction(path, change) {
+      const row = path.match(/^(.*\/catalog)\/projects\/(\d+)$/);
+      const projects = row && records.get(row[1]).projects;
+      const current = row ? projects[Number(row[2])] : records.get(path);
+      const next = change(structuredClone(current ?? null));
+      if (next === undefined) return { committed: false, snapshot: snapshot(current) };
+      if (row) projects[Number(row[2])] = structuredClone(next);
+      else records.set(path, structuredClone(next));
+      return { committed: true, snapshot: snapshot(next) };
+    },
+    onValue: () => () => {}
+  };
+  return { records, reads, uploads, api };
+}
+
+// Implement just the asynchronous requests used by the real IndexedDB adapter.
+function fakeIndexedDB(records) {
+  function request(result) {
+    const req = { result };
+    queueMicrotask(() => req.onsuccess());
+    return req;
+  }
+  const db = {
+    transaction() {
+      const tx = {
+        objectStore: () => ({
+          get: key => request(structuredClone(records.get(key))),
+          put(record) {
+            records.set(record.key, structuredClone(record));
+            queueMicrotask(() => tx.oncomplete());
+          }
+        })
+      };
+      return tx;
+    }
+  };
+  return { open: () => request(db) };
+}
+
+function installBrowser() {
+  if (!globalThis.crypto) globalThis.crypto = require('node:crypto').webcrypto;
+  globalThis.window = { setTimeout };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
+  for (const name of ['sessionStorage', 'localStorage']) {
+    const values = new Map();
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+    });
+  }
+}
+
+test('catalog reads, scoped writes, migration and offline recovery', async t => {
+  installBrowser();
+  const session = await import('../scripts/app/session.js');
+  const { LibraryStore } = await import('../scripts/data/library-store.js');
+  const { loadSignedInWorkspace, stopWorkspaceSync } = await import('../scripts/data/cloud-sync.js');
+  const { flushPendingWorkspaceSave, cancelPendingSaves } = await import('../scripts/data/save.js');
+  const { makeNovel } = await import('../scripts/data/models.js');
+  t.after(cancelPendingSaves);
+  t.after(stopWorkspaceSync);
+
+  const { workspace } = session;
+  const { records, reads, uploads, api } = fakeFirebase();
+  const user = { uid: 'test' };
+  const view = { setStatus() {}, onApply() {}, setLoading() {}, onReady() {} };
+  session.setDatabase(api, {});
+  session.setAuthenticatedUser(user);
+  const generation = session.nextAuthGeneration();
+  const store = new LibraryStore(user, view);
+  session.setLibraryStore(store);
+
+  const novels = Array.from({ length: 100 }, (_, i) => ({
+    ...makeNovel('novel ' + i, 'fantasy'),
+    id: 'n' + i,
+    cartographer: {
+      version: 1, active: 'w1',
+      worlds: [
+        { id: 'w1', title: 'first', strokes: ['world A'.repeat(800)] },
+        { id: 'w2', title: 'second', strokes: ['world B'.repeat(800)] }
+      ]
+    },
+    chapters: [{ id: 'c1', title: 'chapter', content: 'abc'.repeat(10000) }],
+    custom: 'extra'
+  }));
+  workspace.projects = novels;
+  const initial = structuredClone(store.pack());
+  // Match enough text to avoid a chance match inside a random record UUID.
+  assert.doesNotMatch(JSON.stringify(initial), /world A|abcabcabcabcabcabc/);
+  await store.uploadAll(store.pending);
+  records.set(store.index, structuredClone(initial));
+  store.base = initial;
+  store.values.clear();
+  store.pending.clear();
+  workspace.projects = [];
+  store.apply(initial);
+  assert.equal(reads.length, 0);
+  assert.equal(workspace.projects.length, 100);
+
+  const [a, b] = workspace.projects;
+  await store.hydrate(a, ['overview']);
+  assert.equal(reads.length, 1);
+  assert.equal(a.custom, 'extra');
+  assert.equal(b.custom, undefined);
+  await store.hydrate(a, ['maps']);
+  assert.equal(reads.length, 2);
+  const ref = a.cartographer.worlds[0].fableWorldRef;
+  const world = await store.read(ref);
+  const recordPath = key => store.root + '/records/' + key;
+  const first = initial.projects[0];
+  assert.deepEqual(reads, [first.parts.overview, first.parts.maps, ref].map(recordPath));
+  assert(!reads.includes(recordPath(first.worlds[1].ref)));
+
+  world.strokes.push('change');
+  a.cartographer.worlds[0] = world;
+  uploads.clear();
+  await store.commit();
+  const [edited, unchanged] = records.get(store.index).projects;
+  assert.equal(edited.worlds[1].ref, first.worlds[1].ref);
+  assert.deepEqual(unchanged, initial.projects[1]);
+  assert.notEqual(edited.worlds[0].ref, ref);
+  assert.deepEqual([...uploads], [recordPath(edited.worlds[0].ref)]);
+  const full = await store.full(a);
+  assert.deepEqual(full.chapters, novels[0].chapters);
+  assert.equal(full.cartographer.worlds[0].strokes.at(-1), 'change');
+  assert.equal(full.custom, 'extra');
+  assert.deepEqual(await store.full(b), novels[1]);
+
+  const base = structuredClone(store.base);
+  const local = structuredClone(base);
+  const remote = structuredClone(base);
+  local.projects[0].title = 'edit1';
+  remote.projects[1].title = 'edit2';
+  const merged = store.merge(base, local, remote);
+  assert.equal(merged.projects[0].title, 'edit1');
+  assert.equal(merged.projects[1].title, 'edit2');
+  remote.projects[0].title = 'conflict';
+  assert.throws(() => store.merge(base, local, remote));
+
+  // A dropped payload upload must never publish a pointer to missing content.
+  const held = structuredClone(records.get(store.index));
+  const update = api.update;
+  a.custom = 'next draft';
+  api.update = async () => { throw Error('offline'); };
+  await assert.rejects(store.commit(), /offline/);
+  assert.deepEqual(records.get(store.index), held);
+  api.update = update;
+  await store.commit();
+  assert.equal((await store.full(a)).custom, 'next draft');
+
+  // Migrate once and check that the next login reads only the catalog.
+  const sourceRoot = 'users/test/workspace';
+  const source = { projects: [novels[0]], activeProjectId: novels[0].id, assistantChats: {} };
+  records.set(sourceRoot, structuredClone(source));
+  records.delete(store.index);
+  const signIn = () => loadSignedInWorkspace(user, generation, view);
+  await signIn();
+  assert.deepEqual(records.get(sourceRoot), source);
+  assert.equal(records.get(store.index).version, 3);
+  reads.length = 0;
+  await signIn();
+  assert.deepEqual(reads, [store.index]);
+
+  // Save an offline edit through IndexedDB and reopen it in a fresh store.
+  const disk = new Map();
+  globalThis.indexedDB = window.indexedDB = fakeIndexedDB(disk);
+  const current = session.libraryStore;
+  const edit = workspace.projects[0];
+  await current.hydrate(edit, ['overview']);
+  edit.custom = 'offline draft';
+  await current.draft();
+  const draftKey = 'test:v3-draft:' + sessionStorage.getItem('fable-library-tab');
+  assert(Object.keys(disk.get(draftKey).value.records).length > 0);
+
+  await signIn();
+  const recovered = session.libraryStore;
+  assert.notEqual(recovered, current);
+  const restored = workspace.projects[0];
+  await recovered.hydrate(restored, ['overview']);
+  assert.equal(restored.custom, 'offline draft');
+  await flushPendingWorkspaceSave();
+  assert.equal(disk.get(draftKey).value, null);
+  const saved = records.get(store.index).projects[0].parts.overview;
+  assert.equal(JSON.parse(records.get(recordPath(saved)).join('')).custom, 'offline draft');
+});

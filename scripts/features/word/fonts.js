@@ -1,0 +1,17 @@
+export const chapterFontFamilyOptions = new Set([
+  "Sarabun",
+  "Noto Sans Thai",
+  "Leelawadee UI",
+  "Arial",
+  "Aptos",
+  "Calibri",
+  "Times New Roman",
+  "Tahoma",
+  "Verdana",
+  "Georgia",
+  "Cordia New",
+  "TH Sarabun New",
+  "TH SarabunPSK",
+  "Angsana New",
+  "Browallia New",
+]);
