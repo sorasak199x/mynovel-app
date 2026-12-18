@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/scalable-library.cjs tests/modules.test.mjs",
+    "test": "node --test tests/scalable-library.cjs tests/*.test.mjs",
     "test:browser": "node tests/browser/server.cjs"
   }
 }

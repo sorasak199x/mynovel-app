@@ -1,24 +1,18 @@
-import { authenticatedUser, data, libraryStore, workspace } from "../../app/session.js";
-import {
-  makeAssistantChat,
-  normalizeAssistantChatState,
-  sanitizeAssistantMessages,
-} from "../../data/chat-models.js";
+import { authGeneration, authenticatedUser, data, libraryStore, workspace } from "../../app/session.js";
+import { makeAssistantChat, normalizeAssistantChatState } from "../../data/chat-models.js";
 import { firebaseSafeKey } from "../../data/keys.js";
 import { ensureActiveProjectSections } from "../../data/projects.js";
 import { save } from "../../data/save.js";
 import { ASSISTANT_CHAT_KEY_PREFIX, PROJECT_SECTIONS } from "../../data/schema.js";
 import { makeAssistantMemories } from "./context.js";
-import { readAssistantApiResponse, readAssistantStream } from "./stream.js";
+import { readAssistantApiResponse } from "./stream.js";
+import { runAdvisorResponse } from "./response.js";
 import { reportCloudError } from "../../ui/auth.js";
 import { requestDeleteConfirmation } from "../../ui/dialogs.js";
 import { $ } from "../../ui/dom.js";
 
-let assistantChatProjectId = null;
-let assistantChatMessages = [];
 let assistantChatBusy = false;
-let assistantRequestController = null;
-let assistantRequestCancelled = false;
+let activeRequest = null;
 let assistantRenameChatId = null;
 const ASSISTANT_MODEL_STORAGE_KEY = "fable-assistant-model-v1";
 const ASSISTANT_MODEL_LABELS = {
@@ -38,9 +32,6 @@ function persistAssistantChatState(projectId) {
   if (!projectId) return;
   const state = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
   workspace.assistantChats[projectId] = state;
-  if (projectId === assistantChatProjectId) {
-    assistantChatMessages = state.chats.find(chat => chat.id === state.activeChatId)?.messages || [];
-  }
   if (!authenticatedUser) {
     try {
       localStorage.setItem(ASSISTANT_CHAT_KEY_PREFIX + projectId, JSON.stringify(state));
@@ -54,45 +45,22 @@ function persistAssistantChatState(projectId) {
 
 function loadAssistantChat() {
   if (!data) return;
-  if (assistantChatProjectId === data.id) return;
-  assistantChatProjectId = data.id;
   try {
     const saved =
       workspace.assistantChats?.[data.id] ??
       (authenticatedUser ? [] : JSON.parse(localStorage.getItem(ASSISTANT_CHAT_KEY_PREFIX + data.id) || "[]"));
-    const state = normalizeAssistantChatState(saved);
-    if (!state.chats.length) {
-      state.activeChatId = null;
-    } else if (!state.chats.some(chat => chat.id === state.activeChatId)) {
-      state.activeChatId = state.chats[state.chats.length - 1].id;
-    }
-    workspace.assistantChats[data.id] = state;
-    assistantChatMessages = activeAssistantChat(data.id)?.messages || [];
+    workspace.assistantChats[data.id] = normalizeAssistantChatState(saved);
   } catch (error) {
     console.error("Could not read saved assistant chat:", error);
     const state = { activeChatId: null, chats: [] };
     workspace.assistantChats[data.id] = state;
-    assistantChatMessages = [];
   }
   renderAssistantChat();
 }
 
-function saveAssistantChat(projectId = assistantChatProjectId, chat = activeAssistantChat(projectId)) {
-  if (!projectId || !chat) return;
-  if (!workspace.assistantChats) workspace.assistantChats = {};
-  const state = normalizeAssistantChatState(workspace.assistantChats[projectId]);
-  const existing = state.chats.find(item => item.id === chat.id);
-  if (existing) {
-    existing.messages = sanitizeAssistantMessages(chat.messages);
-    existing.title = chat.title;
-    existing.updatedAt = Date.now();
-  } else {
-    state.chats.push({ ...chat, messages: sanitizeAssistantMessages(chat.messages), updatedAt: Date.now() });
-  }
-  state.activeChatId = chat.id;
-  workspace.assistantChats[projectId] = state;
-  if (projectId === assistantChatProjectId)
-    assistantChatMessages = state.chats.find(item => item.id === chat.id)?.messages || [];
+function saveAssistantChat(projectId, chat) {
+  if (!chat || chat !== activeAssistantChat(projectId)) return;
+  chat.updatedAt = Date.now();
   persistAssistantChatState(projectId);
 }
 
@@ -334,7 +302,7 @@ function renderAssistantHistory(state = normalizeAssistantChatState(workspace.as
       return;
     }
     visibleChats.forEach(chat => {
-      const latestMessage = chat.messages[chat.messages.length - 1]?.content;
+      const latestMessage = chat.messages[chat.messages.length - 1]?.content.slice(0, 160);
       const item = document.createElement("div");
       const prefix = mini ? "assistant-mini-history" : "assistant-history";
       item.className = prefix + "-item" + (chat.id === state.activeChatId ? " active" : "");
@@ -408,6 +376,7 @@ function renderAssistantChat() {
   if (projectLabel)
     projectLabel.textContent = data?.title ? `อ้างอิงข้อมูลจาก ${data.title}` : "อ้างอิงข้อมูลจากนิยายที่เปิดอยู่";
   const activeChat = state.chats.find(chat => chat.id === state.activeChatId);
+  const assistantChatMessages = activeChat?.messages || [];
   const activeTitle = $("#assistant-active-chat-title");
   if (activeTitle) activeTitle.textContent = activeChat?.title || "แชทใหม่";
   if ($("#assistant-widget-title") && $("#assistant-widget-history").hidden)
@@ -467,18 +436,31 @@ function renderAssistantChat() {
       assistantChatMessages.forEach((message, index) => {
         const bubble = document.createElement("div");
         bubble.className = `assistant-message ${message.role}`;
-        if (message.streamId) bubble.dataset.assistantStreamId = message.streamId;
+        const streaming = activeRequest?.reply === message;
+        if (streaming) bubble.dataset.assistantStreamId = activeRequest.id;
         bubble.textContent = message.content;
-        container.append(bubble);
-        if (message.streamId) return;
+        if (streaming || message.content || message.role === "user") container.append(bubble);
+        if (streaming) return;
+        if (message.pending || message.warning) {
+          container.append(replyNotice(message, assistantChatMessages[index - 1]));
+        }
         const actions = document.createElement("div");
         actions.className = "advisor-message-actions " + message.role;
         if (message.role === "assistant" && message.content) actions.append(copyReplyButton(bubble));
-        actions.append(
-          advisorOptions("ตัวเลือกข้อความที่ " + (index + 1), [
-            ["ลบข้อความ", () => deleteAdvisorMessage(projectId, chatId, message, index), true],
-          ])
-        );
+        const options = [];
+        // Older transcripts never recorded why the provider stopped. Leave the
+        // decision to resume those replies to the author.
+        if (
+          message.role === "assistant" &&
+          !message.turnId &&
+          message.content &&
+          index === assistantChatMessages.length - 1 &&
+          assistantChatMessages[index - 1]?.role === "user"
+        ) {
+          options.push(["ตอบต่อจากข้อความนี้", () => sendAssistantMessage(null, message)]);
+        }
+        options.push(["ลบข้อความ", () => deleteAdvisorMessage(projectId, chatId, message, index), true]);
+        actions.append(advisorOptions("ตัวเลือกข้อความที่ " + (index + 1), options));
         container.append(actions);
       });
     }
@@ -505,12 +487,15 @@ function isAssistantChatVisible() {
   return visibleAssistantMessageContainers().length > 0;
 }
 
-function appendAssistantStreamText(streamId, text) {
+function appendAssistantStreamText(streamId, content) {
   visibleAssistantMessageContainers().forEach(container => {
     const bubble = container.querySelector(`[data-assistant-stream-id="${streamId}"]`);
     if (!bubble) return;
     const follow = followingReply(container);
     const textNode = bubble.lastChild;
+    // Reopening the page can render the whole reply before this frame runs.
+    const text = content.slice(textNode?.length || 0);
+    if (!text) return;
     if (textNode?.nodeType === Node.TEXT_NODE) textNode.appendData(text);
     else bubble.append(document.createTextNode(text));
     if (follow) container.scrollTop = container.scrollHeight;
@@ -518,21 +503,39 @@ function appendAssistantStreamText(streamId, text) {
   });
 }
 
-function registerAssistantStreamMessage(projectId, chat, streamId) {
-  const message = chat?.messages[chat.messages.length - 1];
-  if (!message || message.role !== "assistant") return null;
-  message.streamId = streamId;
-  if (projectId === assistantChatProjectId && activeAssistantChat(projectId)?.id === chat.id) {
-    assistantChatMessages = chat.messages;
+function replyNotice(message, question) {
+  const notice = document.createElement("div");
+  notice.className = "advisor-reply-notice";
+  const label = document.createElement("span");
+  const completed = message.pending?.notes?.length;
+  label.textContent = (message.warning || "ยังตอบไม่ครบ") + (completed ? ` · บันทึกสรุปแล้ว ${completed} ส่วน` : "");
+  notice.append(label);
+  if (message.pending && question?.role === "user" && question.turnId === message.turnId) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "advisor-resume";
+    button.disabled = assistantChatBusy;
+    button.textContent = message.pending.changed ? "เริ่มสรุปใหม่" : message.content ? "ตอบต่อ" : "ทำต่อ";
+    button.addEventListener("click", () => {
+      if (message.pending.changed) {
+        requestDeleteConfirmation(
+          "ข้อมูลนิยายเปลี่ยนไป ต้องการแทนที่คำตอบที่ค้างด้วยการสรุปจากข้อมูลล่าสุดหรือไม่?",
+          () => sendAssistantMessage(null, message),
+          "เริ่มสรุปใหม่?",
+          "เริ่มสรุปใหม่"
+        );
+      } else void sendAssistantMessage(null, message);
+    });
+    notice.append(button);
   }
-  return message;
+  return notice;
 }
 
-function cancelAssistantRequest() {
-  if (!assistantRequestController || assistantRequestController.signal.aborted) return;
-  assistantRequestCancelled = true;
+export function cancelAssistantRequest() {
+  if (!activeRequest || activeRequest.controller.signal.aborted) return;
+  if (ownsReply(activeRequest)) save(0);
   setAssistantStatus("กำลังหยุดการตอบ…");
-  assistantRequestController.abort();
+  activeRequest.controller.abort();
 }
 
 function selectAssistantChat(chatId) {
@@ -542,8 +545,6 @@ function selectAssistantChat(chatId) {
   if (!chat) return;
   state.activeChatId = chat.id;
   workspace.assistantChats[data.id] = state;
-  assistantChatProjectId = data.id;
-  assistantChatMessages = chat.messages;
   persistAssistantChatState(data.id);
   renderAssistantChat();
   setAssistantStatus("เปิดแชทแล้ว");
@@ -551,6 +552,10 @@ function selectAssistantChat(chatId) {
 
 function createAssistantConversation() {
   if (!data || assistantChatBusy) return;
+  startConversation();
+}
+
+function startConversation() {
   $("#assistant-chat-search").value = "";
   const projectId = data.id;
   const state = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
@@ -558,8 +563,6 @@ function createAssistantConversation() {
   state.chats.push(chat);
   state.activeChatId = chat.id;
   workspace.assistantChats[projectId] = state;
-  assistantChatProjectId = projectId;
-  assistantChatMessages = chat.messages;
   persistAssistantChatState(projectId);
   renderAssistantChat();
   setAssistantStatus("เริ่มแชทใหม่แล้ว");
@@ -624,8 +627,6 @@ function deleteAssistantConversation(chatId = activeAssistantChat()?.id) {
       }
       workspace.assistantChats[projectId] = latestState;
       if (data?.id === projectId) {
-        assistantChatProjectId = projectId;
-        assistantChatMessages = activeAssistantChat(projectId)?.messages || [];
         renderAssistantChat();
         setAssistantStatus("ลบแชทแล้ว");
       }
@@ -704,148 +705,143 @@ async function checkAssistantConnection() {
     const result = await readAssistantApiResponse(response);
     const status = result.configured ? "พร้อมคุย" : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Cloudflare Pages";
     $("#assistant-connection-label").textContent = status;
-    setAssistantStatus(status);
+    if (!assistantChatBusy) setAssistantStatus(status);
   } catch (error) {
     $("#assistant-connection-label").textContent = "ยังไม่เชื่อมต่อ";
     console.error("Could not check assistant connection:", error);
-    setAssistantStatus(error.message || "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่ภายหลัง");
+    if (!assistantChatBusy) setAssistantStatus(error.message || "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่ภายหลัง");
   }
 }
 
-async function sendAssistantMessage(input) {
-  const question = input.value.trim();
-  if (!question || assistantChatBusy || !data) return;
-  const requestedProjectId = data.id;
-  try {
-    await ensureActiveProjectSections(requestedProjectId, Object.keys(PROJECT_SECTIONS));
-  } catch (error) {
-    console.error("Could not load novel context for the assistant:", error);
-    setAssistantStatus(`โหลดข้อมูลนิยายไม่สำเร็จ: ${error.message || "กรุณาลองใหม่"}`);
-    return;
-  }
-  if (data?.id !== requestedProjectId) return;
+function setRequestControls(busy) {
+  assistantChatBusy = busy;
+  document
+    .querySelectorAll(
+      ".assistant-compose button, .assistant-model-select, .advisor-resume, [data-assistant-chat-action]"
+    )
+    .forEach(control => (control.disabled = busy));
+  document.querySelectorAll("[data-assistant-stop]").forEach(button => (button.hidden = !busy));
+}
+
+function ownsRequest(run) {
+  return (
+    activeRequest === run &&
+    authGeneration === run.generation &&
+    authenticatedUser?.uid === run.uid &&
+    data?.id === run.projectId
+  );
+}
+
+function ownsReply(run) {
+  const chat = activeAssistantChat(run.projectId);
+  return ownsRequest(run) && chat?.id === run.chatId && chat?.messages.includes(run.reply);
+}
+
+function beginTurn(input, resume, model) {
   loadAssistantChat();
-  const projectId = requestedProjectId;
-  let chat = activeAssistantChat(projectId);
+  let chat = activeAssistantChat();
+  if (resume) {
+    const index = chat?.messages.indexOf(resume) ?? -1;
+    const question = chat?.messages[index - 1];
+    if (question?.role === "user" && !resume.turnId && !question.turnId && !resume.pending) {
+      question.turnId = resume.turnId = crypto.randomUUID();
+      resume.pending = { model };
+    }
+    if (!resume.pending || !question || question.role !== "user" || question.turnId !== resume.turnId)
+      throw new Error("บทสนทนาเปลี่ยนไป กรุณาเปิดแชทอีกครั้ง");
+    if (resume.pending.changed) {
+      resume.content = "";
+      resume.pending = { model };
+    }
+    delete resume.warning;
+    return { chat, reply: resume, messages: chat.messages.slice(0, index) };
+  }
+
   const startsFromHistory = input.id === "assistant-widget-input" && !$("#assistant-widget-history").hidden;
   if (startsFromHistory || !chat) {
-    createAssistantConversation();
-    chat = activeAssistantChat(projectId);
+    startConversation();
+    chat = activeAssistantChat();
     if (input.id === "assistant-widget-input") setAssistantWidgetView("chat");
   }
-  if (!chat) return;
-  chat.messages.push({ role: "user", content: question });
-  if (chat.title === "แชทใหม่") {
-    chat.title = `${question.slice(0, 36)}${question.length > 36 ? "…" : ""}`;
-  }
-  saveAssistantChat(projectId, chat);
-  let requestChat = activeAssistantChat(projectId);
-  const memories = makeAssistantMemories(data, question, requestChat?.messages || []);
-  renderAssistantChat();
-  document.querySelectorAll("#assistant-page-input,#assistant-widget-input").forEach(field => {
-    field.value = "";
-    field.style.height = "";
-  });
-  assistantChatBusy = true;
-  assistantRequestController = new AbortController();
-  assistantRequestCancelled = false;
-  document.querySelectorAll(".assistant-compose button").forEach(button => (button.disabled = true));
-  document.querySelectorAll(".assistant-model-select").forEach(select => (select.disabled = true));
-  document.querySelectorAll("[data-assistant-stop]").forEach(button => (button.hidden = false));
-  renderAssistantChat();
-  setAssistantStatus(`กำลังอ่านข้อมูลนิยายด้วย ${ASSISTANT_MODEL_LABELS[assistantSelectedModel]}…`);
-  let assistantReplyMessage = null;
-  const assistantStreamId = `assistant-stream-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let pendingAssistantStreamText = "";
-  let assistantStreamRenderFrame = 0;
+  const question = input.value.trim();
+  const turnId = crypto.randomUUID();
+  const reply = { role: "assistant", content: "", turnId, pending: { model } };
+  if (chat.title === "แชทใหม่") chat.title = question.slice(0, 36) + (question.length > 36 ? "…" : "");
+  chat.messages.push({ role: "user", content: question, turnId }, reply);
+  input.value = "";
+  input.style.height = "";
+  return { chat, reply, messages: chat.messages.slice(0, -1) };
+}
+
+async function sendAssistantMessage(input, resume = null) {
+  if (assistantChatBusy || !data || (!resume && !input?.value.trim())) return;
+  // Lock before hydration. Two fast submits must not start independent summary jobs.
+  const run = {
+    controller: new AbortController(),
+    id: crypto.randomUUID(),
+    projectId: data.id,
+    generation: authGeneration,
+    uid: authenticatedUser?.uid,
+  };
+  activeRequest = run;
+  setRequestControls(true);
+  if (input) input.readOnly = true;
+  setAssistantStatus("กำลังเตรียมข้อมูลนิยาย…");
+  let frame = 0;
+  let lastSave = Date.now();
+  const checkpoint = () => {
+    if (!ownsReply(run)) return;
+    lastSave = Date.now();
+    saveAssistantChat(run.projectId, activeAssistantChat(run.projectId));
+  };
   try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        message: question,
-        memories,
-        model: assistantSelectedModel,
-      }),
-      signal: assistantRequestController.signal,
+    await ensureActiveProjectSections(run.projectId, Object.keys(PROJECT_SECTIONS));
+    if (!ownsRequest(run)) return;
+    run.controller.signal.throwIfAborted();
+    const { chat, reply, messages } = beginTurn(input, resume, assistantSelectedModel);
+    if (input) input.readOnly = false;
+    run.chatId = chat.id;
+    run.reply = reply;
+    checkpoint();
+    renderAssistantChat();
+
+    await runAdvisorResponse({
+      memories: makeAssistantMemories(data, messages.at(-1).content, messages),
+      reply,
+      signal: run.controller.signal,
+      checkpoint,
+      isCurrent: () => ownsReply(run),
+      onStatus: setAssistantStatus,
+      onText() {
+        if (Date.now() - lastSave > 6000) checkpoint();
+        if (!isAssistantChatVisible()) return;
+        if (!frame) {
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (ownsReply(run)) appendAssistantStreamText(run.id, reply.content);
+          });
+        }
+      },
     });
-    const contentType = response.headers.get("content-type") || "";
-    if (contentType.toLowerCase().includes("text/event-stream")) {
-      assistantReplyMessage = { role: "assistant", content: "", streamId: assistantStreamId };
-      requestChat.messages.push(assistantReplyMessage);
-      saveAssistantChat(projectId, requestChat);
-      requestChat = activeAssistantChat(projectId);
-      if (!requestChat) throw new Error("ไม่พบแชทที่กำลังตอบ กรุณาลองส่งข้อความอีกครั้ง");
-      assistantReplyMessage = registerAssistantStreamMessage(projectId, requestChat, assistantStreamId);
-      if (!assistantReplyMessage) {
-        throw new Error("บันทึกข้อความคำตอบไม่สำเร็จ กรุณาลองส่งข้อความอีกครั้ง");
-      }
-      if (isAssistantChatVisible()) renderAssistantChat();
-      const reply = await readAssistantStream(response, text => {
-        assistantReplyMessage.content += text;
-        if (isAssistantChatVisible()) {
-          pendingAssistantStreamText += text;
-          if (!assistantStreamRenderFrame) {
-            assistantStreamRenderFrame = requestAnimationFrame(() => {
-              assistantStreamRenderFrame = 0;
-              const pendingText = pendingAssistantStreamText;
-              pendingAssistantStreamText = "";
-              if (pendingText) appendAssistantStreamText(assistantStreamId, pendingText);
-            });
-          }
-        }
-      });
-      if (!reply.trim()) throw new Error("ผู้ช่วย AI ไม่ได้ส่งคำตอบกลับมา กรุณาลองใหม่");
-      assistantReplyMessage.content = reply.trim();
-      delete assistantReplyMessage.streamId;
-    } else {
-      const result = await readAssistantApiResponse(response);
-      if (typeof result.reply !== "string" || !result.reply.trim())
-        throw new Error("ผู้ช่วย AI ไม่ได้ส่งคำตอบกลับมา กรุณาลองใหม่");
-      assistantReplyMessage = { role: "assistant", content: result.reply.trim() };
-      requestChat.messages.push(assistantReplyMessage);
-    }
-    saveAssistantChat(projectId, requestChat);
-    if (data?.id === projectId && activeAssistantChat(projectId)?.id === requestChat?.id) {
-      if (isAssistantChatVisible()) renderAssistantChat();
-      setAssistantStatus("พร้อมช่วยคิดเรื่องนิยาย");
-    }
+    if (ownsReply(run)) setAssistantStatus("พร้อมช่วยคิดเรื่องนิยาย");
   } catch (error) {
-    if (assistantRequestCancelled) {
-      if (assistantReplyMessage) {
-        delete assistantReplyMessage.streamId;
-        if (!assistantReplyMessage.content.trim()) {
-          requestChat.messages = requestChat.messages.filter(message => message !== assistantReplyMessage);
-        }
-        saveAssistantChat(projectId, requestChat);
-        if (isAssistantChatVisible()) renderAssistantChat();
-      }
-      setAssistantStatus("หยุดการตอบแล้ว");
-      return;
+    if (!ownsRequest(run) || (run.reply && !ownsReply(run))) return;
+    const reason = run.controller.signal.aborted ? "หยุดการตอบแล้ว" : error.message || "รับคำตอบไม่สำเร็จ";
+    if (run.reply) {
+      run.reply.warning = "ยังตอบไม่ครบ · " + reason;
+      if (error.blocked) delete run.reply.pending;
+      if (error.changed) run.reply.pending.changed = true;
     }
-    console.error("Could not send assistant message:", error);
-    if (assistantReplyMessage) {
-      delete assistantReplyMessage.streamId;
-      if (!assistantReplyMessage.content.trim()) {
-        requestChat.messages = requestChat.messages.filter(message => message !== assistantReplyMessage);
-      }
-      saveAssistantChat(projectId, requestChat);
-      if (isAssistantChatVisible()) renderAssistantChat();
-    }
-    if (data?.id === projectId && activeAssistantChat(projectId)?.id === requestChat?.id) {
-      setAssistantStatus(error.message || "ส่งข้อความไม่สำเร็จ กรุณาลองใหม่");
-    }
+    setAssistantStatus(reason);
   } finally {
-    if (assistantStreamRenderFrame) cancelAnimationFrame(assistantStreamRenderFrame);
-    assistantStreamRenderFrame = 0;
-    pendingAssistantStreamText = "";
-    assistantChatBusy = false;
-    assistantRequestController = null;
-    assistantRequestCancelled = false;
-    document.querySelectorAll(".assistant-compose button").forEach(button => (button.disabled = false));
-    document.querySelectorAll(".assistant-model-select").forEach(select => (select.disabled = false));
-    document.querySelectorAll("[data-assistant-stop]").forEach(button => (button.hidden = true));
-    if (isAssistantChatVisible()) renderAssistantChat();
+    if (frame) cancelAnimationFrame(frame);
+    if (input) input.readOnly = false;
+    if (activeRequest === run) {
+      checkpoint();
+      activeRequest = null;
+      setRequestControls(false);
+      if (data) renderAssistantChat();
+    }
   }
 }
 
@@ -886,7 +882,6 @@ $("#assistant-launcher").addEventListener("click", () => {
   $("#assistant-launcher").setAttribute("aria-expanded", String(opening));
   if (opening) {
     loadAssistantChat();
-    renderAssistantChat();
     setAssistantWidgetView("history");
   }
 });
@@ -931,6 +926,7 @@ export function openAdvisorPage() {
 }
 
 export function syncAdvisorNavigation(page) {
+  if (activeRequest && !ownsRequest(activeRequest)) cancelAssistantRequest();
   const fullPage = page === "assistant";
   $(".app").classList.toggle("assistant-mode", fullPage);
   closeAdvisorMenu();

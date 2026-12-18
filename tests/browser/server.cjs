@@ -48,7 +48,35 @@ const server = http.createServer((req, res) => {
   }
   if (name === "/api/health") return send(200, '{"configured":true}', "json");
   if (name === "/api/drive/token") return send(404, '{"error":"mock only"}', "json");
-  if (name === "/api/chat") return send(200, '{"reply":"คำตอบจำลอง"}', "json");
+  if (name === "/api/chat") {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", chunk => {
+      body += chunk;
+    });
+    req.on("end", () => {
+      let payload;
+      try {
+        payload = JSON.parse(body);
+      } catch {
+        return send(400, "{}", "json");
+      }
+      const { message, continuation, stage } = payload;
+      const part = (text, finishReason) =>
+        "data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason }] }) + "\n\n";
+      if (message === "ทดสอบตอบต่อ" || message === "ทดสอบหยุด" || message === "ทดสอบสรุปยาว") {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+        if (stage.kind === "extract") return res.end(part("หมายเหตุส่วน " + stage.part, "STOP"));
+        if (stage.kind === "synthesize") return res.end(part("สรุปจากทุกส่วนแล้ว", "STOP"));
+        if (continuation) return res.end(part("ออกเดินทางเพื่อตามหาน้องสาว", "STOP"));
+        res.write(part("ตัวเอกออกเดินทาง", message === "ทดสอบหยุด" ? undefined : "MAX_TOKENS"));
+        if (message !== "ทดสอบหยุด") res.end();
+        return;
+      }
+      return send(200, '{"reply":"คำตอบจำลอง"}', "json");
+    });
+    return;
+  }
 
   let rel;
   try {

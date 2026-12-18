@@ -170,6 +170,22 @@
   margin:-10px auto 4px;
 }
 .advisor-message-actions.user { justify-content:flex-end }
+.assistant-message[data-assistant-stream-id]:empty::before {
+  content:"กำลังเตรียมคำตอบ…"; color:var(--quiet);
+}
+.advisor-reply-notice {
+  display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:8px 12px;
+  box-sizing:border-box; width:min(100%,800px); margin:0 auto 8px;
+  padding:10px 14px; border-inline-start:3px solid var(--accent);
+  background:var(--panel-soft); border-radius:8px; color:var(--text);
+  font-size:14px; line-height:1.55; overflow-wrap:anywhere;
+}
+.advisor-reply-notice span { flex:1 1 180px }
+.advisor-resume {
+  min-height:44px; padding:6px 14px; border:1px solid var(--line); border-radius:12px;
+  background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; cursor:pointer;
+}
+.advisor-resume:disabled { opacity:.6; cursor:default }
 .advisor-more {
   display:grid; place-items:center; width:44px; height:40px; padding:0;
   border:0; border-radius:11px; color:var(--quiet); background:transparent;
