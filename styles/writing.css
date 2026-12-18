@@ -1,0 +1,174 @@
+/* Chapter navigation and Word archive */
+.chapter-layout { display:grid; grid-template-columns:250px minmax(0,1fr); gap:16px; align-items:start; }
+.chapter-sidebar { position:sticky; top:20px; }
+.chapter-list { display:grid; gap:6px; max-height:60vh; overflow:auto; }
+.chapter-list button { width:100%; border:1px solid transparent; background:transparent; color:var(--appearance-muted, #b9beb8); border-radius:8px; text-align:left; padding:9px 10px; font-size:12px; }
+.chapter-list button:hover { background:var(--appearance-panel-soft, #303531); }
+.chapter-list button.active { background:var(--appearance-panel-soft, #343b33); border-color:#4b5646; color:var(--accent); }
+.chapter-list small { display:block; color:var(--muted); font-size:10px; margin-top:3px; }
+.chapter-empty { padding:18px 10px; text-align:center; color:var(--muted); font-size:12px; }
+.chapter-layout.chapter-word-layout { grid-template-columns:250px minmax(0,1fr); align-items:start; }
+.chapter-word-layout .chapter-sidebar .chapter-word-archive { margin-top:0; padding-top:0; border-top:0; }
+.chapter-word-archive-list { max-height:calc(100dvh - 310px); overflow-y:auto; padding-right:4px; }
+.chapter-word-layout #chapter-editor:not([hidden]) { display:block; min-height:0; }
+.chapter-word-archive { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+.chapter-word-archive .card-title { align-items:flex-start; margin-bottom:8px; font-size:14px; }
+.chapter-word-archive-status { margin:0 0 10px; color:var(--muted); font-size:10px; line-height:1.55; }
+.chapter-word-archive-form { display:grid; gap:7px; }
+.chapter-word-archive-form label { color:var(--muted); font-size:10px; }
+.chapter-word-archive-form input { width:100%; min-width:0; }
+.chapter-word-archive-form .button { width:100%; justify-content:center; }
+.chapter-word-archive #chapter-word-migrate-local { width:100%; justify-content:center; margin-top:8px; }
+.chapter-word-archive-list { display:grid; gap:8px; margin-top:12px; }
+.chapter-word-file { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--appearance-panel, #222623); }
+.chapter-word-file-name { min-width:0; overflow-wrap:anywhere; color:var(--text); font-size:10px; font-weight:550; }
+.chapter-word-file-open { width:100%; border:0; padding:0; background:transparent; font:inherit; font-size:10px; font-weight:550; text-align:left; cursor:pointer; }
+.chapter-word-file-open:hover,.chapter-word-file-open:focus-visible { color:var(--accent); text-decoration:underline; }
+.chapter-word-file-meta { grid-column:1; color:var(--muted); font-size:9px; }
+.chapter-word-file-actions { grid-column:2; grid-row:1 / span 2; display:grid; gap:4px; }
+.chapter-word-file-actions .button { min-height:28px; padding:5px 7px; font-size:10px; }
+.chapter-word-empty { color:var(--muted); font-size:10px; line-height:1.5; }
+.chapter-word-preview { display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; min-height:70vh; }
+.chapter-word-preview-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.chapter-word-preview-title { min-width:0; margin:0; overflow-wrap:anywhere; color:var(--text); font-size:14px; }
+.chapter-word-preview-note { margin:3px 0 0; color:var(--muted); font-size:10px; }
+.chapter-word-preview-stage { min-width:0; overflow:auto; padding:4px 0 20px; }
+.chapter-word-editor-tools { display:grid; gap:0; }
+.chapter-word-editor-tools[hidden] { display:none; }
+.chapter-word-editor-actions { justify-content:flex-start; margin-bottom:10px; padding-bottom:0; }
+.chapter-word-format-toolbar { margin-bottom:10px; }
+.chapter-word-spelling-results { max-height:190px; overflow:auto; padding:8px; border:1px solid var(--line); border-radius:9px; background:var(--appearance-panel, #202421); }
+.chapter-word-spelling-results[hidden] { display:none; }
+.chapter-word-spelling-item { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 0; border-bottom:1px solid #343a35; font-size:11px; }
+.chapter-word-spelling-item:last-child { border-bottom:0; }
+.chapter-word-spelling-item strong { color:#f0d99a; }
+.chapter-word-spelling-item .button { min-height:27px; padding:4px 7px; font-size:10px; }
+.chapter-word-preview-pages { width:max-content; min-width:100%; }
+.chapter-word-preview-pages[contenteditable="true"],
+.chapter-word-preview-pages[contenteditable="true"]:focus,
+.chapter-word-preview-pages[contenteditable="true"]:focus-visible { outline:none; }
+.chapter-word-preview-page { box-sizing:border-box; width:210mm; height:297mm; margin:0 auto 22px; overflow:visible; overflow-wrap:anywhere; border:1px solid #404640; border-radius:1px; background:#222623; color:var(--text); box-shadow:0 6px 20px #0007; padding:25.4mm; font:12pt/1.5 Calibri,Arial,sans-serif; white-space:pre-wrap; }
+.chapter-word-preview-page { tab-size:4; }
+.chapter-word-preview-measure { position:absolute; top:0; left:-100000px; visibility:hidden; pointer-events:none; }
+.chapter-word-preview-page.is-editing .chapter-word-edit-run { cursor:text; }
+.chapter-word-preview-page.is-editing { caret-color:var(--accent); }
+.chapter-word-preview-page p.chapter-word-page-fragment-start,.chapter-word-preview-page h1.chapter-word-page-fragment-start,.chapter-word-preview-page h2.chapter-word-page-fragment-start,.chapter-word-preview-page h3.chapter-word-page-fragment-start { margin-bottom:0 !important; }
+.chapter-word-preview-page p.chapter-word-page-fragment-continuation,.chapter-word-preview-page h1.chapter-word-page-fragment-continuation,.chapter-word-preview-page h2.chapter-word-page-fragment-continuation,.chapter-word-preview-page h3.chapter-word-page-fragment-continuation { margin-top:0 !important; text-indent:0 !important; }
+.chapter-word-preview-controls { display:flex; flex-wrap:wrap; justify-content:flex-end; width:100%; gap:7px; }
+.chapter-word-preview-controls .button { min-height:34px; padding:7px 10px; font-size:11px; white-space:nowrap; }
+.chapter-word-preview-page p { margin:0 0 .65em; }
+.chapter-word-preview-page h1,.chapter-word-preview-page h2,.chapter-word-preview-page h3 { margin:.7em 0 .45em; }
+.chapter-word-preview-page table { width:100%; border-collapse:collapse; margin:.6em 0; }
+.chapter-word-preview-page td,.chapter-word-preview-page th { min-width:24px; border:1px solid #888; padding:4px 6px; vertical-align:top; }
+.chapter-word-preview-page img { max-width:100%; height:auto; }
+.chapter-word-preview-page .chapter-word-page-break { height:1px; margin:1.4em 0; border:0; border-top:1px dashed #aaa; }
+.chapter-word-reader { position:fixed; z-index:120; inset:0; display:flex; flex-direction:column; overflow:hidden; background:var(--appearance-panel, #191c19); }
+.chapter-word-reader[hidden] { display:none; }
+.chapter-word-reader-toolbar { display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+.chapter-word-reader-content { flex:1; overflow:auto; padding:18px 12px; }
+.chapter-word-reader-content .chapter-word-preview-page { pointer-events:none; }
+.chapter-word-preview-error { padding:18px; border:1px solid #8a5648; border-radius:10px; color:#ffd2c5; background:var(--appearance-panel-soft, #482d28); line-height:1.6; }
+
+/* Chapter editor and spell checking */
+.chapter-editor .field { margin-bottom:12px; }
+.chapter-editor-toolbar { display:grid; grid-template-columns:minmax(220px,320px) minmax(0,1fr); align-items:end; gap:14px; margin-bottom:16px; padding:14px; border:1px solid var(--line); border-radius:11px; background:var(--panel); }
+.chapter-editor .chapter-title-field { min-width:0; max-width:100%; margin-bottom:0; }
+.chapter-editor-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; min-width:0; padding-bottom:6px; }
+.chapter-editor-actions .button { min-height:38px; padding:8px 12px; white-space:nowrap; }
+.chapter-format-toolbar { display:grid; gap:5px; margin-bottom:10px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.chapter-format-controls { display:flex; align-items:center; flex-wrap:nowrap; gap:6px; min-width:0; }
+.chapter-format-font-control { flex:1 1 154px; width:154px; min-width:100px; max-width:154px; }
+.chapter-format-size-control { flex:0 0 68px; width:68px; }
+.chapter-format-font-control .custom-select-control,.chapter-format-size-control .custom-select-control { width:100%; min-width:0; }
+.chapter-format-size-control .custom-select-menu { min-width:68px; }
+.chapter-format-size-control .custom-select-option { white-space:nowrap; overflow-wrap:normal; text-align:center; }
+.chapter-format-toolbar select { width:100%; min-width:0; min-height:34px; padding:6px 7px; border:1px solid #404640; border-radius:7px; background:var(--appearance-panel, #222623); color:var(--text); font:inherit; font-size:12px; }
+.chapter-format-controls .custom-select-trigger { min-height:34px; padding:6px 7px; font-size:12px; }
+.chapter-format-button { min-width:34px; min-height:34px; padding:5px 9px; }
+.chapter-format-button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent); color:var(--accent-ink); }
+.chapter-format-status { justify-self:end; min-width:0; color:var(--muted); font-size:10px; line-height:1.3; text-align:right; }
+.chapter-content-label { display:flex !important; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px !important; }
+.chapter-page-count { flex:none; color:var(--muted); font-size:11px; font-weight:500; white-space:nowrap; }
+.chapter-editor input { font-size:18px; font-weight:600; }
+.chapter-content-source[hidden] { display:none !important; }
+.chapter-editor { overflow-x:clip; }
+.chapter-editor > .field:has(#chapter-content) { min-width:0; }
+.chapter-editor .chapter-content-source-capture { position:fixed; inset:0; z-index:0; width:100vw; height:100vh; min-height:100vh; margin:0; overflow:hidden; resize:none; border:0; padding:0; opacity:0; pointer-events:none; background:transparent; color:transparent; caret-color:transparent; font:16px/1.5 system-ui,sans-serif; box-sizing:border-box; }
+.chapter-content-viewport { min-width:0; max-width:100%; overflow-x:auto; }
+.chapter-content-pages { display:grid; width:max-content; min-width:100%; gap:56px; outline:none; }
+.chapter-content-page { position:relative; width:210mm; height:297mm; margin:0 auto; overflow:hidden; border:1px solid #404640; border-radius:1px; background:var(--appearance-panel, #222623); box-shadow:0 6px 20px #0007; }
+.chapter-content-page.chapter-page-overflowing { height:auto; overflow:visible; }
+.chapter-content-page.chapter-page-overflowing .chapter-page-input { position:relative; inset:auto; height:auto; min-height:calc(297mm - 2px); overflow:visible; }
+.chapter-editor .chapter-page-input { display:block; position:absolute; inset:0; z-index:2; width:100%; height:100%; min-height:0; margin:0; overflow:hidden; border:0; border-radius:1px; background:transparent; color:var(--text); padding:25.4mm; outline:none; font:16px/1.8 "Leelawadee UI","Sarabun","Noto Sans Thai",system-ui,sans-serif; tab-size:4; white-space:pre-wrap; overflow-wrap:break-word; }
+.chapter-editor-footer { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:11px; gap:10px; }
+.chapter-spelling-status { margin:0 0 8px; color:var(--muted); font-size:12px; }
+#add-chapter[hidden] { display:none !important; }
+body.chapter-reading-active { overflow:hidden; }
+.chapter-reading-view { position:fixed; z-index:200; inset:0; display:flex; flex-direction:column; overflow-y:auto; background:var(--bg); color:var(--text); }
+.chapter-reading-view[hidden] { display:none !important; }
+.chapter-reader-toolbar { position:sticky; z-index:1; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px clamp(16px,4vw,48px); border-bottom:1px solid var(--line); background:var(--bg); }
+.chapter-reader-toolbar-label { color:var(--muted); font-size:12px; }
+.chapter-reader-main { width:min(760px,100%); margin:0 auto; padding:clamp(28px,6vh,64px) clamp(20px,5vw,56px) 100px; }
+.chapter-reader-title { margin:0 0 30px; color:var(--text); font-size:clamp(22px,3vw,30px); line-height:1.4; }
+.chapter-reader-content { color:var(--text); font-size:clamp(16px,1.3vw,20px); line-height:2; white-space:pre-wrap; overflow-wrap:anywhere; }
+.spelling-editor-wrap { display:grid; position:relative; isolation:isolate; min-width:0; }
+.chapter-editor .spelling-editor-wrap { display:block; padding:24px 0; border-radius:12px; background:var(--appearance-panel, #252b27); }
+.spelling-editor-highlight { display:none; position:absolute; z-index:1; inset:0; overflow:hidden; margin:0; padding:25.4mm; border:0; border-radius:1px; color:var(--text); white-space:pre-wrap; overflow-wrap:break-word; font:16px/1.8 "Leelawadee UI","Sarabun","Noto Sans Thai",system-ui,sans-serif; tab-size:4; pointer-events:none; box-sizing:border-box; }
+.chapter-editor .chapter-content-pages.has-spelling-highlights .chapter-page-input::selection,
+.chapter-editor .chapter-content-pages.has-rich-formatting .chapter-page-input::selection { background:#a5b88a55; }
+.chapter-page-measure { position:absolute !important; inset:auto !important; top:0; left:-10000px; width:calc(210mm - 2px) !important; height:calc(297mm - 2px) !important; visibility:hidden; pointer-events:none; }
+.spelling-highlight-mark { border-radius:2px; background:#9a69465c; color:inherit; text-decoration:underline wavy #ef9b74; text-underline-offset:3px; }
+.chapter-select-all-mark { background:#a5b88a66; color:inherit; }
+.chapter-spelling-selection { position:fixed; z-index:120; top:8px; left:8px; width:max-content; max-width:min(440px,calc(100vw - 24px)); max-height:min(24vh,180px); overflow:auto; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); box-shadow:0 12px 36px #0009; pointer-events:none; }
+.chapter-spelling-selection[hidden] { display:none !important; }
+.chapter-spelling-selection-heading { margin-bottom:5px; color:var(--accent); font-size:11px; font-weight:650; }
+.chapter-spelling-selection-options { display:grid; gap:4px; }
+.chapter-spelling-selection-option { display:flex; flex-wrap:wrap; gap:4px; }
+.chapter-spelling-selection-option .button { min-height:32px; padding:7px 10px; pointer-events:auto; }
+.spelling-dictionary-list { display:grid; gap:8px; }
+.spelling-dictionary-entry { display:flex; align-items:flex-start; gap:12px; padding:13px; border:1px solid var(--line); border-radius:10px; background:var(--appearance-panel, #222623); }
+.spelling-dictionary-entry-copy { flex:1; min-width:0; }
+.spelling-dictionary-correct { color:var(--accent); font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+.spelling-dictionary-actions { display:flex; flex:none; gap:5px; }
+.spelling-dictionary-empty,.spelling-dictionary-help { color:var(--muted); font-size:12px; line-height:1.7; }
+.spelling-dictionary-help { margin:0 0 14px; }
+.spelling-alert { margin:10px 0 12px; padding:11px 12px; border:1px solid #6c5434; border-radius:9px; background:var(--appearance-panel-soft, #332b20); color:#f0d7a6; font-size:11px; }
+.spelling-alert[hidden] { display:none; }
+
+/* Phrase library */
+.phrase-tools-row { display:grid; grid-template-columns:minmax(190px,.75fr) minmax(320px,1.25fr); align-items:center; gap:12px; margin-bottom:14px; }
+.phrase-category-control { display:grid; grid-template-columns:minmax(0,1fr) 34px; align-items:center; gap:4px; min-width:0; }
+.phrase-category-control select { width:100%; min-width:0; height:40px; border:1px solid #404640; border-radius:8px; background:var(--appearance-panel, #222623); color:var(--text); padding:7px 10px; font:inherit; font-size:12px; }
+.phrase-category-control select:focus { outline:none; border-color:#9eaf82; }
+.phrase-category-control select:disabled { opacity:.6; }
+.phrase-category-action,.phrase-entry-delete { border:0; border-radius:6px; background:transparent; color:var(--muted); padding:6px 8px; }
+.phrase-category-action { display:grid; width:34px; height:34px; place-items:center; }
+.phrase-category-action:hover,.phrase-entry-delete:hover { background:var(--appearance-panel-soft, #3a302e); color:#efaaa1; }
+.phrase-category-action:disabled { opacity:.45; cursor:not-allowed; }
+.phrase-category-rename-icon { display:inline-block; transform:scaleX(-1); }
+.phrase-category-options { position:relative; }
+.phrase-category-options summary { display:grid; width:34px; height:34px; place-items:center; border-radius:6px; color:var(--muted); cursor:pointer; font-size:17px; list-style:none; }
+.phrase-category-options summary::-webkit-details-marker { display:none; }
+.phrase-category-options summary:hover,.phrase-category-options[open] summary { background:var(--appearance-panel-soft, #343a35); color:var(--text); }
+.phrase-category-options-menu { position:absolute; z-index:20; top:calc(100% + 4px); right:0; min-width:116px; padding:4px; border:1px solid #485047; border-radius:8px; background:var(--appearance-panel, #282d29); box-shadow:0 10px 24px #0008; }
+.phrase-category-options-menu button { width:100%; border:0; border-radius:5px; background:transparent; color:var(--text); padding:8px 10px; text-align:left; font-size:12px; }
+.phrase-category-options-menu button[data-delete-phrase-category] { color:#efaaa1; }
+.phrase-category-options-menu button:hover { background:var(--appearance-panel-soft, #3a302e); }
+.phrase-category-options[hidden] { display:none; }
+.phrase-search-wrap { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; min-width:0; margin:0; border:1px solid #404640; border-radius:8px; background:var(--appearance-panel, #222623); color:var(--muted); padding:0 10px; }
+.phrase-search-wrap:focus-within { border-color:#9eaf82; }
+.phrase-search-wrap input { width:100%; min-width:0; height:40px; border:0; outline:0; background:transparent; color:var(--text); font:inherit; font-size:12px; }
+.phrase-search-wrap input::placeholder { color:var(--muted); }
+.phrase-search-status { color:var(--muted); font-size:10px; white-space:nowrap; }
+.phrase-entry-list { display:grid; gap:12px; }
+.phrase-entry-card { min-width:0; padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
+.phrase-entry-heading { display:flex; align-items:center; justify-content:flex-start; gap:8px; margin-bottom:9px; color:var(--muted); font-size:11px; }
+.phrase-entry-heading > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.phrase-entry-heading .phrase-entry-delete { flex:none; margin-left:auto; }
+.phrase-entry-text { display:block; box-sizing:border-box; width:100%; height:40px; min-height:40px; overflow:hidden; resize:none; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--text); outline:none; padding:7px 9px; font:14px/1.4 "Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif; }
+.field textarea.phrase-entry-text { min-height:40px; overflow:hidden; resize:none; }
+.phrase-entry-text:focus { border-color:#667c6e; background:var(--appearance-panel, #222623); }
+.phrase-entry-tags { display:block; box-sizing:border-box; flex:0 1 120px; width:100%; min-width:0; height:27px; margin:0; border:1px solid #393e3a; border-radius:7px; background:var(--appearance-panel, #222623); color:var(--muted); outline:none; padding:3px 7px; font-family:inherit; font-size:10px; line-height:1.4; }
+.phrase-entry-tags:focus { border-color:#667c6e; color:var(--text); }
+.phrase-empty-state { padding:24px; border:1px dashed #495048; border-radius:var(--radius); color:var(--muted); font-size:12px; line-height:1.7; text-align:center; }
+.quick-add-floating { position:fixed; z-index:49; right:94px; bottom:22px; white-space:nowrap; box-shadow:0 8px 24px #0007; }

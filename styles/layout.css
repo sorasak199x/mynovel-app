@@ -1,0 +1,298 @@
+/* Check-in calendar */
+.calendar-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(270px,.9fr); gap:16px; align-items:start; }
+.calendar-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; }
+.calendar-header strong { font-size:14px; }
+.calendar-nav { display:flex; gap:6px; }
+.calendar-nav button { border:1px solid var(--line); background:var(--appearance-panel, #222623); border-radius:7px; padding:5px 9px; color:var(--text); }
+.calendar-nav button:has(.ui-arrow-icon) { display:grid; place-items:center; width:32px; height:32px; padding:0; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.calendar-weekday { color:var(--muted); text-align:center; font-size:10px; padding:5px 0; }
+.calendar-day { min-height:55px; border:1px solid transparent; border-radius:8px; background:var(--appearance-panel, #222623); color:var(--text); position:relative; padding:7px; text-align:left; }
+.calendar-day:hover { border-color:#626c5a; }
+.calendar-day.outside { color:#5f665f; background:transparent; }
+.calendar-day.selected { border-color:var(--accent); background:var(--appearance-panel-soft, #343b32); }
+.calendar-day.today { border-color:#f5f5f5; box-shadow:inset 0 0 0 1px #f5f5f5; }
+.calendar-day.today.selected { border-color:#fff; box-shadow:inset 0 0 0 1px #fff; }
+.calendar-day.has-entry:before { content:""; position:absolute; left:8px; bottom:7px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+.checkin-editor textarea { min-height:180px; }
+.checkin-editor .field { margin-bottom:12px; }
+.checkin-date-label { color:var(--accent); font-size:11px; margin-bottom:14px; }
+.checkin-summary { color:var(--muted); font-size:11px; }
+
+/* Page layouts by viewport */
+@media (min-width: 801px) {
+  .content:has(#chapters.active) { width:100%; max-width:none; padding:20px 28px 28px; }
+  .content:has(#chapters.active) .page-heading { margin-bottom:14px; }
+  .content:has(#chapters.active) .page-heading .eyebrow,
+  .content:has(#chapters.active) .page-heading .subtitle { display:none; }
+  .content:has(#chapters.active) .page-heading h1 { margin:0; }
+  .content:has(#chapters.active) .chapter-layout { grid-template-columns:minmax(185px,220px) minmax(0,1fr); gap:14px; align-items:stretch; }
+  .content:has(#chapters.active) #chapter-editor { display:grid; grid-template-rows:auto auto auto minmax(min-content,1fr) auto auto; min-height:calc(100dvh - 130px); }
+  .content:has(#chapters.active) .chapter-word-layout #chapter-editor[hidden] { display:none !important; }
+  .content:has(#chapters.active) .chapter-word-layout #chapter-editor:not([hidden]) { display:block; min-height:0; }
+  .content:has(#chapters.active) #chapter-editor > .field:has(#chapter-content) { display:flex; flex-direction:column; min-height:0; margin-bottom:12px; }
+  .content:has(#chapters.active) #chapter-editor .spelling-editor-wrap { min-height:0; }
+  .content:has(#chapters.active) #chapter-editor .chapter-content-pages { min-height:0; }
+  .content:has(#chapters.active) #chapter-editor .spelling-editor-highlight { padding:25.4mm; }
+}
+@media (max-width: 800px) {
+  .chapter-layout.chapter-word-layout { grid-template-columns:minmax(0,1fr); }
+  .chapter-layout { grid-template-columns:1fr; }
+  .chapter-sidebar { position:static; }
+  .chapter-word-archive-list { max-height:40vh; }
+  .worldbuilding-page .page-heading { align-items:flex-start; }
+  .worldbuilding-page-heading { align-items:flex-start; }
+  .worldbuilding-page-heading .subtitle { max-width:100%; }
+  .worldbuilding-toolbar { flex-wrap:wrap; }
+  .worldbuilding-layout { grid-template-columns:minmax(0,1fr); }
+  .worldbuilding-index { position:static; padding:12px; border-bottom:1px solid var(--wiki-line); }
+  .worldbuilding-index-heading { padding-bottom:8px; }
+  .worldbuilding-toc { display:grid; max-height:160px; overflow:auto; padding-top:7px; }
+  .worldbuilding-toc-link { width:100%; max-width:100%; padding:6px 8px; }
+  .worldbuilding-toc-section-row { grid-template-columns:minmax(0,1fr) 28px; }
+  .worldbuilding-toc-link.detail { padding-left:22px; }
+  .worldbuilding-toc-link.detail:before { display:none; }
+  .worldbuilding-articles { min-height:70vh; padding:20px 16px 25px; border-left:0; }
+  .worldbuilding-article-heading { gap:8px; }
+  .worldbuilding-article-tools { gap:3px; }
+  .worldbuilding-article-tools .icon-button { padding:5px 6px; font-size:10px; }
+  .chapter-list { display:flex; max-height:none; overflow:auto; padding-bottom:4px; }
+  .chapter-list button { min-width:145px; }
+  .chapter-editor-toolbar { grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; }
+  .chapter-editor-actions { justify-content:flex-start; padding-bottom:0; }
+  .chapter-editor-actions .button { flex:1 1 auto; }
+  .chapter-editor .spelling-editor-wrap { padding:14px 0; }
+  .chapter-editor .spelling-editor-wrap textarea.spelling-editor-input { padding:5.4em 18px; }
+  .chapter-editor .spelling-editor-highlight { padding:5.4em 18px; }
+  .calendar-layout { grid-template-columns:1fr; }
+  .character-record-identity-fields { grid-template-columns:minmax(0,1.15fr) minmax(105px,.8fr) minmax(0,1.25fr); gap:8px; }
+  .first-appearance-select { max-width:none; }
+  .character-custom-row { grid-template-columns:minmax(0,1fr) 38px; align-items:center; gap:8px; }
+  .character-custom-label { grid-column:1; }
+  .character-custom-entry { grid-column:1/-1; grid-row:2; }
+  .character-custom-remove { grid-column:2; grid-row:1; }
+}
+
+/* Dialogs */
+dialog { width:min(440px, calc(100% - 28px)); border:1px solid #4a5149; border-radius:15px; padding:0; background:var(--appearance-panel, #282d29); color:var(--text); box-shadow:0 18px 70px #0009; }
+dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
+.dialog-inner { padding:22px; }
+.dialog-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+.dialog-heading h2 { font-size:16px; margin:0; }
+.close-button { border:0; color:var(--muted); background:transparent; font-size:20px; }
+.dialog-actions { display:flex; justify-content:space-between; margin-top:19px; }
+.dialog-actions-right { display:flex; gap:8px; margin-left:auto; }
+.delete-button { color:#e4a39b; }
+.chapter-word-rename-extension,.chapter-word-rename-error { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+.chapter-word-rename-error { color:#e4a39b; }
+
+/* Compact navigation and mobile workspace */
+@media (max-width: 800px) {
+  .sidebar { width:70px; flex-basis:70px; padding:20px 9px; align-items:center; }
+  .brand { padding:0 0 27px; } .brand-mark { flex:none; }
+  .brand-copy, .workspace-label, .nav-label, .nav-text, .side-bottom { display:none; }
+  .nav { width:100%; } .nav button { justify-content:center; padding:11px 0; }
+  .nav.nested { padding:8px 0 0; margin:8px 0 0; border-left:0; border-top:1px solid #3a403a; }
+  .nav.nested button { padding:9px 0; }
+  .nav-icon { font-size:18px; }
+  .topbar { padding:0 22px; } .content { padding:30px 22px 48px; }
+  .overview-grid { grid-template-columns:1fr; }
+  .worldbuilding-details { padding-left:10px; }
+}
+@media (max-width: 520px) {
+  .topbar { height:58px; padding:0 15px; }
+  .content { padding:25px 15px 40px; }
+  .page-heading { align-items:flex-start; flex-direction:column; }
+  .worldbuilding-page .page-heading { align-items:flex-start; }
+  h1 { font-size:24px; }
+  .two-fields { grid-template-columns:1fr; gap:0; }
+  .timeline-item { grid-template-columns:36px minmax(0,1fr) 108px; gap:10px; }
+  .timeline-marker { width:34px; height:34px; }
+  .timeline-item:not(:last-child):after { left:16px; top:32px; }
+  .timeline-date-fields { grid-column:2; grid-row:1; grid-template-columns:1fr; }
+  .timeline-item-actions { grid-column:3; grid-row:1; flex-direction:row; align-items:flex-start; gap:4px; }
+  .timeline-item-actions .icon-button { flex:1; min-width:0; padding:4px 3px; font-size:10px; }
+  .timeline-card { grid-column:2/4; grid-row:2; }
+  .treatment-episode-heading { grid-template-columns:36px minmax(0,1fr); }
+  .treatment-episode-controls { grid-column:1/-1; justify-self:end; }
+  .card { padding:17px; }
+  .character-toolbar { align-items:flex-start; flex-direction:column; }
+}
+@media (max-width: 420px) {
+  .character-record-identity-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .character-record-name-field { grid-column:1/-1; }
+}
+@media (max-width: 600px) {
+  .app { display:block; min-height:100dvh; }
+  .sidebar {
+    position:sticky; top:0; z-index:45; width:100%; height:auto; max-height:45dvh; overflow-y:auto;
+    flex:none; align-items:stretch; padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+    border-right:0; border-bottom:1px solid #303431; overscroll-behavior:contain;
+  }
+  .brand { width:100%; padding:0 4px 8px; }
+  .brand-copy,.workspace-label,.nav-label,.nav-text,.side-bottom { display:block; }
+  .brand-copy { min-width:0; }
+  .workspace-label { padding:0 4px 5px; }
+  .nav-label { padding:7px 4px 4px; }
+  .nav {
+    display:flex; width:100%; min-width:0; gap:5px; overflow-x:auto; overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch; scrollbar-width:thin; padding:0 0 3px;
+  }
+  .nav button,.nav.nested button {
+    flex:0 0 auto; width:auto; min-height:36px; justify-content:flex-start; gap:7px; padding:7px 9px;
+    white-space:nowrap; font-size:11px;
+  }
+  .nav-icon { width:16px; flex:none; font-size:14px; }
+  .nav.nested {
+    width:100%; min-width:0; gap:4px; padding:5px 0 3px; margin:4px 0 0;
+    border:0; border-top:1px solid #3a403a;
+  }
+  .nav.nested .nav-icon { font-size:13px; }
+  .side-bottom { margin-top:0; }
+  .writing-tip { display:none; }
+  .account { padding:7px 4px 0; gap:8px; font-size:11px; }
+  .account .avatar { width:25px; height:25px; }
+  .account-signout { min-height:32px; padding:5px 4px; }
+  .main { width:100%; }
+  .topbar { min-width:0; gap:8px; padding:0 12px; }
+  .crumb { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .save-state { flex:none; font-size:10px; }
+  .content { width:100%; min-width:0; padding:20px 12px calc(34px + env(safe-area-inset-bottom)); }
+  .page-heading,.heading-actions,.map-actions,.character-toolbar,.worldbuilding-toolbar { min-width:0; width:100%; }
+  .heading-actions .button { flex:1 1 auto; }
+  .overview-grid,.calendar-layout,.chapter-layout,.map-workspace { grid-template-columns:minmax(0,1fr); }
+  .phrase-tools-row { grid-template-columns:minmax(0,1fr); }
+  .card { min-width:0; }
+  .two-fields { grid-template-columns:minmax(0,1fr); gap:0; }
+  .field input,.field textarea,.field select,.custom-select-trigger,.assistant-compose textarea { font-size:16px; }
+  .chapter-editor .spelling-editor-wrap textarea.spelling-editor-input,.spelling-editor-highlight { font-size:16px; }
+  .worldbuilding-toolbar { flex-wrap:wrap; }
+  .worldbuilding-search-wrap { flex:1 1 190px; min-width:0; }
+  .worldbuilding-search { width:100%; }
+  .map-toolbar,.map-editor-toolbar,.character-toolbar,.map-actions { max-width:100%; }
+  .map-sidebar { grid-template-columns:minmax(0,1fr); }
+  .map-canvas-wrap { min-height:260px; }
+  .board { height:62dvh; min-height:430px; max-height:720px; }
+  .checklist-row { grid-template-columns:20px minmax(0,1fr) auto 28px; gap:6px; padding:8px 7px; }
+  .checklist-title { overflow-wrap:anywhere; }
+  .meter-caption { gap:8px; }
+  .calendar-grid { gap:3px; }
+  .calendar-day { min-height:44px; padding:4px; font-size:11px; }
+  .chapter-sidebar { min-width:0; }
+  .chapter-word-layout #chapter-editor { min-width:0; }
+  .chapter-editor-actions .button { min-width:0; padding:8px 9px; font-size:11px; }
+  .chapter-word-archive-list { max-height:30dvh; padding-right:0; -webkit-overflow-scrolling:touch; }
+  .chapter-word-archive-form .button,.chapter-word-archive #chapter-word-migrate-local { min-height:44px; }
+  .chapter-word-file-open { min-height:44px; padding:6px; font-size:12px; }
+  .chapter-word-file-actions .button { min-height:44px; padding:7px 8px; font-size:11px; white-space:normal; }
+  .chapter-word-preview { min-height:0; gap:8px; }
+  .chapter-word-preview-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .chapter-word-preview-controls .button { min-height:44px; padding:7px 6px; font-size:11px; white-space:normal; }
+  .chapter-word-preview-stage { overflow:visible; padding:4px 0 14px; }
+  .chapter-word-preview-stage .chapter-word-preview-pages,
+  .chapter-word-reader-content .chapter-word-preview-pages { width:100%; min-width:0; }
+  .chapter-word-preview-stage .chapter-word-preview-page,
+  .chapter-word-reader-content .chapter-word-preview-page {
+    width:100% !important; height:auto !important; min-height:0; margin:0 0 12px; padding:16px !important;
+    overflow-wrap:anywhere; font-size:16px; line-height:1.65;
+  }
+  .chapter-word-reader-toolbar { flex-wrap:wrap; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .chapter-word-reader-toolbar strong { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; }
+  .chapter-word-reader-toolbar .button { min-height:44px; }
+  .chapter-word-reader-content { overflow-x:hidden; padding:12px; }
+  .chapter-editor-actions .button { min-height:44px; }
+  .chapter-format-controls { flex-wrap:wrap; }
+  .chapter-format-font-control { flex:1 1 145px; width:auto; min-width:130px; max-width:none; }
+  .chapter-format-size-control { flex:0 0 76px; width:76px; }
+  .chapter-format-toolbar select,.chapter-format-controls .custom-select-trigger { min-height:44px; }
+  .chapter-format-button { min-width:44px; min-height:44px; }
+  .chapter-format-status { justify-self:start; width:100%; text-align:left; }
+  .chapter-content-viewport { overflow:visible; }
+  .chapter-content-pages { grid-template-columns:minmax(0,1fr); width:100%; min-width:0; gap:12px; }
+  .chapter-content-page { width:100%; height:auto; min-height:0; margin:0; overflow:visible; }
+  .chapter-editor .chapter-page-input {
+    position:relative; inset:auto; width:100%; height:auto; min-height:180px; overflow:visible;
+    padding:18px; font-size:16px; box-sizing:border-box;
+  }
+  .chapter-content-page.chapter-page-overflowing .chapter-page-input { min-height:180px; }
+  .chapter-editor .spelling-editor-highlight { padding:18px; }
+  .chapter-editor-footer { flex-wrap:wrap; align-items:flex-start; }
+  .chapter-editor-footer .button { min-height:44px; }
+  .timeline-toolbar { align-items:flex-start; flex-direction:column; }
+  .timeline-tools { width:100%; }
+  .timeline-select,.timeline-name-input,.custom-select-timeline-select { min-width:0; max-width:100%; }
+  .assistant-messages { padding:12px; }
+  .assistant-chat-toolbar { grid-template-columns:minmax(0,1fr) auto auto; gap:5px; padding:7px; }
+  .assistant-chat-toolbar .button { padding:6px 7px; font-size:10px; }
+  .assistant-compose { grid-template-columns:minmax(0,1fr) auto; gap:6px; padding:8px; }
+  .assistant-compose textarea { min-width:0; padding:9px; }
+  .assistant-compose button { padding:8px 10px; }
+  .assistant-widget { right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .quick-add-floating { right:80px; bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .assistant-panel {
+    inset:0; width:auto; height:auto; max-height:none; box-sizing:border-box;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border-radius:0;
+  }
+  .assistant-panel-header { padding:8px 12px; }
+  .assistant-panel-actions button,.assistant-panel-back { min-width:44px; width:44px; height:44px; }
+  .assistant-panel-new-chat { min-width:44px; width:44px; height:44px; }
+  .assistant-panel .assistant-widget-composer { padding:8px 10px; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .assistant-panel .assistant-model-row { flex-wrap:nowrap; gap:6px; }
+  .assistant-panel .assistant-model-select { height:40px; font-size:12px; }
+  .assistant-panel .assistant-compose { grid-template-columns:minmax(0,1fr) 44px; }
+  .assistant-panel .assistant-compose textarea { min-height:44px; font-size:16px; }
+  .assistant-panel .assistant-compose button { width:44px; height:44px; }
+  .assistant-panel .assistant-composer-note { font-size:9px; }
+  .assistant-panel .assistant-stop-button { min-height:36px; }
+  dialog { max-height:calc(100dvh - 24px); overflow:auto; }
+  .dialog-inner { padding:18px; }
+  .dialog-actions { flex-wrap:wrap; gap:10px; }
+  .dialog-actions-right { flex-wrap:wrap; }
+}
+
+/* Atlas dialog */
+#maps .page-heading {border-bottom:1px solid #616047;padding-bottom:16px}
+#maps .map-editor,#maps .map-side-card {border-color:#54543f}
+#maps .map-editor-toolbar {background:var(--appearance-panel, #242e29)}
+#maps .map-symbol-choice-icon {display:grid;place-items:center;width:40px;height:40px;background:var(--appearance-panel-soft, #30423b);border-radius:8px}
+#maps .atlas-caption {font:bold 14px system-ui;fill:#fff3ce;stroke:#24322d;stroke-width:3;paint-order:stroke}
+.atlas-encounter {display:grid;gap:8px;border:1px solid #655940;border-radius:8px;margin:8px 0;padding:12px}
+#atlas-dialog {width:min(620px,92vw);color:#eee7d3;background:#202c27;padding:24px;border:1px solid #796a49;border-radius:16px}
+#atlas-dialog::backdrop {background:#101813cc}
+.atlas-options {display:grid;gap:10px;margin:16px 0}
+.atlas-options button {display:grid;gap:4px;text-align:left;border:1px solid #726b51;padding:16px;color:#fff6df;background:#34443c;border-radius:9px}
+#atlas-dialog[open] .atlas-options button:not(:last-child) {background:linear-gradient(95deg,#12251ff5,#12251f85),url("../assets/workspace/backgrounds/atlas-continent.svg") center 42%/cover}
+#atlas-dialog[open] .atlas-options button:nth-child(2) {background-position:center 75%}
+.atlas-options button:hover,.atlas-options button:focus-visible {outline:2px solid #ddbc78}
+.atlas-options strong {font-size:19px}
+
+/* Theme overrides and appearance settings */
+:root[data-theme] :is(.auth-card,dialog,.assistant-history-sidebar,.writing-tip,.custom-select-menu) {background-color:var(--panel);border-color:var(--line)}
+:root[data-theme] :is(.field input,.field select,.custom-select-trigger,.field textarea,.button,.account-drive-connect,.assistant-compose textarea) {background-color:var(--panel-soft);color:var(--text);border-color:var(--line)}
+:root[data-theme] .chapter-editor .chapter-page-input {background-color:transparent}
+:root[data-theme] :is(.button.primary,.google-signin) {background:var(--accent);color:var(--accent-ink)}
+:root[data-theme] .nav button:is(:hover,.active) {background:var(--panel-soft);color:var(--accent)}
+:root[data-theme] :is(.sidebar,.topbar) {border-color:var(--line)}
+#appearance-dialog {padding:22px;background:var(--panel);border-color:var(--line)}
+#appearance-dialog h2 {margin:0 0 12px}
+#appearance-dialog fieldset {margin:0 0 16px;padding:0;border:0}
+#appearance-dialog legend {margin-bottom:8px;color:var(--muted)}
+.theme-option {display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.theme-option:has(:checked) {border-color:var(--accent)}
+.theme-option input {accent-color:var(--accent)}
+.theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
+
+/* Embedded cartographer */
+.app:has(#maps.active) .main {height:100dvh;display:flex;flex-direction:column}
+.app:has(#maps.active) .topbar {flex:none}
+.app:has(#maps.active) .content {flex:1;min-height:0;display:flex;flex-direction:column;padding-block:12px}
+#maps.active {position:relative;display:flex;flex:1;min-height:0}
+#cartographer-frame {display:block;flex:1;width:100%;min-width:0;height:100%;border:0}
+#cartographer-frame[data-opening] {visibility:hidden}
+#map-opening {position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+#map-opening[hidden] {display:none}
+@media(max-width:600px){
+  .app:has(#maps.active){display:flex;height:100dvh;flex-direction:column}
+  .app:has(#maps.active) .sidebar{flex:none}
+  .app:has(#maps.active) .main{height:auto;min-height:0}
+}
