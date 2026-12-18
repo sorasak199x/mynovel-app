@@ -32,6 +32,24 @@ const database = {
 export const ref = (db, p) => p,
   child = (p, k) => p + "/" + k;
 export const getDatabase = () => database;
+window.captureLocalSave = async () => {
+  const { libraryStore } = await import("/current/scripts/app/session.js");
+  const { flushLocalWorkspaceChanges } = await import("/current/scripts/data/save.js");
+  const { readLocalProjectSection } = await import("/current/scripts/data/indexed-db.js");
+  if (!await flushLocalWorkspaceChanges()) throw Error("Local draft missing");
+  const saved = await readLocalProjectSection("v3-draft", libraryStore.tabKey, libraryStore.uid);
+  return { draft: JSON.stringify(saved.value), pending: JSON.stringify([...libraryStore.pending]) };
+};
+// Use the same project ID in each account to catch accidental ownership by ID alone.
+window.switchTestAccount = email => {
+  const uid = crypto.randomUUID();
+  const copy = structuredClone(database.users[user.uid].workspaceV3);
+  for (const key of Object.values(copy.catalog.assistantChats)) delete copy.records[key];
+  copy.catalog.assistantChats = {};
+  database.users[uid] = { workspaceV3: copy };
+  authCallback({ ...user, uid, email });
+  return database.users[uid];
+};
 const read = p => p.split("/").reduce((v, k) => v?.[k], database);
 const snap = v => ({ val: () => structuredClone(v ?? null), exists: () => v != null, child: k => snap(v?.[k]) });
 export const get = async p => snap(read(p));

@@ -214,6 +214,40 @@ async function run() {
   check($(".chapter-word-preview-pages").isContentEditable, "Word edit mode");
   click("#chapter-word-preview-cancel");
   log("OK Word upload to temporary IndexedDB, preview, edit and cancel");
+  await until("cancel Word preview", () => !$(".chapter-word-preview-pages")?.isContentEditable);
+  click("#chapter-word-preview-edit");
+  const editWord = text => {
+    const run = $(".chapter-word-edit-run");
+    const options = { bubbles: true, inputType: "insertText", data: text };
+    run.dispatchEvent(new w.InputEvent("beforeinput", options));
+    run.textContent = text;
+    run.dispatchEvent(new w.InputEvent("input", options));
+  };
+  editWord("บททดสอบ A");
+  click("#chapter-word-preview-save");
+  // Type again before the DOCX and IndexedDB promises settle.
+  editWord("บททดสอบ AB");
+  check($("#chapter-word-preview-save").disabled, "no duplicate Word save");
+  await until("second Word edit ready to save", () => !$("#chapter-word-preview-save").disabled);
+  check($(".chapter-word-edit-run").textContent === "บททดสอบ AB", "later typing retained");
+  const shortcut = key => $(".chapter-word-edit-run").dispatchEvent(
+    new w.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ctrlKey: true, key })
+  );
+  shortcut("z");
+  check($(".chapter-word-edit-run").textContent === "บททดสอบ A", "undo only the text typed after save");
+  shortcut("y");
+  check($(".chapter-word-edit-run").textContent === "บททดสอบ AB", "redo latest edits");
+  click("#chapter-word-preview-save");
+  await until("latest Word save", () => !$(".chapter-word-preview-pages").isContentEditable);
+  check($(".chapter-word-preview-pages").textContent.includes("บททดสอบ AB"), "second Word save");
+  await until("rename available", () => $("[data-rename-chapter-word-file]"));
+  click("[data-rename-chapter-word-file]");
+  await until("rename Word", () => $("#chapter-word-rename-dialog").open);
+  input("#chapter-word-rename-input", "ต้นฉบับ");
+  submit("#chapter-word-rename-form");
+  await until("renamed local Word file", () => $("[data-open-chapter-word-file]")?.textContent === "ต้นฉบับ.docx");
+  check($(".chapter-word-file-meta").textContent.includes("อยู่ในเครื่องนี้"), "file still pending");
+  log("OK typing during Word save, undo, redo, save again and rename while offline");
   await page("maps");
   await until(
     "map editor",
@@ -231,9 +265,16 @@ async function run() {
   click("#library-link");
   await active("library");
   check(count("[data-open-novel]") === 1, "one library item");
+  await until("check-ins loaded", () => !$("#checkin-notes").disabled);
   click("[data-open-novel]");
   await active("overview");
   check($("#tagline").value === "คำโปรยจำลอง", "rehydrated overview");
+  click("#library-link");
+  await active("library");
+  await until("check-ins loaded again", () => !$("#checkin-notes").disabled);
+  input("#checkin-notes", "ตรวจร่างหลังกลับคลัง");
+  const notesSaved = () => $("#checkin-save-status").textContent === "บันทึกในเครื่องแล้ว";
+  await until("local check-in", notesSaved);
   log("OK repeated navigation, one change per action, return to library and reopen");
   click("#signout-button");
   await until("sign out", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
@@ -248,12 +289,23 @@ async function run() {
   click("[data-open-novel]");
   await active("overview");
   check($("#tagline").value === "คำโปรยจำลอง", "cloud overview");
+  click("#library-link");
+  await active("library");
+  await until("restored check-in", () => $("#checkin-notes").value === "ตรวจร่างหลังกลับคลัง" && !$("#checkin-notes").disabled);
+  click("#clear-checkin");
+  click("#accept-delete-confirm");
+  await until("local check-in deletion", notesSaved);
+  click("[data-open-novel]");
+  await active("overview");
   await page("treatment");
   check(count(".treatment-episode") === 2, "cloud treatment");
   await page("character-info");
   check($('[data-character-field="name"]').value === "วายุ", "cloud character");
   await page("chapters");
   await until("Word local cache", () => $("[data-open-chapter-word-file]"));
+  check($("[data-open-chapter-word-file]").textContent === "ต้นฉบับ.docx", "local name persisted");
+  click("[data-open-chapter-word-file]");
+  await until("reopen edited DOCX", () => $(".chapter-word-preview-pages")?.textContent.includes("บททดสอบ AB"));
   log("OK sign out, commit to simulated database, return and read persisted data");
   await page("assistant");
   const latest = () =>
@@ -284,6 +336,9 @@ async function run() {
       count("[data-open-novel]") === 1 &&
       $("#novel-grid").getAttribute("aria-busy") === "false"
   );
+  await until("restored calendar", () => !$("#checkin-notes").disabled);
+  check($("#checkin-notes").value === "", "check-in deletion persisted");
+  log("OK check-ins survive release, rehydrate, sign-out, reopen and deletion");
   click("[data-open-novel]");
   await active("overview");
   click("#assistant-launcher");
@@ -301,6 +356,58 @@ async function run() {
   check(window.posts >= before + 7, "summary includes multiple requests");
   check(!$("#assistant-page-messages").textContent.includes("หมายเหตุส่วน"), "no intermediate notes in transcript");
   log("OK large timeline split into parts with a single synthesized reply");
+  await page("timeline");
+  input('.timeline-item [data-event-key="details"]', "เดินทาง");
+  await page("assistant");
+  const switchAccount = async email => {
+    const db = w.switchTestAccount(email);
+    await until("new account", () =>
+      $("#account-name").textContent === email && $("#novel-grid").getAttribute("aria-busy") === "false"
+    );
+    for (const selector of ["#assistant-page-input", "#assistant-widget-input", "#assistant-chat-search"]) {
+      check(!$(selector).value, "cleared " + selector);
+    }
+    check(!$(".assistant-message") && !$("#chapter-editor").textContent, "old conversation and editor cleared");
+    click("[data-open-novel]");
+    await active("overview");
+    await page("chapters");
+    await until("account-specific Word archive", () => $("#chapter-word-archive-list").textContent.includes("ยังไม่มีไฟล์"));
+    check(!count("[data-open-chapter-word-file]"), "same novel ID does not expose previous owner's Word file");
+    await page("assistant");
+    check(idle() && !$(".assistant-message"), "new account can chat without old history");
+    return db;
+  };
+  sendMessage("late A");
+  await until("pending answer A", () => w.heldReplies?.["late A"]);
+  input("#assistant-widget-input", "unsent A");
+  input("#assistant-chat-search", "query A");
+  const accountB = await switchAccount("b@example.invalid");
+  sendMessage("hold B");
+  await until("pending answer B", () => w.heldReplies?.["hold B"]);
+  w.heldReplies["late A"]();
+  await delay(75);
+  check(!idle() && !$("#assistant").textContent.includes("late A"), "late A cannot unlock or write B");
+  w.heldReplies["hold B"]();
+  await until("new answer B", () => idle() && latest()?.textContent === "answer hold B");
+  const savedB = await w.captureLocalSave();
+  for (const text of [savedB.draft, savedB.pending]) {
+    check(text.includes("answer hold B") && !text.includes("late A"), "only B in local draft and upload queue");
+  }
+  sendMessage("ทดสอบหยุด");
+  await until("account B streaming", () => latest()?.textContent === "ตัวเอกออกเดินทาง");
+  const accountC = await switchAccount("c@example.invalid");
+  sendMessage("hello C");
+  await until("new answer C", () => idle() && latest()?.textContent === "คำตอบจำลอง");
+  const savedC = await w.captureLocalSave();
+  for (const text of [savedC.draft, savedC.pending]) {
+    check(text.includes("hello C") && !/late A|hold B|ทดสอบหยุด|ตัวเอกออกเดินทาง/.test(text), "only C in draft and queue");
+  }
+  click("#signout-button");
+  await until("flush C", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
+  check(!JSON.stringify(accountB).includes("late A"), "no old reply in B");
+  const written = JSON.stringify(accountC);
+  check(written.includes("hello C") && !/late A|hold B|ทดสอบหยุด|ตัวเอกออกเดินทาง/.test(written), "only C persisted");
+  log("OK account switches before and during a stream isolate replies, drafts, controls and cloud writes");
   await delay(300);
   if (!failures.length) log("PASS · no runtime errors");
 }

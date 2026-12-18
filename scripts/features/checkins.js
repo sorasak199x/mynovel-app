@@ -4,35 +4,52 @@ import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML, localDateKey } from "../ui/dom.js";
 
 let checkinProjectId = workspace.projects[0]?.id || null;
+// Deduplicate in-flight reads only. The project in the store owns the loaded
+// section and may be replaced (with the same ID) by release() or apply().
 export const checkinProjectCache = new Map();
-const checkinProjectLoads = new Map();
+const checkinSaves = new WeakMap();
 let selectedCheckinDate = localDateKey(new Date());
 let calendarMonth = new Date();
 
 calendarMonth.setDate(1);
 
 function currentCheckinProject() {
-  const summary =
-    workspace.projects.find(project => project.id === checkinProjectId) || workspace.projects[0] || null;
-  if (!summary) return null;
-  const cached = checkinProjectCache.get(summary.id);
-  return {
-    ...summary,
-    ...(cached || {}),
-    checkins: cached?.checkins || summary.checkins || {},
-    chapters: summary.chapterIndex || cached?.chapters || [],
-  };
+  return workspace.projects.find(project => project.id === checkinProjectId) || workspace.projects[0] || null;
 }
 
-async function loadCheckinProject(projectId) {
-  const project = workspace.projects.find(item => item.id === projectId);
-  if (!project) return null;
+function checkinsReady(project) {
+  if (!project || (libraryStore && !libraryStore.current())) return false;
+  const row = libraryStore?.rows.get(project);
+  return !row || row.loaded.has("checkins");
+}
+
+// A release can also happen before the local write completes. Carry the
+// status across it only for the same account, project, date and edit.
+function checkinSave(project, date) {
+  if (!project) return;
+  const pending = checkinSaves.get(libraryStore || project)?.get(`${project.id}/${date}`);
+  if (pending && pending.updatedAt === project.checkins?.[date]?.updatedAt) return pending;
+}
+
+async function loadCheckinProject(project) {
   const store = libraryStore;
-  if (store) await store.hydrate(project, ["checkins"]);
-  if (store && (!store.current() || !workspace.projects.includes(project))) return null;
-  const state = { checkins: project.checkins || {}, chapters: project.chapterIndex || project.chapters || [] };
-  checkinProjectCache.set(projectId, state);
-  return { ...project, ...state };
+  const pending = checkinProjectCache.get(project.id);
+  if (!store?.current() || (pending?.project === project && pending.store === store)) return;
+  const request = { project, store };
+  checkinProjectCache.set(project.id, request);
+  const current = () =>
+    store.current() && checkinProjectCache.get(project.id) === request && currentCheckinProject() === project;
+  try {
+    await store.hydrate(project, ["checkins"]);
+    if (current() && checkinsReady(project)) renderCheckins();
+  } catch (error) {
+    if (current()) {
+      console.error("Could not load check-in data:", error);
+      $("#checkin-save-status").textContent = `โหลดบันทึกไม่สำเร็จ: ${error.message || "กรุณาลองใหม่"}`;
+    }
+  } finally {
+    if (checkinProjectCache.get(project.id) === request) checkinProjectCache.delete(project.id);
+  }
 }
 
 const weekdayLabels = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
@@ -81,60 +98,71 @@ export function renderCheckins() {
     : `<option value="">ยังไม่มีนิยาย</option>`;
   $("#checkin-project").value = project?.id || "";
   $("#checkin-project").disabled = !project;
-  if (project && !checkinProjectCache.has(project.id)) {
-    $("#checkin-save-status").textContent = "กำลังโหลดบันทึกความคืบหน้า…";
-    ["checkin-chapter", "checkin-words", "checkin-mood", "checkin-notes", "clear-checkin"].forEach(id => {
-      $(`#${id}`).disabled = true;
-    });
-    if (!checkinProjectLoads.has(project.id)) {
-      const projectId = project.id;
-      const load = loadCheckinProject(projectId)
-        .then(() => {
-          if (checkinProjectId === projectId || (!checkinProjectId && workspace.projects[0]?.id === projectId))
-            renderCheckins();
-        })
-        .catch(error => {
-          console.error("Could not load check-in data:", error);
-          if (checkinProjectId === projectId)
-            $("#checkin-save-status").textContent = `โหลดบันทึกไม่สำเร็จ: ${error.message || "กรุณาลองใหม่"}`;
-        })
-        .finally(() => checkinProjectLoads.delete(projectId));
-      checkinProjectLoads.set(projectId, load);
-    }
-    return;
-  }
-  const entry = project?.checkins?.[selectedCheckinDate] || {};
+  const ready = checkinsReady(project);
+  const entry = (ready && project.checkins?.[selectedCheckinDate]) || {};
   $("#checkin-date-label").textContent = new Date(`${selectedCheckinDate}T12:00:00`).toLocaleDateString("th-TH", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+  const chapters = project?.chapterIndex || project?.chapters || [];
   $("#checkin-chapter").innerHTML =
-    `<option value="">ยังไม่ระบุ</option>${(project?.chapters || []).map((chapter, index) => `<option value="${escapeHTML(chapter.id)}">${escapeHTML(chapter.title || `ตอนที่ ${index + 1}`)}</option>`).join("")}`;
+    `<option value="">ยังไม่ระบุ</option>${chapters.map((chapter, index) => `<option value="${escapeHTML(chapter.id)}">${escapeHTML(chapter.title || `ตอนที่ ${index + 1}`)}</option>`).join("")}`;
   $("#checkin-chapter").value = entry.chapterId || "";
   $("#checkin-words").value = entry.words ?? "";
   $("#checkin-mood").value = entry.mood || "";
   $("#checkin-notes").value = entry.notes || "";
-  $("#checkin-save-status").textContent = entry.updatedAt
-    ? `บันทึกล่าสุด ${new Date(entry.updatedAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`
-    : "ยังไม่มีบันทึกของวันนี้";
   ["checkin-chapter", "checkin-words", "checkin-mood", "checkin-notes", "clear-checkin"].forEach(id => {
-    $(`#${id}`).disabled = !project;
+    $(`#${id}`).disabled = !ready;
   });
+  if (project && !ready) {
+    $("#checkin-save-status").textContent = "กำลังโหลดบันทึกความคืบหน้า…";
+    void loadCheckinProject(project);
+    return;
+  }
+  $("#checkin-save-status").textContent =
+    checkinSave(project, selectedCheckinDate)?.message ||
+    (entry.updatedAt
+      ? `บันทึกล่าสุด ${new Date(entry.updatedAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`
+      : "ยังไม่มีบันทึกของวันนี้");
+}
+
+async function saveCheckins(project, date) {
+  const scope = libraryStore || project;
+  if (!checkinSaves.has(scope)) checkinSaves.set(scope, new Map());
+  const saves = checkinSaves.get(scope);
+  const key = `${project.id}/${date}`;
+  const pending = { message: "กำลังบันทึกในเครื่อง…", updatedAt: project.checkins[date]?.updatedAt };
+  saves.set(key, pending);
+  $("#checkin-save-status").textContent = pending.message;
+  let saved = false;
+  try {
+    saved = await persistProjectSectionChange(project.id, "checkins", { checkins: project.checkins });
+  } catch (error) {
+    console.error("Could not save check-in data:", error);
+  }
+  if (saves.get(key) !== pending) return;
+  pending.message = saved ? "บันทึกในเครื่องแล้ว" : "บันทึกในเครื่องไม่สำเร็จ กรุณาลองใหม่";
+  const current = currentCheckinProject();
+  if (selectedCheckinDate === date && checkinsReady(current) && checkinSave(current, date) === pending)
+    $("#checkin-save-status").textContent = pending.message;
+  if (saved) saves.delete(key);
 }
 
 function updateCheckin(field, value) {
   const project = currentCheckinProject();
-  if (!project) return;
-  const entry = project.checkins[selectedCheckinDate] || { chapterId: "", words: "", mood: "", notes: "" };
-  entry[field] = value;
-  entry.updatedAt = new Date().toISOString();
+  if (!checkinsReady(project)) return;
+  project.checkins ||= {};
+  const entry = {
+    ...(project.checkins[selectedCheckinDate] || { chapterId: "", words: "", mood: "", notes: "" }),
+    [field]: value,
+    updatedAt: new Date().toISOString(),
+  };
   project.checkins[selectedCheckinDate] = entry;
-  $("#checkin-save-status").textContent = "บันทึกแล้ว";
   const day = $("#calendar-grid").querySelector(`[data-calendar-date="${selectedCheckinDate}"]`);
   day?.classList.toggle("has-entry", Boolean(entry.notes || entry.words || entry.mood || entry.chapterId));
-  persistProjectSectionChange(project.id, "checkins", { checkins: project.checkins });
+  void saveCheckins(project, selectedCheckinDate);
 }
 
 $("#checkin-project").addEventListener("change", event => {
@@ -176,13 +204,17 @@ $("#checkin-notes").addEventListener("input", event => updateCheckin("notes", ev
 
 $("#clear-checkin").addEventListener("click", () => {
   const project = currentCheckinProject();
-  if (!project || !project.checkins[selectedCheckinDate]) return;
+  const date = selectedCheckinDate;
+  const entry = project?.checkins?.[date];
+  if (!checkinsReady(project) || !entry) return;
   requestDeleteConfirmation(
-    `ลบบันทึกความคืบหน้าของวันที่ ${selectedCheckinDate} ในนิยาย “${project.title || "นิยายไม่มีชื่อ"}” หรือไม่?`,
+    `ลบบันทึกความคืบหน้าของวันที่ ${date} ในนิยาย “${project.title || "นิยายไม่มีชื่อ"}” หรือไม่?`,
     () => {
-      delete project.checkins[selectedCheckinDate];
+      if (currentCheckinProject() !== project || date !== selectedCheckinDate || project.checkins?.[date] !== entry)
+        return;
+      delete project.checkins[date];
       renderCheckins();
-      persistProjectSectionChange(project.id, "checkins", { checkins: project.checkins });
+      void saveCheckins(project, date);
     },
     "ลบบันทึกเช็คอิน?",
     "ลบบันทึก"

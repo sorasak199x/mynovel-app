@@ -44,6 +44,12 @@ function closeDeleteConfirmation() {
   if (deleteConfirmDialog.open) deleteConfirmDialog.close();
 }
 
+export function clearAccountConfirmations() {
+  closeDeleteConfirmation();
+  closeChapterWordDiscardConfirmation();
+  $("#delete-confirm-message").textContent = "";
+}
+
 $("#close-delete-confirm").addEventListener("click", closeDeleteConfirmation);
 
 $("#cancel-delete-confirm").addEventListener("click", closeDeleteConfirmation);
