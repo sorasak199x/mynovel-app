@@ -32,6 +32,15 @@ const database = {
 export const ref = (db, p) => p,
   child = (p, k) => p + "/" + k;
 export const getDatabase = () => database;
+window.waitForWordLayout = async () => {
+  const { wordSession } = await import("/current/scripts/features/word/session.js");
+  const { chapterWordLayoutPending } = await import("/current/scripts/features/word/pagination.js");
+  const start = performance.now();
+  while (chapterWordLayoutPending(wordSession.state)) {
+    if (performance.now() - start > 30000) throw Error("Word layout did not settle");
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+};
 window.captureLocalSave = async () => {
   const { libraryStore } = await import("/current/scripts/app/session.js");
   const { flushLocalWorkspaceChanges } = await import("/current/scripts/data/save.js");

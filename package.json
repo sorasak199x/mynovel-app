@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/scalable-library.cjs tests/*.test.mjs",
+    "test:soak": "node --expose-gc --test tests/session-soak.mjs",
     "test:browser": "node tests/browser/server.cjs"
   }
 }

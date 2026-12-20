@@ -1,9 +1,11 @@
 import { data } from "../app/session.js";
 import { parsePhraseTags } from "../data/models.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
 import { refreshCustomSelect } from "../ui/selects.js";
+
+const save = sectionSaver("phrases");
 
 let activePhraseCategoryId = null;
 let phraseSearchCacheQuery = null;

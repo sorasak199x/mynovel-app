@@ -1,12 +1,14 @@
-import { authGeneration, data } from "../../app/session.js";
+import { authGeneration, authenticatedUser, data } from "../../app/session.js";
 import { legacyChapterWriterEnabled } from "../../data/schema.js";
 import {
   MAX_CHAPTER_WORD_FILE_SIZE,
   createChapterWordArchiveId,
   deleteChapterWordArchiveFile,
   formatChapterWordFileSize,
+  legacyWordFileCount,
   listChapterWordArchiveFiles,
   loadChapterWordArchiveFile,
+  recoverLegacyWordFiles,
   saveChapterWordArchiveFile,
 } from "./archive.js";
 import { chapterWordDriveReady, chapterWordDriveSetupMessage, updateChapterWordDriveButton } from "./drive.js";
@@ -59,6 +61,17 @@ export function cancelChapterScan() {
 let chapterWordRenameFileId = null;
 let chapterWordRenameNovelId = null;
 let chapterWordRenameExtension = "";
+let renameSource = null;
+const conflictNotice = name =>
+  `ไฟล์บนคลาวด์หรืออีกหน้าต่างมีการเปลี่ยนแปลง เก็บ “${name}” แยกในเครื่องแล้ว เปิดไฟล์เดิมเพื่อเปรียบเทียบ หรือซิงก์สำเนาเป็นไฟล์ใหม่`;
+
+function showSavedWordFile(file) {
+  $("#chapter-word-preview-title").textContent = file.name;
+  const readerTitle = $("#chapter-editor .chapter-word-reader-toolbar strong");
+  if (readerTitle) readerTitle.textContent = file.name;
+  const download = $("#chapter-editor [data-download-chapter-word-file]");
+  if (download) download.dataset.downloadChapterWordFile = file.id;
+}
 
 function chapterWordOpenReader() {
   const state = wordSession.state;
@@ -101,37 +114,39 @@ async function saveChapterWordPreviewEdits() {
     const xmlBytes = new TextEncoder().encode(new XMLSerializer().serializeToString(state.xml));
     const blob = await chapterWordCreateEditedDocx(state.entries, xmlBytes);
     if (!save.isCurrent()) return;
-    const rendered = await chapterWordRenderDocx(blob);
+    const rendered = await chapterWordRenderDocx(blob, save.isCurrent);
     if (!save.isCurrent()) return;
     const record = {
-      id: file.id,
-      novelId: file.novelId,
-      category: file.category,
-      name: file.name,
+      ...file,
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       size: blob.size,
       createdAt: file.createdAt,
       blob,
     };
-    const syncResult = await saveChapterWordArchiveFile(record);
+    const syncResult = await saveChapterWordArchiveFile(record, { editor: true });
     if (!save.isCurrent()) return;
-    const savedFile = {
-      ...record,
-      cloudSynced: syncResult.cloudSynced,
-      cloudPendingSync: !syncResult.cloudSynced || Boolean(syncResult.cacheWarning),
-    };
+    const savedFile = syncResult.file;
     if (save.apply(savedFile, rendered)) {
       $("#chapter-word-preview-stage")?.replaceChildren(rendered.page);
       chapterWordSetPreviewEditing(state, false);
     }
+    showSavedWordFile(savedFile);
     if (status) {
       status.textContent = syncResult.cloudSynced
         ? `บันทึกและซิงก์ไฟล์ไปยัง Google Drive แล้ว${syncResult.cacheWarning ? " แต่บันทึกสถานะสำเนาในเครื่องไม่สำเร็จ" : ""}`
         : "บันทึกไฟล์ในเบราว์เซอร์นี้แล้ว · ไฟล์ยังไม่ซิงก์ข้ามอุปกรณ์";
+      if (syncResult.conflict) status.textContent = conflictNotice(savedFile.name);
+      if (syncResult.recovered) status.textContent = "กู้การซิงก์ที่ค้างโดยเก็บเป็นไฟล์ใหม่ใน Drive ลิงก์เดิมยังเปิดฉบับก่อนหน้าได้";
       if (state.dirty) status.textContent += " · มีการแก้ไขเพิ่มเติมที่ยังไม่ได้บันทึก";
     }
   } catch (error) {
     if (!save.isCurrent()) return;
+    if (error.localFile) {
+      state.file = error.localFile;
+      state.blob = error.localFile.blob;
+      if (status) status.textContent = "เก็บร่างในเครื่องแล้ว แต่ยังไม่ซิงก์ กรุณาลองอีกครั้ง";
+      return;
+    }
     if (status) status.textContent = error.message || "บันทึกไฟล์ Word ไม่สำเร็จ";
     throw error;
   } finally {
@@ -269,7 +284,7 @@ async function showChapterWordPreview(file) {
   edit.focus();
   const isCurrent = () => isCurrentProject() && wordSession.fileId === file.id && stage.isConnected;
   try {
-    const rendered = await chapterWordRenderDocx(file.blob);
+    const rendered = await chapterWordRenderDocx(file.blob, isCurrent);
     if (!isCurrent()) return false;
     wordSession.state = {
       ...rendered,
@@ -305,7 +320,11 @@ async function showChapterWordPreview(file) {
   return true;
 }
 
+let archiveRender = 0;
+const archiveRows = new WeakMap();
+
 export async function renderChapterWordArchive() {
+  const renderId = ++archiveRender;
   const list = $("#chapter-word-archive-list");
   const status = $("#chapter-word-archive-status");
   const migrateButton = $("#chapter-word-migrate-local");
@@ -319,8 +338,11 @@ export async function renderChapterWordArchive() {
   const isCurrentProject = captureWordProject(novelId);
   list.innerHTML = `<div class="chapter-word-empty">กำลังโหลดคลังไฟล์…</div>`;
   try {
-    const files = await listChapterWordArchiveFiles(novelId);
-    if (!list.isConnected || !isCurrentProject()) return;
+    const [files, legacyCount] = await Promise.all([listChapterWordArchiveFiles(novelId), legacyWordFileCount(novelId)]);
+    if (!list.isConnected || !isCurrentProject() || renderId !== archiveRender) return;
+    const recovery = legacyCount && authenticatedUser
+      ? `<button type="button" class="button" id="chapter-word-recover-local">กู้ไฟล์เดิมที่ยังไม่ได้ระบุเจ้าของ (${legacyCount})</button>`
+      : "";
     if (
       status &&
       chapterWordDriveReady() &&
@@ -338,10 +360,10 @@ export async function renderChapterWordArchive() {
       status.textContent = chapterWordDriveSetupMessage();
     }
     if (!files.length) {
-      list.innerHTML = `<div class="chapter-word-empty">ยังไม่มีไฟล์ Word เพิ่มไฟล์ด้านบนเพื่อเริ่มต้น</div>`;
+      list.innerHTML = recovery || `<div class="chapter-word-empty">ยังไม่มีไฟล์ Word เพิ่มไฟล์ด้านบนเพื่อเริ่มต้น</div>`;
       return;
     }
-    list.innerHTML = files
+    list.innerHTML = recovery + files
       .map(
         file => `
           <article class="chapter-word-file">
@@ -358,8 +380,11 @@ export async function renderChapterWordArchive() {
           </article>`
       )
       .join("");
+    list.querySelectorAll("[data-delete-chapter-word-file]").forEach((button, index) => {
+      archiveRows.set(button, files[index]);
+    });
   } catch (error) {
-    if (!isCurrentProject()) return;
+    if (!isCurrentProject() || renderId !== archiveRender) return;
     console.error("Could not load chapter Word archive:", error);
     list.innerHTML = `<div class="chapter-word-empty">โหลดคลังไฟล์ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองอีกครั้ง</div>`;
     if (status) status.textContent = error.message || "เกิดข้อผิดพลาดในการอ่านคลังไฟล์";
@@ -370,11 +395,32 @@ const chapterWordRenameDialog = $("#chapter-word-rename-dialog");
 const chapterWordRenameForm = $("#chapter-word-rename-form");
 const chapterWordRenameInput = $("#chapter-word-rename-input");
 
+$("#chapter-word-archive-list").addEventListener("click", async event => {
+  const button = event.target.closest("#chapter-word-recover-local");
+  if (!button || !data || !authenticatedUser) return;
+  const isCurrent = captureWordProject();
+  const status = $("#chapter-word-archive-status");
+  const owner = authenticatedUser.email || authenticatedUser.displayName || authenticatedUser.uid;
+  if (!window.confirm(
+    `ไฟล์ Word รุ่นเก่าในเครื่องของเรื่อง “${data.title}” ไม่มีข้อมูลเจ้าของ หากเป็นไฟล์ของคุณ ให้ยืนยันเพื่อผูกกับบัญชี ${owner} ในเครื่องนี้ ไฟล์จะไม่ถูกส่งไป Drive จนกว่าคุณจะสั่งซิงก์`
+  )) return;
+  button.disabled = true;
+  try {
+    const count = await recoverLegacyWordFiles(data.id);
+    if (isCurrent()) status.textContent = `กู้คืน ${count} ไฟล์ในเครื่องแล้ว ตรวจไฟล์ก่อนซิงก์ไปยัง Google Drive`;
+  } catch (error) {
+    if (isCurrent()) status.textContent = error.message || "กู้คืนไฟล์ไม่สำเร็จ กรุณาลองใหม่";
+  } finally {
+    if (isCurrent()) await renderChapterWordArchive();
+  }
+});
+
 function closeChapterWordRenameDialog() {
   if (chapterWordRenameDialog.open) chapterWordRenameDialog.close();
 }
 
 function openChapterWordRenameDialog(file, novelId) {
+  renameSource = file;
   const extensionMatch = file.name.match(/(\.[^.]+)$/);
   chapterWordRenameFileId = file.id;
   chapterWordRenameNovelId = novelId;
@@ -398,6 +444,7 @@ $("#close-chapter-word-rename").addEventListener("click", closeChapterWordRename
 $("#cancel-chapter-word-rename").addEventListener("click", closeChapterWordRenameDialog);
 
 chapterWordRenameDialog.addEventListener("close", () => {
+  renameSource = null;
   chapterWordRenameFileId = null;
   chapterWordRenameNovelId = null;
   chapterWordRenameExtension = "";
@@ -436,23 +483,22 @@ chapterWordRenameForm.addEventListener("submit", async event => {
   submitButton.disabled = true;
   error.hidden = true;
   try {
-    const files = await listChapterWordArchiveFiles(novelId);
-    if (!isCurrentProject()) return;
-    const file = files.find(item => item.id === fileId);
-    if (!file) throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
-    const source = file.hasBlob ? await loadChapterWordArchiveFile(novelId, fileId) : file;
-    if (!isCurrentProject()) return;
-    const renamedFile = { ...source, name };
+    const file = renameSource;
+    if (!file || file.id !== fileId) return;
+    const renamedFile = { ...file, name };
     const syncResult = await saveChapterWordArchiveFile(renamedFile, { uploadBlob: false });
     if (!isCurrentProject()) return;
-    if (wordSession.state?.file.id === file.id) {
-      wordSession.state.file = { ...wordSession.state.file, name };
-      const title = $("#chapter-word-preview-title");
-      if (title) title.textContent = renamedFile.name;
-      const readerTitle = $("#chapter-editor .chapter-word-reader-toolbar strong");
-      if (readerTitle) readerTitle.textContent = renamedFile.name;
+    if (wordSession.state?.file.id === file.id && syncResult.file) {
+      const state = wordSession.state;
+      if (state.file.archiveRevision === file.archiveRevision) {
+        state.file = syncResult.file;
+        state.blob = state.file.blob;
+        wordSession.fileId = state.file.id;
+        showSavedWordFile(state.file);
+      }
     }
     status.textContent = `เปลี่ยนชื่อไฟล์เป็น ${renamedFile.name} แล้ว${syncResult.cloudSynced ? " และซิงก์ไปยังบัญชีแล้ว" : " · ยังอยู่ในเบราว์เซอร์นี้เท่านั้น"}`;
+    if (syncResult.conflict) status.textContent = conflictNotice(syncResult.file.name);
     closeChapterWordRenameDialog();
     await renderChapterWordArchive();
   } catch (renameError) {
@@ -467,24 +513,24 @@ chapterWordRenameForm.addEventListener("submit", async event => {
   }
 });
 
-async function deleteChapterWordFileFromArchive(fileId, isOpenFile) {
+async function deleteChapterWordFileFromArchive(fileId, isOpenFile, expected) {
   const status = $("#chapter-word-archive-status");
   const novelId = data?.id;
   const isCurrentProject = captureWordProject(novelId);
   try {
-    if (isOpenFile) {
+    await deleteChapterWordArchiveFile(fileId, novelId, expected);
+    if (!isCurrentProject()) return;
+    if (isOpenFile && wordSession.fileId === fileId) {
       wordSession.state = null;
       wordSession.fileId = null;
       renderChapters();
     }
-    await deleteChapterWordArchiveFile(fileId, novelId);
-    if (!isCurrentProject()) return;
     status.textContent = "ลบไฟล์ออกจากคลังแล้ว";
     await renderChapterWordArchive();
   } catch (error) {
     if (!isCurrentProject()) return;
-    console.error("Could not delete chapter Word file:", error);
     status.textContent = error.message || "ลบไฟล์ไม่สำเร็จ";
+    await renderChapterWordArchive();
   }
 }
 
@@ -597,6 +643,11 @@ $("#chapter-word-migrate-local").addEventListener("click", async event => {
       if (!isCurrentProject()) return;
       const result = await saveChapterWordArchiveFile(file);
       if (!isCurrentProject()) return;
+      if (result.conflict) {
+        status.textContent = conflictNotice(result.file.name);
+        await renderChapterWordArchive();
+        return;
+      }
       if (!result.cloudSynced) throw new Error(chapterWordDriveSetupMessage() || "ไฟล์ยังไม่ถูกซิงก์");
     }
     status.textContent = `ซิงก์ไฟล์เดิมขึ้น Google Drive แล้ว ${pendingFiles.length} ไฟล์`;
@@ -693,7 +744,7 @@ $("#chapters").addEventListener("click", async event => {
       if (state.undoStack.length > 100) state.undoStack.shift();
       state.redoStack = [];
       chapterWordMarkPreviewDirty(state);
-      chapterWordReflowPages(state, changes[0].span, true);
+      chapterWordReflowPages(state, changes.length === 1 ? changes[0].span : null, true);
     }
     chapterWordClearSpellReview(state, "แทนคำแล้ว · กำลังตรวจคำสะกดใหม่");
     const spellButton = $("#chapter-word-spellcheck");
@@ -814,7 +865,7 @@ $("#chapters").addEventListener("click", async event => {
     requestDeleteConfirmation(
       confirmation,
       () => {
-        if (isCurrentProject()) deleteChapterWordFileFromArchive(fileId, isOpenFile);
+        if (isCurrentProject()) deleteChapterWordFileFromArchive(fileId, isOpenFile, archiveRows.get(deleteButton));
       },
       "ยืนยันการลบไฟล์",
       "ลบไฟล์"
@@ -838,14 +889,27 @@ $("#chapters").addEventListener("input", event => {
   if (state.pendingEdit?.span === run) chapterWordRecordTextEdit(state, run);
   else chapterWordMarkPreviewDirty(state);
   chapterWordClearSpellReview(state, "ข้อความเปลี่ยนแล้ว · ตรวจคำผิดใหม่ได้ทุกเมื่อ");
-  if (!event.isComposing) chapterWordReflowPages(state, run, beforeLength !== null && afterLength < beforeLength);
+  if (!event.isComposing) {
+    const shrank = beforeLength !== null && afterLength < beforeLength;
+    // An internal, unsplit paragraph that retained its height still has
+    // exactly the same amount of room on both sides of the page.
+    const { block, height } = pendingEdit || {};
+    if (shrank && block?.contains(run) && block.getBoundingClientRect().height === height) return;
+    chapterWordReflowPages(state, run, shrank);
+  }
+});
+
+$("#chapters").addEventListener("compositionstart", () => {
+  const state = wordSession.state;
+  if (state?.editing) state.composing = true;
 });
 
 $("#chapters").addEventListener("compositionend", event => {
   const state = wordSession.state;
+  if (state) state.composing = false;
   const run = event.target.closest?.(".chapter-word-edit-run") || chapterWordRunAtSelection(state);
-  if (state?.editing && run) {
-    chapterWordRefreshEditedFontNode(run);
+  if (state?.editing) {
+    if (run) chapterWordRefreshEditedFontNode(run);
     chapterWordReflowPages(state, run, true);
   }
 });
@@ -891,6 +955,15 @@ $("#chapters").addEventListener("beforeinput", event => {
     inputType: event.inputType || "",
     time: Date.now(),
   };
+  if (!event.isComposing && range?.collapsed && event.inputType?.startsWith("delete")) {
+    const block = run.closest("p,h1,h2,h3");
+    const page = block?.parentElement;
+    if (page?.matches(".chapter-word-preview-page") && !block.dataset.docxLayoutParagraphId &&
+        (block.previousElementSibling || !page.previousElementSibling)) {
+      state.pendingEdit.block = block;
+      state.pendingEdit.height = block.getBoundingClientRect().height;
+    }
+  }
   if (event.inputType === "insertText" && event.data !== null && !event.isComposing) {
     if (
       range &&

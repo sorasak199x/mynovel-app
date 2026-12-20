@@ -1,10 +1,12 @@
 import { showPage } from "../app/router.js";
 import { data } from "../app/session.js";
 import { colorFor, makeCharacterMap, palette, projectChapterOptions } from "../data/models.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import { renderLibrary } from "./library.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, arrowIcon, escapeHTML } from "../ui/dom.js";
+
+const save = sectionSaver("characters");
 
 let activeMapId = null;
 let graphZoom = 0.72;

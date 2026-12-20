@@ -20,6 +20,7 @@ import { refreshWordArchive, resetWordSession } from "../features/chapters.js";
 import { cancelAssistantRequest, resetAdvisorSession } from "../features/advisor/index.js";
 import { checkinProjectCache } from "../features/checkins.js";
 import { resetLibrarySession } from "../features/library.js";
+import { resetCartographer } from "../features/maps.js";
 import {
   bindDriveConnection,
   loadGoogleIdentityServices,
@@ -66,6 +67,7 @@ async function handleAuthStateChange(user) {
     clearAccountConfirmations();
     resetLibrarySession();
     resetAdvisorSession();
+    resetCartographer();
     resetWordSession();
     checkinProjectCache.clear();
     resetDriveAccess();
@@ -193,7 +195,7 @@ export async function initializeCloudSync() {
       if (authenticatedUser) setSaveStatus("ออฟไลน์—เก็บข้อมูลในเครื่อง");
     });
     window.addEventListener("online", () => {
-      if (authenticatedUser) save(0);
+      if (authenticatedUser) save(0, "catalog");
     });
     authApi.onAuthStateChanged(firebaseAuth, user => {
       void handleAuthStateChange(user);

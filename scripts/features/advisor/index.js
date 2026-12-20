@@ -1,19 +1,27 @@
 import { authGeneration, authenticatedUser, data, libraryStore, workspace } from "../../app/session.js";
-import { makeAssistantChat, normalizeAssistantChatState } from "../../data/chat-models.js";
+import { makeAssistantChat, normalizeAssistantChatState, sanitizeAssistantMessages } from "../../data/chat-models.js";
 import { firebaseSafeKey } from "../../data/keys.js";
 import { ensureActiveProjectSections } from "../../data/projects.js";
 import { save } from "../../data/save.js";
-import { ASSISTANT_CHAT_KEY_PREFIX, PROJECT_SECTIONS } from "../../data/schema.js";
+import { ASSISTANT_CHAT_KEY_PREFIX } from "../../data/schema.js";
 import { makeAssistantMemories } from "./context.js";
+import { createHistoryList } from "./history.js";
 import { readAssistantApiResponse } from "./stream.js";
 import { runAdvisorResponse } from "./response.js";
-import { reportCloudError } from "../../ui/auth.js";
 import { requestDeleteConfirmation } from "../../ui/dialogs.js";
 import { $ } from "../../ui/dom.js";
 
 let assistantChatBusy = false;
 let activeRequest = null;
 let assistantRenameChatId = null;
+let historyLoad = null;
+let historySearchTimer;
+let advisorProjectId = null;
+const historyList = createHistoryList($("#assistant-chat-history"));
+const miniHistoryList = createHistoryList($("#assistant-widget-history-list"), true);
+const drafts = new Map();
+const composers = [$("#assistant-page-input"), $("#assistant-widget-input")];
+const contextSections = ["overview", "characters", "worldbuilding", "maps", "treatment", "chapters", "checkins"];
 const ASSISTANT_MODEL_STORAGE_KEY = "fable-assistant-model-v1";
 const ASSISTANT_MODEL_LABELS = {
   "gemini-3.8-flash": "Gemini 3.8 Flash",
@@ -29,9 +37,8 @@ function activeAssistantChat(projectId = data?.id) {
 }
 
 function persistAssistantChatState(projectId) {
-  if (!projectId) return;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
-  workspace.assistantChats[projectId] = state;
+  if (!projectId || data?.id !== projectId || !historyReady()) return;
+  const state = workspace.assistantChats[projectId];
   if (!authenticatedUser) {
     try {
       localStorage.setItem(ASSISTANT_CHAT_KEY_PREFIX + projectId, JSON.stringify(state));
@@ -40,22 +47,11 @@ function persistAssistantChatState(projectId) {
       setAssistantStatus("บันทึกประวัติแชทในเครื่องไม่สำเร็จ");
     }
   }
-  save();
+  save(250, "chat");
 }
 
-function loadAssistantChat() {
-  if (!data) return;
-  try {
-    const saved =
-      workspace.assistantChats?.[data.id] ??
-      (authenticatedUser ? [] : JSON.parse(localStorage.getItem(ASSISTANT_CHAT_KEY_PREFIX + data.id) || "[]"));
-    workspace.assistantChats[data.id] = normalizeAssistantChatState(saved);
-  } catch (error) {
-    console.error("Could not read saved assistant chat:", error);
-    const state = { activeChatId: null, chats: [] };
-    workspace.assistantChats[data.id] = state;
-  }
-  renderAssistantChat();
+function historyReady() {
+  return Boolean(data && Object.hasOwn(workspace.assistantChats, data.id));
 }
 
 function saveAssistantChat(projectId, chat) {
@@ -64,13 +60,71 @@ function saveAssistantChat(projectId, chat) {
   persistAssistantChatState(projectId);
 }
 
-function assistantChatTimeLabel(timestamp) {
-  if (!timestamp) return "ยังไม่มีข้อความ";
-  const age = Math.max(0, Date.now() - timestamp);
-  if (age < 60_000) return "เมื่อสักครู่";
-  if (age < 3_600_000) return `${Math.floor(age / 60_000)} นาทีที่แล้ว`;
-  if (age < 86_400_000) return `${Math.floor(age / 3_600_000)} ชั่วโมงที่แล้ว`;
-  return new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" }).format(new Date(timestamp));
+function clearHistoryView() {
+  clearTimeout(historySearchTimer);
+  closeAdvisorMenu();
+  closeAssistantRename();
+  historyList.reset();
+  miniHistoryList.reset();
+  $("#assistant-page-messages").replaceChildren();
+  $("#assistant-widget-messages").replaceChildren();
+  $("#assistant-chat-count").textContent = "0 แชท";
+  $("#assistant-widget-chat-count").textContent = "0";
+  $("#assistant-active-chat-title").textContent = "แชทใหม่";
+  $("#assistant-widget-title").textContent = "ปรึกษานิยาย";
+  $("#assistant-chat-project-label").textContent = "";
+}
+
+// Loading a project's history is independent of opening its overview. Neither
+// composer may create a new conversation until a referenced history has loaded.
+async function openAssistantHistory() {
+  if (!data) return;
+  const project = data;
+  const store = libraryStore;
+  const ref = store?.chatRefs[firebaseSafeKey(project.id)];
+  if (historyLoad?.project === project && historyLoad.store === store && historyLoad.ref === ref) return;
+  const load = { project, store, ref };
+  historyLoad = load;
+  const current = () =>
+    load === historyLoad && data === project && libraryStore === store && (!store || store.current());
+  try {
+    if (!historyReady()) {
+      clearHistoryView();
+      setRequestControls(assistantChatBusy);
+      setAssistantStatus("กำลังโหลดประวัติแชท…");
+      if (ref) {
+        await store.loadChat(project.id);
+        if (!current()) return;
+        if (!historyReady()) throw new Error("ประวัติแชทเปลี่ยนไประหว่างโหลด");
+      } else {
+        const saved = authenticatedUser
+          ? []
+          : JSON.parse(localStorage.getItem(ASSISTANT_CHAT_KEY_PREFIX + project.id) || "[]");
+        workspace.assistantChats[project.id] = normalizeAssistantChatState(saved);
+      }
+    }
+    if (!current() || (!$("#assistant").classList.contains("active") && $("#assistant-panel").hidden)) return;
+    setRequestControls(assistantChatBusy);
+    renderAssistantChat();
+    if (!assistantChatBusy) setAssistantStatus("");
+    void checkAssistantConnection();
+    if ($("#assistant").classList.contains("active") && !advisorCompact.matches)
+      $("#assistant-page-input").focus({ preventScroll: true });
+  } catch (error) {
+    if (!current()) return;
+    setAssistantStatus("โหลดประวัติแชทไม่สำเร็จ ");
+    for (const selector of ["#assistant-page-status", "#assistant-widget-status"]) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "button";
+      retry.textContent = "ลองอีกครั้ง";
+      retry.addEventListener("click", openAssistantHistory);
+      $(selector).append(retry);
+    }
+    console.error("Could not load chat history:", error);
+  } finally {
+    if (load === historyLoad) historyLoad = null;
+  }
 }
 
 const advisorCompact = window.matchMedia("(max-width: 900px)");
@@ -80,17 +134,24 @@ function showAdvisorHistory(open) {
   const visible = open && advisorCompact.matches;
   $("#assistant").classList.toggle("history-visible", visible);
   advisorHistory.setAttribute("aria-expanded", String(visible));
-  if (visible) $("#advisor-back").focus({ preventScroll: true });
+  if (visible) {
+    renderAssistantHistory();
+    $("#advisor-back").focus({ preventScroll: true });
+  }
 }
 
 advisorHistory.addEventListener("click", () => showAdvisorHistory(true));
 
 $("#advisor-back").addEventListener("click", () => {
   showAdvisorHistory(false);
+  renderAssistantChat();
   advisorHistory.focus({ preventScroll: true });
 });
 
-advisorCompact.addEventListener("change", () => showAdvisorHistory(false));
+advisorCompact.addEventListener("change", () => {
+  showAdvisorHistory(false);
+  if ($("#assistant").classList.contains("active")) renderAssistantChat();
+});
 
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
@@ -190,41 +251,44 @@ function advisorOptions(label, actions) {
   trigger.title = label;
   trigger.textContent = "•••";
   trigger.disabled = assistantChatBusy;
-  trigger.addEventListener("click", () => {
-    const wasOpen = advisorTrigger === trigger;
-    closeAdvisorMenu();
-    if (wasOpen || assistantChatBusy) return;
-    advisorTrigger = trigger;
-    trigger.setAttribute("aria-expanded", "true");
-    advisorMenu.setAttribute("aria-label", label);
-    for (const [text, action, danger] of actions) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.textContent = text;
-      if (danger) item.className = "advisor-danger";
-      item.addEventListener("click", () => {
-        closeAdvisorMenu(true);
-        action();
-      });
-      advisorMenu.append(item);
-    }
-    trigger.closest("#assistant-widget,#assistant").append(advisorMenu);
-    advisorMenu.hidden = false;
-    const rect = trigger.getBoundingClientRect(),
-      viewport = window.visualViewport;
-    const top = (viewport?.offsetTop || 0) + 8,
-      left = (viewport?.offsetLeft || 0) + 8;
-    const bottom = top + (viewport?.height || innerHeight) - 16;
-    const right = left + (viewport?.width || innerWidth) - 16;
-    const y =
-      rect.bottom + 6 + advisorMenu.offsetHeight <= bottom
-        ? rect.bottom + 6
-        : rect.top - advisorMenu.offsetHeight - 6;
-    advisorMenu.style.left = Math.max(left, Math.min(rect.right, right) - advisorMenu.offsetWidth) + "px";
-    advisorMenu.style.top = Math.max(top, y) + "px";
-    advisorMenu.firstElementChild.focus({ preventScroll: true });
-  });
+  trigger.addEventListener("click", () => showAdvisorMenu(trigger, actions));
   return trigger;
+}
+
+function showAdvisorMenu(trigger, actions) {
+  const label = trigger.getAttribute("aria-label");
+  const wasOpen = advisorTrigger === trigger;
+  closeAdvisorMenu();
+  if (wasOpen || assistantChatBusy) return;
+  advisorTrigger = trigger;
+  trigger.setAttribute("aria-expanded", "true");
+  advisorMenu.setAttribute("aria-label", label);
+  for (const [text, action, danger] of actions) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.textContent = text;
+    if (danger) item.className = "advisor-danger";
+    item.addEventListener("click", () => {
+      closeAdvisorMenu(true);
+      action();
+    });
+    advisorMenu.append(item);
+  }
+  trigger.closest("#assistant-widget,#assistant").append(advisorMenu);
+  advisorMenu.hidden = false;
+  const rect = trigger.getBoundingClientRect(),
+    viewport = window.visualViewport;
+  const top = (viewport?.offsetTop || 0) + 8,
+    left = (viewport?.offsetLeft || 0) + 8;
+  const bottom = top + (viewport?.height || innerHeight) - 16;
+  const right = left + (viewport?.width || innerWidth) - 16;
+  const y =
+    rect.bottom + 6 + advisorMenu.offsetHeight <= bottom
+      ? rect.bottom + 6
+      : rect.top - advisorMenu.offsetHeight - 6;
+  advisorMenu.style.left = Math.max(left, Math.min(rect.right, right) - advisorMenu.offsetWidth) + "px";
+  advisorMenu.style.top = Math.max(top, y) + "px";
+  advisorMenu.firstElementChild.focus({ preventScroll: true });
 }
 
 document.addEventListener("pointerdown", event => {
@@ -276,77 +340,19 @@ function toggleAssistantPin(projectId, chatId) {
   renderAssistantHistory();
 }
 
-function renderAssistantHistory(state = normalizeAssistantChatState(workspace.assistantChats?.[data?.id])) {
+function renderAssistantHistory(requestedPage) {
+  clearTimeout(historySearchTimer);
+  if (!historyReady()) return;
   closeAdvisorMenu();
-  const list = $("#assistant-chat-history");
-  const search = $("#assistant-chat-search");
-  const query = search?.value.trim().toLocaleLowerCase() || "";
-  const projectId = data?.id;
-  const chats = [...state.chats].sort(
-    (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt
-  );
-  if ($("#assistant-chat-count")) $("#assistant-chat-count").textContent = `${chats.length} แชท`;
-  if ($("#assistant-widget-chat-count")) $("#assistant-widget-chat-count").textContent = String(chats.length);
-  const renderList = (target, visibleChats, mini = false) => {
-    if (!target) return;
-    target.replaceChildren();
-    if (!visibleChats.length) {
-      const empty = document.createElement("p");
-      empty.className = mini ? "assistant-mini-history-empty" : "assistant-history-empty";
-      empty.textContent = mini
-        ? "ยังไม่มีประวัติแชท เริ่มแชทใหม่เพื่อคุยกันได้เลย"
-        : query
-          ? "ไม่พบแชทที่ตรงกับคำค้น"
-          : "ยังไม่มีประวัติแชท เริ่มบทสนทนาใหม่ได้เลย";
-      target.append(empty);
-      return;
-    }
-    visibleChats.forEach(chat => {
-      const latestMessage = chat.messages[chat.messages.length - 1]?.content.slice(0, 160);
-      const item = document.createElement("div");
-      const prefix = mini ? "assistant-mini-history" : "assistant-history";
-      item.className = prefix + "-item" + (chat.id === state.activeChatId ? " active" : "");
-      item.setAttribute("role", "listitem");
-      const open = document.createElement("button");
-      open.type = "button";
-      open.className = prefix + "-open";
-      open.dataset.assistantChatOpen = chat.id;
-      open.setAttribute("aria-current", String(chat.id === state.activeChatId));
-      const title = document.createElement("strong");
-      title.textContent = chat.title || "แชทใหม่";
-      if (chat.pinned) {
-        const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        pin.setAttribute("viewBox", "0 0 24 24");
-        pin.setAttribute("aria-label", "ปักหมุดแล้ว");
-        pin.setAttribute("role", "img");
-        pin.innerHTML = '<path d="M8 3h8l-1 8 4 4v1H5v-1l4-4zM12 16v6"/>';
-        title.prepend(pin);
-      }
-      const meta = document.createElement("span");
-      meta.textContent = latestMessage
-        ? `${assistantChatTimeLabel(chat.updatedAt)} · ${latestMessage}`
-        : assistantChatTimeLabel(chat.updatedAt);
-      open.append(title, meta);
-      const more = advisorOptions("ตัวเลือกแชท " + title.textContent, [
-        ["เปลี่ยนชื่อแชท", () => openAssistantRename(chat.id)],
-        [chat.pinned ? "เลิกปักหมุด" : "ปักหมุดแชท", () => toggleAssistantPin(projectId, chat.id)],
-        ["ลบแชท", () => deleteAssistantConversation(chat.id), true],
-      ]);
-      item.append(open, more);
-      target.append(item);
-    });
-  };
-  if (list) {
-    const visibleChats = chats.filter(chat => {
-      return (
-        !query ||
-        chat.title.toLocaleLowerCase().includes(query) ||
-        chat.messages.some(message => message.content.toLocaleLowerCase().includes(query))
-      );
-    });
-    renderList(list, visibleChats);
+  const state = workspace.assistantChats[data.id];
+  $("#assistant-chat-count").textContent = `${state.chats.length} แชท`;
+  $("#assistant-widget-chat-count").textContent = String(state.chats.length);
+  if ($("#assistant").classList.contains("active") &&
+      (!advisorCompact.matches || $("#assistant").classList.contains("history-visible"))) {
+    historyList.render(state, $("#assistant-chat-search").value, assistantChatBusy, requestedPage);
+  } else if (!$("#assistant-panel").hidden && !$("#assistant-widget-history").hidden) {
+    miniHistoryList.render(state, "", assistantChatBusy, requestedPage);
   }
-  renderList($("#assistant-widget-history-list"), chats, true);
 }
 
 function setAssistantWidgetView(view) {
@@ -359,19 +365,19 @@ function setAssistantWidgetView(view) {
     const log = $("#assistant-widget-messages");
     log.scrollTop = log.scrollHeight;
   }
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[data?.id]);
-  const activeChat = state.chats.find(chat => chat.id === state.activeChatId);
+  const activeChat = activeAssistantChat();
   $("#assistant-widget-title").textContent = showingChat ? activeChat?.title || "แชทใหม่" : "ปรึกษานิยาย";
 }
 
 function openAssistantWidgetChat(chatId) {
-  selectAssistantChat(chatId);
   setAssistantWidgetView("chat");
+  selectAssistantChat(chatId);
   if (!advisorCompact.matches) $("#assistant-widget-input").focus({ preventScroll: true });
 }
 
 function renderAssistantChat() {
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[data?.id]);
+  if (!historyReady()) return;
+  const state = workspace.assistantChats[data.id];
   const projectLabel = $("#assistant-chat-project-label");
   if (projectLabel)
     projectLabel.textContent = data?.title ? `อ้างอิงข้อมูลจาก ${data.title}` : "อ้างอิงข้อมูลจากนิยายที่เปิดอยู่";
@@ -381,11 +387,8 @@ function renderAssistantChat() {
   if (activeTitle) activeTitle.textContent = activeChat?.title || "แชทใหม่";
   if ($("#assistant-widget-title") && $("#assistant-widget-history").hidden)
     $("#assistant-widget-title").textContent = activeChat?.title || "แชทใหม่";
-  renderAssistantHistory(state);
-  document.querySelectorAll("[data-assistant-chat-action]").forEach(button => {
-    button.disabled = assistantChatBusy;
-  });
-  document.querySelectorAll("#assistant-page-messages,#assistant-widget-messages").forEach(container => {
+  renderAssistantHistory();
+  visibleAssistantMessageContainers().forEach(container => {
     const key = JSON.stringify([data?.id, state.activeChatId]);
     const preserve =
       container.dataset.conversation === key &&
@@ -478,8 +481,8 @@ function setAssistantStatus(message) {
 
 function visibleAssistantMessageContainers() {
   const containers = [];
-  if ($("#assistant").classList.contains("active")) containers.push($("#assistant-page-messages"));
-  if (!$("#assistant-panel").hidden) containers.push($("#assistant-widget-messages"));
+  if ($("#assistant").matches(".active:not(.history-visible)")) containers.push($("#assistant-page-messages"));
+  if (!$("#assistant-panel").hidden && $("#assistant-widget-history").hidden) containers.push($("#assistant-widget-messages"));
   return containers.filter(Boolean);
 }
 
@@ -533,7 +536,7 @@ function replyNotice(message, question) {
 
 export function cancelAssistantRequest() {
   if (!activeRequest || activeRequest.controller.signal.aborted) return;
-  if (ownsReply(activeRequest)) save(0);
+  if (ownsReply(activeRequest)) save(0, "chat");
   setAssistantStatus("กำลังหยุดการตอบ…");
   activeRequest.controller.abort();
 }
@@ -541,61 +544,63 @@ export function cancelAssistantRequest() {
 // Do not wait for a cancelled fetch to finish. Its finally block may run
 // after the next account has already started a new conversation.
 export function resetAdvisorSession() {
+  drafts.clear();
+  switchAdvisorProject(null);
+}
+
+function switchAdvisorProject(projectId) {
+  advisorProjectId = projectId;
+  historyLoad = null;
   const previous = activeRequest;
   activeRequest = null;
   previous?.controller.abort();
   setRequestControls(false);
-  closeAdvisorMenu();
-  closeAssistantRename();
+  clearHistoryView();
   showAdvisorHistory(false);
   $("#assistant-panel").hidden = true;
   $("#assistant-launcher").setAttribute("aria-expanded", "false");
   $("#assistant-widget").hidden = true;
   $("#assistant-chat-search").value = "";
   $("#assistant-rename-input").value = "";
-  for (const input of [$("#assistant-page-input"), $("#assistant-widget-input")]) {
+  const draft = drafts.get(projectId);
+  drafts.delete(projectId);
+  composers.forEach((input, index) => {
     input.readOnly = false;
-    input.value = "";
+    input.value = draft?.[index] || "";
     input.style.height = "";
-  }
+  });
   setAssistantStatus("");
   setAssistantWidgetView("history");
-  renderAssistantChat();
 }
 
 function selectAssistantChat(chatId) {
-  if (!data || assistantChatBusy) return;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[data.id]);
+  if (!historyReady() || assistantChatBusy) return;
+  const state = workspace.assistantChats[data.id];
   const chat = state.chats.find(item => item.id === chatId);
   if (!chat) return;
-  state.activeChatId = chat.id;
-  workspace.assistantChats[data.id] = state;
-  persistAssistantChatState(data.id);
+  if (state.activeChatId !== chat.id) {
+    state.activeChatId = chat.id;
+    persistAssistantChatState(data.id);
+  }
   renderAssistantChat();
   setAssistantStatus("เปิดแชทแล้ว");
 }
 
-function createAssistantConversation() {
-  if (!data || assistantChatBusy) return;
-  startConversation();
-}
-
 function startConversation() {
   $("#assistant-chat-search").value = "";
+  historyList.reset();
+  miniHistoryList.reset();
   const projectId = data.id;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
+  const state = workspace.assistantChats[projectId];
   const chat = makeAssistantChat();
   state.chats.push(chat);
   state.activeChatId = chat.id;
-  workspace.assistantChats[projectId] = state;
-  persistAssistantChatState(projectId);
-  renderAssistantChat();
-  setAssistantStatus("เริ่มแชทใหม่แล้ว");
+  return chat;
 }
 
 function openAssistantRename(chatId) {
-  if (!data || assistantChatBusy) return;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[data.id]);
+  if (!historyReady() || assistantChatBusy) return;
+  const state = workspace.assistantChats[data.id];
   const chat = state.chats.find(item => item.id === chatId);
   if (!chat) return;
   assistantRenameChatId = chat.id;
@@ -613,12 +618,11 @@ function closeAssistantRename() {
 $("#assistant-rename-form").addEventListener("submit", event => {
   event.preventDefault();
   const title = $("#assistant-rename-input").value.trim();
-  if (!title || !assistantRenameChatId || !data) return;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[data.id]);
+  if (!title || !assistantRenameChatId || !historyReady() || assistantChatBusy) return;
+  const state = workspace.assistantChats[data.id];
   const chat = state.chats.find(item => item.id === assistantRenameChatId);
   if (!chat) return;
   chat.title = title.slice(0, 80);
-  workspace.assistantChats[data.id] = state;
   persistAssistantChatState(data.id);
   renderAssistantChat();
   closeAssistantRename();
@@ -633,44 +637,63 @@ $("#assistant-rename-dialog").addEventListener("close", () => {
 });
 
 function deleteAssistantConversation(chatId = activeAssistantChat()?.id) {
-  if (!data || assistantChatBusy) return;
+  if (!historyReady() || assistantChatBusy) return;
   const projectId = data.id;
-  const state = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
+  const state = workspace.assistantChats[projectId];
   const target = state.chats.find(chat => chat.id === chatId);
   if (!target) return;
   requestDeleteConfirmation(
     `ลบแชท “${target.title}” และประวัติข้อความในแชทนี้หรือไม่?`,
     () => {
-      const latestState = normalizeAssistantChatState(workspace.assistantChats?.[projectId]);
-      latestState.chats = latestState.chats.filter(chat => chat.id !== target.id);
-      if (!latestState.chats.length) latestState.chats.push(makeAssistantChat());
-      if (latestState.activeChatId === target.id) {
-        latestState.activeChatId = latestState.chats.reduce(
+      if (assistantChatBusy || data?.id !== projectId || state !== workspace.assistantChats[projectId]) return;
+      state.chats = state.chats.filter(chat => chat.id !== target.id);
+      if (!state.chats.length) state.chats.push(makeAssistantChat());
+      if (state.activeChatId === target.id) {
+        state.activeChatId = state.chats.reduce(
           (latest, chat) => (!latest || chat.updatedAt > latest.updatedAt ? chat : latest),
           null
         ).id;
       }
-      workspace.assistantChats[projectId] = latestState;
-      if (data?.id === projectId) {
-        renderAssistantChat();
-        setAssistantStatus("ลบแชทแล้ว");
-      }
       persistAssistantChatState(projectId);
+      renderAssistantChat();
+      setAssistantStatus("ลบแชทแล้ว");
     },
     "ลบแชทนี้?",
     "ลบแชท"
   );
 }
 
-$("#assistant-chat-search").addEventListener("input", () => {
-  renderAssistantHistory();
-});
+function scheduleHistorySearch(event) {
+  clearTimeout(historySearchTimer);
+  if (!event.isComposing) historySearchTimer = setTimeout(renderAssistantHistory, 120);
+}
+
+$("#assistant-chat-search").addEventListener("input", scheduleHistorySearch);
+$("#assistant-chat-search").addEventListener("compositionend", scheduleHistorySearch);
 
 document.addEventListener("click", event => {
+  const page = event.target.closest("[data-assistant-history-page]");
+  if (page) {
+    renderAssistantHistory(Number(page.dataset.assistantHistoryPage));
+    return;
+  }
+  if (!historyReady() || assistantChatBusy) return;
+  const menu = event.target.closest("[data-assistant-chat-menu]");
+  if (menu) {
+    const projectId = data.id;
+    const chat = workspace.assistantChats[projectId].chats.find(item => item.id === menu.dataset.assistantChatMenu);
+    if (!chat) return;
+    showAdvisorMenu(menu, [
+      ["เปลี่ยนชื่อแชท", () => openAssistantRename(chat.id)],
+      [chat.pinned ? "เลิกปักหมุด" : "ปักหมุดแชท", () => toggleAssistantPin(projectId, chat.id)],
+      ["ลบแชท", () => deleteAssistantConversation(chat.id), true],
+    ]);
+    return;
+  }
   const openChat = event.target.closest("[data-assistant-chat-open]");
   if (openChat) {
     if (openChat.closest("#assistant-widget-history")) openAssistantWidgetChat(openChat.dataset.assistantChatOpen);
-    else if (!assistantChatBusy) {
+    else {
       showAdvisorHistory(false);
       selectAssistantChat(openChat.dataset.assistantChatOpen);
     }
@@ -689,8 +712,11 @@ document.addEventListener("click", event => {
   if (!action) return;
   if (action.dataset.assistantChatAction === "new") {
     showAdvisorHistory(false);
-    createAssistantConversation();
     if (action.closest("#assistant-widget")) setAssistantWidgetView("chat");
+    startConversation();
+    persistAssistantChatState(data.id);
+    renderAssistantChat();
+    setAssistantStatus("เริ่มแชทใหม่แล้ว");
   }
   if (action.dataset.assistantChatAction === "delete") deleteAssistantConversation();
 });
@@ -726,28 +752,30 @@ initializeAssistantModelControls();
 
 async function checkAssistantConnection() {
   const generation = authGeneration;
+  const project = data;
   try {
     const response = await fetch("/api/health", { headers: { Accept: "application/json" } });
     const result = await readAssistantApiResponse(response);
-    if (generation !== authGeneration) return;
+    if (generation !== authGeneration || project !== data) return;
     const status = result.configured ? "พร้อมคุย" : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Cloudflare Pages";
     $("#assistant-connection-label").textContent = status;
-    if (!assistantChatBusy) setAssistantStatus(status);
+    if (!assistantChatBusy && historyReady()) setAssistantStatus(status);
   } catch (error) {
-    if (generation !== authGeneration) return;
+    if (generation !== authGeneration || project !== data) return;
     $("#assistant-connection-label").textContent = "ยังไม่เชื่อมต่อ";
     console.error("Could not check assistant connection:", error);
-    if (!assistantChatBusy) setAssistantStatus(error.message || "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่ภายหลัง");
+    if (!assistantChatBusy && historyReady()) setAssistantStatus(error.message || "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่ภายหลัง");
   }
 }
 
 function setRequestControls(busy) {
   assistantChatBusy = busy;
+  const disabled = busy || !historyReady();
   document
     .querySelectorAll(
-      ".assistant-compose button, .assistant-model-select, .advisor-resume, [data-assistant-chat-action]"
+      ".assistant-compose button, .assistant-model-select, .advisor-resume, [data-assistant-chat-action], .advisor-more, [data-assistant-chat-open]"
     )
-    .forEach(control => (control.disabled = busy));
+    .forEach(control => (control.disabled = disabled));
   document.querySelectorAll("[data-assistant-stop]").forEach(button => (button.hidden = !busy));
 }
 
@@ -756,7 +784,8 @@ function ownsRequest(run) {
     activeRequest === run &&
     authGeneration === run.generation &&
     authenticatedUser?.uid === run.uid &&
-    data?.id === run.projectId
+    data?.id === run.projectId &&
+    workspace.assistantChats[run.projectId] === run.history
   );
 }
 
@@ -766,7 +795,7 @@ function ownsReply(run) {
 }
 
 function beginTurn(input, resume, model) {
-  loadAssistantChat();
+  if (!historyReady()) throw new Error("ประวัติแชทเปลี่ยนไป กรุณาเปิดแชทอีกครั้ง");
   let chat = activeAssistantChat();
   if (resume) {
     const index = chat?.messages.indexOf(resume) ?? -1;
@@ -787,8 +816,7 @@ function beginTurn(input, resume, model) {
 
   const startsFromHistory = input.id === "assistant-widget-input" && !$("#assistant-widget-history").hidden;
   if (startsFromHistory || !chat) {
-    startConversation();
-    chat = activeAssistantChat();
+    chat = startConversation();
     if (input.id === "assistant-widget-input") setAssistantWidgetView("chat");
   }
   const question = input.value.trim();
@@ -798,16 +826,19 @@ function beginTurn(input, resume, model) {
   chat.messages.push({ role: "user", content: question, turnId }, reply);
   input.value = "";
   input.style.height = "";
-  return { chat, reply, messages: chat.messages.slice(0, -1) };
+  const messages = chat.messages.slice(0, -1);
+  chat.messages = sanitizeAssistantMessages(chat.messages);
+  return { chat, reply, messages };
 }
 
 async function sendAssistantMessage(input, resume = null) {
-  if (assistantChatBusy || !data || (!resume && !input?.value.trim())) return;
+  if (assistantChatBusy || !historyReady() || (!resume && !input?.value.trim())) return;
   // Lock before hydration. Two fast submits must not start independent summary jobs.
   const run = {
     controller: new AbortController(),
     id: crypto.randomUUID(),
     projectId: data.id,
+    history: workspace.assistantChats[data.id],
     generation: authGeneration,
     uid: authenticatedUser?.uid,
   };
@@ -823,7 +854,7 @@ async function sendAssistantMessage(input, resume = null) {
     saveAssistantChat(run.projectId, activeAssistantChat(run.projectId));
   };
   try {
-    await ensureActiveProjectSections(run.projectId, Object.keys(PROJECT_SECTIONS));
+    await ensureActiveProjectSections(run.projectId, contextSections);
     if (!ownsRequest(run)) return;
     run.controller.signal.throwIfAborted();
     const { chat, reply, messages } = beginTurn(input, resume, assistantSelectedModel);
@@ -841,6 +872,7 @@ async function sendAssistantMessage(input, resume = null) {
       isCurrent: () => ownsReply(run),
       onStatus: setAssistantStatus,
       onText() {
+        libraryStore?.markChatChanged(run.projectId);
         if (Date.now() - lastSave > 6000) checkpoint();
         if (!isAssistantChatVisible()) return;
         if (!frame) {
@@ -883,7 +915,7 @@ $("#assistant-widget-form").addEventListener("submit", event => {
   sendAssistantMessage($("#assistant-widget-input"));
 });
 
-document.querySelectorAll("#assistant-page-input,#assistant-widget-input").forEach(input => {
+composers.forEach(input => {
   input.addEventListener("input", () => {
     input.style.height = "auto";
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
@@ -901,70 +933,62 @@ document.querySelectorAll("[data-assistant-stop]").forEach(button => {
   button.addEventListener("click", cancelAssistantRequest);
 });
 
-checkAssistantConnection();
-
 $("#assistant-launcher").addEventListener("click", () => {
   const panel = $("#assistant-panel");
   const opening = panel.hidden;
   panel.hidden = !opening;
   $("#assistant-launcher").setAttribute("aria-expanded", String(opening));
   if (opening) {
-    loadAssistantChat();
-    setAssistantWidgetView("history");
-  }
+    setAssistantWidgetView(assistantChatBusy ? "chat" : "history");
+    void openAssistantHistory();
+  } else $("#assistant-widget-messages").replaceChildren();
 });
 
 $("#assistant-widget-back").addEventListener("click", () => {
-  renderAssistantChat();
   setAssistantWidgetView("history");
+  $("#assistant-widget-messages").replaceChildren();
+  renderAssistantChat();
 });
 
-$("#assistant-close").addEventListener("click", () => {
+function closeAssistantWidget() {
   $("#assistant-panel").hidden = true;
   $("#assistant-launcher").setAttribute("aria-expanded", "false");
-});
+  $("#assistant-widget-messages").replaceChildren();
+}
+
+$("#assistant-close").addEventListener("click", closeAssistantWidget);
 
 document.addEventListener("pointerdown", event => {
   const widget = $("#assistant-widget");
   if (event.target.closest("dialog")) return;
-  if (!widget.hidden && !widget.contains(event.target)) {
-    $("#assistant-panel").hidden = true;
-    $("#assistant-launcher").setAttribute("aria-expanded", "false");
-  }
+  if (!widget.hidden && !$("#assistant-panel").hidden && !widget.contains(event.target)) closeAssistantWidget();
 });
 
 export function openAdvisorPage() {
-  if (
-    libraryStore &&
-    !Object.hasOwn(workspace.assistantChats, data.id) &&
-    libraryStore.chatRefs[firebaseSafeKey(data.id)]
-  ) {
-    const project = data;
-    const store = libraryStore;
-    void store
-      .loadChat(project.id)
-      .then(() => {
-        if (store.current() && data === project) openAdvisorPage();
-      })
-      .catch(error => {
-        if (store.current() && data === project) reportCloudError(error);
-      });
-    return;
-  }
-  loadAssistantChat();
-  checkAssistantConnection();
-  if (!advisorCompact.matches) $("#assistant-page-input").focus({ preventScroll: true });
+  void openAssistantHistory();
 }
 
 export function syncAdvisorNavigation(page) {
+  const nextProjectId = data?.id ?? null;
+  if (nextProjectId !== advisorProjectId) {
+    if (advisorProjectId && composers.some(input => input.value)) {
+      drafts.set(advisorProjectId, composers.map(input => input.value));
+    }
+    if (drafts.size) {
+      const existing = new Set(workspace.projects.map(project => project.id));
+      for (const id of drafts.keys()) if (!existing.has(id)) drafts.delete(id);
+    }
+    switchAdvisorProject(nextProjectId);
+  }
   if (activeRequest && !ownsRequest(activeRequest)) cancelAssistantRequest();
   const fullPage = page === "assistant";
   $(".app").classList.toggle("assistant-mode", fullPage);
   closeAdvisorMenu();
-  if (!fullPage) showAdvisorHistory(false);
-  $("#assistant-widget").hidden = !data || fullPage;
-  if (!data || fullPage) {
-    $("#assistant-panel").hidden = true;
-    $("#assistant-launcher").setAttribute("aria-expanded", "false");
+  if (!fullPage) {
+    showAdvisorHistory(false);
+    $("#assistant-page-messages").replaceChildren();
   }
+  $("#assistant-widget").hidden = !data || fullPage;
+  if (!data || fullPage) closeAssistantWidget();
+  else if (!$("#assistant-panel").hidden && !historyReady()) void openAssistantHistory();
 }

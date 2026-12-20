@@ -82,6 +82,21 @@ test("an unsuccessful save releases the button without marking the draft saved",
   retry.finish();
 });
 
+test("a conflict switches to the separate copy while keeping later typing editable", () => {
+  const state = openEditor();
+  const save = beginChapterWordSave(state);
+  state.editRevision++;
+  state.page.text = "AB";
+  const copy = { ...state.file, id: "copy", blob: new Blob(["A"]) };
+  assert.equal(save.apply(copy, {}), false);
+  assert.equal(save.finish(), true);
+  assert.equal(state.page.text, "AB");
+  assert.equal(wordSession.fileId, "copy");
+  const second = beginChapterWordSave(state);
+  assert.equal(second.file.id, "copy");
+  second.finish();
+});
+
 test("an old Word save cannot replace another editor or race a second save of the same file", () => {
   const first = openEditor();
   const save = beginChapterWordSave(first);

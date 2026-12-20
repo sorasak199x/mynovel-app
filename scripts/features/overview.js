@@ -1,9 +1,11 @@
 import { data } from "../app/session.js";
 import { genreCategories } from "../data/models.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import { checklistStatus, renderLibrary } from "./library.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
+
+const save = sectionSaver("overview");
 
 function updateProgress() {
   if (!data) return;

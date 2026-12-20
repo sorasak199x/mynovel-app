@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
   const name = url.pathname;
   if (name === "/favicon.ico") return send(204, "");
   if (name === "/") return send(200, fs.readFileSync(path.join(__dirname, "test.html")), "html");
-  if (["/mock.mjs", "/test.js", "/setup.js"].includes(name)) {
+  if (["/mock.mjs", "/test.js", "/setup.js", "/word-speed.js"].includes(name)) {
     return send(200, fs.readFileSync(path.join(__dirname, name.slice(1))));
   }
   if (name === "/api/health") return send(200, '{"configured":true}', "json");

@@ -20,7 +20,7 @@ export function beginChapterWordSave(state) {
   if (!state?.editing || !state.dirty || state.saving) return null;
   const { file, editRevision } = state;
   const ownsEditor = () =>
-    wordSession.state === state && wordSession.fileId === file.id && state.isCurrentProject();
+    wordSession.state === state && wordSession.fileId === state.file.id && state.isCurrentProject();
   if (!ownsEditor() || chapterWordSaveInProgress(file.id)) return null;
   const token = { isCurrentProject: state.isCurrentProject };
   const isCurrent = () => pendingSaves.get(file.id) === token && ownsEditor();
@@ -34,6 +34,7 @@ export function beginChapterWordSave(state) {
       if (!isCurrent()) return false;
       // Cancel should restore the last successful save, even if typing continued.
       state.file = savedFile;
+      wordSession.fileId = savedFile.id;
       state.blob = savedFile.blob;
       if (state.editRevision !== editRevision) return false;
       Object.assign(state, rendered, { dirty: false, undoStack: [], redoStack: [], pendingEdit: null });

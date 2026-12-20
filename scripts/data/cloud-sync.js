@@ -171,7 +171,7 @@ export async function loadSignedInWorkspace(user, generation, view) {
       store.error(error);
     }
   );
-  if (draft) save(0);
+  if (draft) save(0, "catalog");
   view.setStatus(cloudProjectMetadataRecovered ? "กู้คืนเนื้อหาแล้ว—กรุณาตรวจชื่อเรื่อง" : "ซิงก์ข้อมูลแล้ว");
   view.onReady();
 }

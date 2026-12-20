@@ -128,7 +128,7 @@ async function openNovel(id) {
   if (libraryStore) {
     const store = libraryStore;
     try {
-      await Promise.all([store.hydrate(selectedProject, ["overview"]), store.loadChat(id)]);
+      await store.hydrate(selectedProject, ["overview"]);
     } catch (error) {
       if (store.current() && generation === openNovelGeneration) showProjectLoadError("library", error);
       return;
@@ -160,7 +160,7 @@ async function openNovel(id) {
     return;
   }
   showPage("overview");
-  save(0);
+  save(0, "catalog");
 }
 
 const novelDialog = $("#novel-dialog");
@@ -207,13 +207,14 @@ $("#confirm-delete-novel").addEventListener("click", async () => {
   const confirmButton = $("#confirm-delete-novel");
   confirmButton.disabled = true;
   const generation = authGeneration;
-  let archiveCleanupError = null;
   try {
     await deleteChapterWordArchiveFilesForNovel(project.id);
   } catch (error) {
     if (generation !== authGeneration) return;
     console.error("Could not remove Word archive for deleted novel:", error);
-    archiveCleanupError = error;
+    window.alert(`ยังไม่ได้ลบนิยาย เนื่องจากจัดการคลังไฟล์ Word ไม่สำเร็จ กรุณาตรวจรายการไฟล์แล้วลองใหม่ · ${error.message}`);
+    confirmButton.disabled = false;
+    return;
   }
   if (generation !== authGeneration) return;
   try {
@@ -236,24 +237,24 @@ $("#confirm-delete-novel").addEventListener("click", async () => {
   pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id));
   if (authenticatedUser) pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id, authenticatedUser.uid));
   checkinProjectCache.delete(project.id);
+  if (libraryStore) libraryStore.dropChat(project.id);
+  else delete workspace.assistantChats[project.id];
   const deletingActiveProject = data?.id === project.id;
   workspace.projects = workspace.projects.filter(item => item.id !== project.id);
   if (workspace.activeProjectId === project.id) workspace.activeProjectId = null;
   if (deletingActiveProject) setActiveProject(null);
   resetCheckinSelection(project.id);
   closeDeleteNovelDialog();
-  save();
+  save(250, "catalog");
   if (deletingActiveProject) showPage("library");
   else renderLibrary();
-  if (archiveCleanupError)
-    window.alert(`ลบนิยายแล้ว แต่ลบไฟล์ Word ที่ผูกไว้ไม่สำเร็จ: ${archiveCleanupError.message || "เกิดข้อผิดพลาด"}`);
 });
 
 $("#novel-form").addEventListener("submit", event => {
   event.preventDefault();
   const project = makeNovel($("#new-novel-title").value.trim(), $("#new-novel-genre").value.trim());
   workspace.projects.push(project);
-  save();
+  save(250, "catalog");
   novelDialog.close();
   renderLibrary();
   openNovel(project.id);

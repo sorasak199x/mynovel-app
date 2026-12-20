@@ -579,8 +579,24 @@ function snapshot(w = current()) {
   if (w.strokes) copy.strokes = w.strokes.slice();
   return copy;
 }
-function persist() {
-  commit?.({ version: 1, active, worlds: atlas.map(w => snapshot(w)) });
+// Keep stable snapshot identities for every world that did not change.
+// Switching worlds updates just the active ID, without copying their geometry.
+const savedWorlds = new WeakMap();
+function editableWorld(source) {
+  const w = source.fableWorldRef ? { ...source } : snapshot({ ...source, lines: source.lines || [], pins: source.pins || [] });
+  w.paint ||= {};
+  w.pins ||= [];
+  w.lines ||= [];
+  savedWorlds.set(w, source);
+  return w;
+}
+function persist(changed = true) {
+  if (changed) savedWorlds.delete(current());
+  const worlds = atlas.map(w => {
+    if (!savedWorlds.has(w)) savedWorlds.set(w, snapshot(w));
+    return savedWorlds.get(w);
+  });
+  commit?.({ version: 1, active, worlds });
 }
 const historyBounds = new WeakMap();
 function rememberBounds(entry) {
@@ -927,7 +943,7 @@ async function prepareWorld(id) {
     const value = await fetchWorld(entry.fableWorldRef);
     if (maps !== atlas || request !== worldRequest || gesture) return false;
     if (value?.id !== id) throw new Error("รหัสแผนที่ไม่ตรงกับรายการ");
-    maps[index] = { ...value, paint: value.paint || {}, pins: value.pins || [], lines: value.lines || [] };
+    maps[index] = editableWorld(value);
     return true;
   } catch (error) {
     $("status").textContent = error.message;
@@ -941,12 +957,7 @@ window.loadCartographer = (state, onSave, loader, onPresent) => {
   releaseScene(gesture?.preview?.scene);
   gesture = null;
   commit = onSave;
-  atlas = state?.worlds?.length ? structuredClone(state.worlds) : [world("โลกใบแรก", "continent")];
-  for (const w of atlas) {
-    w.paint = w.paint || {};
-    w.pins = w.pins || [];
-    w.lines = w.lines || [];
-  }
+  atlas = state?.worlds?.length ? state.worlds.map(editableWorld) : [world("โลกใบแรก", "continent")];
   openWorld(atlas.some(w => w.id === state?.active) ? state.active : atlas[0].id);
   toolbar();
 };
@@ -1239,7 +1250,7 @@ $("worlds").onchange = async e => {
   e.target.value = active;
   if (await prepareWorld(id)) {
     openWorld(id);
-    persist();
+    persist(false);
   }
 };
 let zoomSettleTimer = 0,
@@ -1436,7 +1447,7 @@ $("newWorld").onclose = () => {
   const w = world($("newTitle").value.trim() || "โลกใหม่", $("preset").value);
   atlas.push(w);
   openWorld(w.id);
-  persist();
+  persist(false);
 };
 $("deleteWorld").onclick = () => {
   const map = current(),
@@ -1461,7 +1472,7 @@ $("deleteWorldForm").onsubmit = async event => {
   atlas.splice(index, 1);
   if (!atlas.length) atlas.push(world("โลกใหม่", "water"));
   openWorld(atlas[Math.min(index, atlas.length - 1)].id);
-  persist();
+  persist(false);
 };
 $("png").onclick = () => {
   const bounds = artworkBounds(),

@@ -70,6 +70,7 @@ export function showPage(page) {
     })
     .catch(error => {
       if (request === navigation && project === data) {
+        if (page === "maps") $("#map-opening").hidden = true;
         console.error(`Could not load ${page}:`, error);
         showProjectLoadError(page, error);
       }

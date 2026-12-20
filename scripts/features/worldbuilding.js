@@ -1,8 +1,10 @@
 import { showPage } from "../app/router.js";
 import { data } from "../app/session.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, arrowIcon, escapeHTML } from "../ui/dom.js";
+
+const save = sectionSaver("worldbuilding");
 
 let activeWorldbuildingEntry = null;
 const collapsedWorldbuildingSections = new Set();

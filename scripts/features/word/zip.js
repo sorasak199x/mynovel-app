@@ -81,13 +81,24 @@ export async function chapterWordReadDocxXml(entries, path) {
   return new TextDecoder().decode(output);
 }
 
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value;
+});
+
 function chapterWordCrc32(bytes) {
   let crc = 0xffffffff;
-  bytes.forEach(byte => {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  });
+  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
   return (crc ^ 0xffffffff) >>> 0;
+}
+
+export async function unpackWordDocument(blob) {
+  const entries = chapterWordParseZipEntries(new Uint8Array(await blob.arrayBuffer()));
+  const documentXml = await chapterWordReadDocxXml(entries, "word/document.xml");
+  if (!documentXml) throw new Error("ไม่พบเนื้อหาเอกสาร Word ในไฟล์นี้");
+  const stylesXml = await chapterWordReadDocxXml(entries, "word/styles.xml");
+  const themeXml = await chapterWordReadDocxXml(entries, "word/theme/theme1.xml");
+  return { entries, documentXml, stylesXml, themeXml };
 }
 
 export async function chapterWordCreateEditedDocx(entries, documentXmlBytes) {

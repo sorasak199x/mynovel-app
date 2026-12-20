@@ -1,7 +1,9 @@
 import { data } from "../app/session.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
+
+const save = sectionSaver("vocabulary");
 
 let spellingDictionaryIndex = null;
 let spellingDictionaryIndexNovelId = null;

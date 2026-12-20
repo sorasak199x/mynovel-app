@@ -28,7 +28,8 @@ export const PAGE_PROJECT_SECTIONS = {
   chapters: legacyChapterWriterEnabled ? ["chapters", "vocabulary"] : ["vocabulary"],
   vocabulary: ["vocabulary"],
   phrases: ["phrases"],
-  assistant: Object.keys(PROJECT_SECTIONS),
+  // Reading history only needs the chat record. Sending hydrates the novel.
+  assistant: [],
 };
 
 export const ACCOUNT_CACHE_PREFIX = `${STORAGE_KEY}:user:`;

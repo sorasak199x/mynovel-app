@@ -196,10 +196,6 @@ function chapterWordPrepareParagraphSplit(state, run, selection, range) {
   const xmlBySpan = new Map();
   const xmlParents = new Map();
   const textByRun = new Map();
-  state.page.querySelectorAll(".chapter-word-edit-run").forEach(span => {
-    const mappedRun = state.runs[Number(span.dataset.docxRunId)];
-    if (mappedRun) xmlBySpan.set(span, mappedRun);
-  });
   for (const span of spans) {
     const id = Number(span.dataset.docxRunId);
     const mappedRun = state.runs[id];
@@ -322,9 +318,9 @@ function chapterWordCreateParagraphSplit(state, run, selection, range) {
   }
   const orderedRuns = [];
   state.page.querySelectorAll(".chapter-word-edit-run").forEach((span, index) => {
-    const mappedRun = xmlBySpan.get(span);
+    const mappedRun = xmlBySpan.get(span) || runsBefore[Number(span.dataset.docxRunId)];
     if (!mappedRun) throw new Error("ไม่สามารถจับคู่ข้อความกับข้อมูลย่อหน้า Word ได้");
-    span.dataset.docxRunId = String(index);
+    if (span.dataset.docxRunId !== String(index)) span.dataset.docxRunId = String(index);
     orderedRuns.push(mappedRun);
   });
   state.runs = orderedRuns;
@@ -413,6 +409,7 @@ function chapterWordRedoParagraphSplit(state, operation) {
 
 export function chapterWordSetPreviewEditing(state, editing) {
   state.editing = editing;
+  state.composing = false;
   if (!editing) chapterWordClearSpellReview(state);
   state.page.contentEditable = String(editing);
   state.page
@@ -654,8 +651,6 @@ function chapterWordSplitRunForFormat(state, span, run, start, end, property, va
   const runIndex = state.runs.indexOf(run);
   const xmlParent = run.parentNode;
   const spanParent = span.parentNode;
-  const runNextSibling = run.nextSibling;
-  const spanNextSibling = span.nextSibling;
   newRuns.forEach(segment => xmlParent.insertBefore(segment, run));
   xmlParent.removeChild(run);
   newSpans.forEach(segment => spanParent.insertBefore(segment, span));
@@ -667,8 +662,6 @@ function chapterWordSplitRunForFormat(state, span, run, start, end, property, va
     oldSpan: span,
     newRuns,
     newSpans,
-    runNextSibling,
-    spanNextSibling,
     selectedSpan: newSpans[selectedIndex],
     selectedLength: selectedText.length,
   };
@@ -676,7 +669,7 @@ function chapterWordSplitRunForFormat(state, span, run, start, end, property, va
 
 function chapterWordRenumberRunSpans(state) {
   state.page.querySelectorAll(".chapter-word-edit-run").forEach((span, index) => {
-    span.dataset.docxRunId = String(index);
+    if (span.dataset.docxRunId !== String(index)) span.dataset.docxRunId = String(index);
   });
 }
 
@@ -834,7 +827,7 @@ export function chapterWordReplaceWholeDocument(state, text) {
   selection.addRange(range);
   state.savedSelection = range.cloneRange();
   first.focus();
-  chapterWordReflowPages(state, first, true);
+  chapterWordReflowPages(state, null, true);
   if (changes.length) {
     state.undoStack.push({
       type: "multi-text",
@@ -884,21 +877,12 @@ function chapterWordApplyHistoryOperation(state, operation, undo) {
         const runParent = fromRuns[0].parentNode;
         const spanParent = fromSpans[0].parentNode;
         const runIndex = state.runs.indexOf(fromRuns[0]);
-        const runAnchor = undo ? change.runNextSibling : change.oldRun;
-        const spanAnchor = undo ? change.spanNextSibling : change.oldSpan;
-        if (undo) {
-          fromRuns.forEach(node => runParent.removeChild(node));
-          fromSpans.forEach(node => spanParent.removeChild(node));
-          const validRunAnchor = runAnchor?.parentNode === runParent ? runAnchor : null;
-          const validSpanAnchor = spanAnchor?.parentNode === spanParent ? spanAnchor : null;
-          toRuns.forEach(node => runParent.insertBefore(node, validRunAnchor));
-          toSpans.forEach(node => spanParent.insertBefore(node, validSpanAnchor));
-        } else {
-          toRuns.forEach(node => runParent.insertBefore(node, runAnchor));
-          toSpans.forEach(node => spanParent.insertBefore(node, spanAnchor));
-          runParent.removeChild(change.oldRun);
-          spanParent.removeChild(change.oldSpan);
-        }
+        // A page boundary can now separate segments of the original run.
+        // Insert at the first live segment and detach each from its own parent.
+        toRuns.forEach(node => runParent.insertBefore(node, fromRuns[0]));
+        toSpans.forEach(node => spanParent.insertBefore(node, fromSpans[0]));
+        fromRuns.forEach(node => node.remove());
+        fromSpans.forEach(node => node.remove());
         state.runs.splice(runIndex, fromRuns.length, ...toRuns);
       } else {
         chapterWordRestoreRunProperties(change.run, undo ? change.before : change.after);
@@ -952,7 +936,7 @@ export function chapterWordUndoRedo(undo) {
           firstChange?.newSpans?.[0] ||
           null
         : firstChange?.span || null;
-  chapterWordReflowPages(state, changedRun, true);
+  chapterWordReflowPages(state, operation.changes?.length > 1 ? null : changedRun, true);
   if (operation.type === "format")
     chapterWordRestoreWordSelection(undo ? operation.selectionBefore : operation.selectionAfter);
   if (undo && operation.type === "multi-text" && operation.selectionBeforeAll) {
@@ -1016,7 +1000,7 @@ export function chapterWordApplySelectedFormat(property, value = null) {
   if (state.undoStack.length > 100) state.undoStack.shift();
   state.redoStack = [];
   chapterWordMarkPreviewDirty(state);
-  chapterWordReflowPages(state, selectionAfter[0]?.span || null, true);
+  chapterWordReflowPages(state, changes.length === 1 ? selectionAfter[0]?.span : null, true);
   chapterWordRestoreWordSelection(selectionAfter);
   chapterWordApplySpellingHighlights(state);
   chapterWordUpdateFormatControls(state);
