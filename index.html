@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/treatment.css">
   <link rel="stylesheet" href="styles/timeline.css">
+  <link rel="stylesheet" href="styles/character-info.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
 </head>
@@ -181,13 +182,35 @@
           </div>
         </section>
         <section class="page" id="character-info">
-          <div class="page-heading">
-            <div><div class="eyebrow">CHARACTER NOTES</div><h1>ข้อมูลตัวละคร</h1><p class="subtitle">เก็บประวัติสำคัญและใช้หัวข้อข้อมูลร่วมกันระหว่างตัวละคร</p></div>
-            <div class="heading-actions"><button type="button" class="button primary" id="add-character-record">＋ เพิ่มตัวละคร</button></div>
+          <header class="cast-toolbar">
+            <h1>ข้อมูลตัวละคร</h1>
+            <button type="button" id="cast-browse" aria-controls="cast-directory" aria-expanded="false"><span data-cast-icon="list"></span>รายชื่อ</button>
+            <div class="cast-modes" role="group" aria-label="มุมมองตัวละคร">
+              <button type="button" id="cast-profile-toggle" aria-pressed="true"><span data-cast-icon="person"></span>ประวัติ</button>
+              <button type="button" id="cast-gallery-toggle" aria-pressed="false"><span data-cast-icon="grid"></span>ดูทั้งหมด</button>
+            </div>
+            <button type="button" id="add-character-record"><span data-cast-icon="plus"></span>เพิ่มตัวละคร</button>
+          </header>
+          <div id="cast-workspace" hidden>
+            <nav id="cast-directory" aria-label="รายชื่อตัวละคร">
+              <div class="cast-heading"><h2>รายชื่อตัวละคร</h2><span id="cast-count"></span></div>
+              <div class="cast-filters">
+                <label class="cast-search">
+                  <span data-cast-icon="search"></span>
+                  <input id="cast-search" type="search" aria-label="ค้นหาตัวละคร" placeholder="ค้นหาชื่อ บทบาท หรือข้อมูล" autocomplete="off">
+                </label>
+                <select id="cast-group" aria-label="กรองตามกลุ่ม"></select>
+              </div>
+              <div id="cast-rows"></div>
+              <p id="cast-no-results" hidden>ไม่พบตัวละครที่ตรงกัน<button type="button" id="cast-clear">ล้างตัวกรอง</button></p>
+            </nav>
+            <div id="character-record-list"></div>
+            <div id="cast-gallery" hidden></div>
           </div>
-          <div class="character-record-list" id="character-record-list"></div>
-          <div class="character-add-more">
-            <button type="button" class="button primary" id="add-character-record-bottom">＋ เพิ่มตัวละคร</button>
+          <div id="cast-empty" hidden>
+            <h2>ตัวละครคนแรกของเรื่อง</h2>
+            <p>เริ่มจากชื่อและบทบาท แล้วค่อยเติมประวัติกับความสัมพันธ์</p>
+            <button type="button" id="add-character-record-bottom"><span data-cast-icon="plus"></span>สร้างตัวละคร</button>
           </div>
         </section>
         <section class="page worldbuilding-page" id="worldbuilding">
@@ -477,15 +500,16 @@
         <div class="field"><label for="character-group">กลุ่มตัวละคร</label><input id="character-group" maxlength="40" placeholder="เช่น กลุ่มนักเดินทาง, ครอบครัว"></div>
       </div>
       <div class="field"><label>สีประจำกลุ่ม · เลือกจาก 10 เฉดสี</label><div class="color-picker" id="character-color-picker" role="group" aria-label="เลือกสีประจำกลุ่ม"></div></div>
-      <div class="dialog-actions"><button class="button delete-button" id="delete-character" type="button" style="display:none">ลบตัวละคร</button><div class="dialog-actions-right"><button class="button" id="open-character-record" type="button" style="display:none">ดูข้อมูลตัวละคร</button></div></div>
+      <div class="dialog-actions"><button class="button delete-button" id="delete-character" type="button" style="display:none">ลบตัวละคร</button><div class="dialog-actions-right"><button class="button" id="open-character-record" type="button" style="display:none">ดูข้อมูลตัวละคร</button><button type="submit" class="button primary" id="save-character-profile" hidden>สร้างตัวละคร</button></div></div>
     </form>
   </dialog>
   <dialog id="character-field-dialog" aria-labelledby="character-field-dialog-title">
     <form id="character-field-form" class="dialog-inner">
       <div class="dialog-heading"><h2 id="character-field-dialog-title">สร้างหัวข้อข้อมูล</h2><button class="close-button" type="button" id="close-character-field-dialog" aria-label="ปิด">×</button></div>
-      <p class="subtitle" style="margin-bottom:16px">หัวข้อนี้จะบันทึกไว้ให้เลือกใช้กับตัวละครอื่นในนิยายเรื่องนี้ได้</p>
+      <p id="character-field-hint" class="subtitle" style="margin-bottom:16px">หัวข้อนี้จะบันทึกไว้ให้เลือกใช้กับตัวละครอื่นในนิยายเรื่องนี้ได้</p>
       <div class="field"><label for="new-character-field-name">ชื่อหัวข้อ</label><input id="new-character-field-name" required maxlength="60" placeholder="ตั้งชื่อหัวข้อข้อมูล"></div>
-      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" type="button" id="cancel-character-field-dialog">ยกเลิก</button><button class="button primary" type="submit">สร้างหัวข้อ</button></div></div>
+      <div id="cast-field-choices"></div>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" type="button" id="cancel-character-field-dialog">ยกเลิก</button><button class="button primary" id="cast-submit-field" type="submit">สร้างหัวข้อ</button></div></div>
     </form>
   </dialog>
   <dialog id="delete-character-record-dialog" aria-labelledby="delete-character-record-title">

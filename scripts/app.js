@@ -21,7 +21,8 @@ import "./ui/textarea.js";
 
 const characters = lazyView(
   () => import("./features/characters.js"),
-  (feature, page) => feature.openCharacterPage(page)
+  (feature, page) => feature.openCharacterPage(page),
+  feature => feature.leaveCharacterPage()
 );
 const story = lazyView(
   () => import("./features/story.js"),

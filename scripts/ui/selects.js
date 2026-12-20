@@ -5,8 +5,6 @@ const CUSTOM_SELECT_CLASSES = [
   "group-filter",
   "timeline-select",
   "checkin-project-select",
-  "character-custom-select",
-  "first-appearance-select",
 ];
 
 function closeCustomSelect(control) {

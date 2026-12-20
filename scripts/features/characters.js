@@ -1,10 +1,10 @@
 import { showPage } from "../app/router.js";
 import { data } from "../app/session.js";
-import { colorFor, makeCharacterMap, palette, projectChapterOptions } from "../data/models.js";
+import { colorFor, makeCharacterMap, palette } from "../data/models.js";
+import { initProfiles, leaveProfiles, openProfiles } from "./cast.js";
 import { sectionSaver } from "../data/save.js";
-import { renderLibrary } from "./library.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
-import { $, arrowIcon, escapeHTML } from "../ui/dom.js";
+import { $, escapeHTML } from "../ui/dom.js";
 
 const save = sectionSaver("characters");
 
@@ -32,299 +32,38 @@ export function openCharacterPage(page) {
     if (pendingCharacterFocusId) centerCharacterNode(pendingCharacterFocusId);
   }
   if (page === "character-info") {
-    renderCharacterRecords();
-    if (pendingCharacterRecordFocusId) {
-      const target = $(`[data-character-record="${pendingCharacterRecordFocusId}"]`);
-      if (target) {
-        target.classList.add("is-map-target");
-        const rect = target.getBoundingClientRect();
-        const top = window.scrollY + rect.top - (window.innerHeight - rect.height) / 2;
-        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-        window.setTimeout(() => target.classList.remove("is-map-target"), 2200);
-      }
-      pendingCharacterRecordFocusId = null;
-    }
+    openProfiles(pendingCharacterRecordFocusId);
+    pendingCharacterRecordFocusId = null;
   }
 }
 
+export function leaveCharacterPage() {
+  leaveProfiles();
+  [characterDialog, edgeDialog, diagramDialog].forEach(dialog => {
+    if (dialog.open) dialog.close();
+  });
+  if (graphEdgeDrawFrame) cancelAnimationFrame(graphEdgeDrawFrame);
+  graphEdgeDrawFrame = 0;
+  graphTouchPointers.clear();
+  graphDrag = graphEdgeDrag = graphPanDrag = graphPinch = connectFromId = null;
+  ignoreNextGraphClick = false;
+  $("#connect-characters").classList.remove("active");
+  $("#character-board").replaceChildren();
+  graphPositions = {};
+}
+
 const addCharacter = () => openCharacter();
-
-$("#add-character-record").addEventListener("click", addCharacter);
-
 $("#add-character-bottom").addEventListener("click", addCharacter);
 
-$("#add-character-record-bottom").addEventListener("click", addCharacter);
-
-$("#character-record-list").addEventListener("input", event => {
-  const input = event.target.closest("[data-character-record-id][data-character-field]");
-  if (!input || !data) return;
-  const person = data.characters.find(item => item.id === input.dataset.characterRecordId);
-  if (!person) return;
-  if (input.dataset.characterField === "custom-value") {
-    const field = person.customFields.find(item => item.fieldId === input.dataset.customFieldId);
-    if (!field) return;
-    field.value = input.value;
-    renderCharacterFieldSuggestions(input);
-  } else if (input.dataset.characterField === "custom-label") {
-    const definition = data.characterFieldDefinitions.find(
-      item => item.id === input.dataset.customFieldDefinitionId
-    );
-    if (!definition) return;
-    definition.label = input.value;
-    document.querySelectorAll(`[data-custom-field-definition-id="${definition.id}"]`).forEach(labelInput => {
-      if (labelInput !== input) labelInput.value = input.value;
-    });
-    document.querySelectorAll("[data-add-character-field]").forEach(select => {
-      const option = [...select.options].find(item => item.value === definition.id);
-      if (option) option.textContent = input.value;
-    });
-  } else {
-    person[input.dataset.characterField] = input.value;
-    if (input.dataset.characterField === "name") {
-      const heading = input.closest(".character-record").querySelector(".character-record-name");
-      heading.textContent = input.value || "ตัวละครไม่มีชื่อ";
-    }
-  }
-  save();
-});
-
-$("#character-record-list").addEventListener("focusin", event => {
-  const input = event.target.closest(".character-custom-value");
-  if (input) renderCharacterFieldSuggestions(input);
-});
-
-$("#character-record-list").addEventListener("focusout", event => {
-  const input = event.target.closest(".character-custom-value");
-  if (input)
-    window.setTimeout(
-      () =>
-        input
-          .closest(".character-custom-entry")
-          ?.querySelector(".character-value-suggestions")
-          ?.classList.remove("open"),
-      120
-    );
-  const sexControl = event.target.closest(".character-sex-control");
-  if (sexControl)
-    window.setTimeout(() => {
-      if (sexControl.contains(document.activeElement)) return;
-      sexControl.querySelector(".character-sex-options")?.classList.remove("open");
-      sexControl.querySelector(".character-sex-toggle")?.setAttribute("aria-expanded", "false");
-    }, 120);
-});
-
-$("#character-record-list").addEventListener("keydown", event => {
-  const sexOption = event.target.closest(".character-sex-option");
-  if (sexOption) {
-    const options = [...sexOption.closest(".character-sex-options").querySelectorAll(".character-sex-option")];
-    const index = options.indexOf(sexOption);
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      options[index + 1]?.focus();
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (index > 0) options[index - 1].focus();
-      else sexOption.closest(".character-sex-control")?.querySelector("[data-character-field='sex']")?.focus();
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      sexOption.click();
-    } else if (event.key === "Escape") {
-      sexOption.closest(".character-sex-options")?.classList.remove("open");
-      sexOption
-        .closest(".character-sex-control")
-        ?.querySelector(".character-sex-toggle")
-        ?.setAttribute("aria-expanded", "false");
-      sexOption.closest(".character-sex-control")?.querySelector("[data-character-field='sex']")?.focus();
-    }
-    return;
-  }
-  const sexInput = event.target.closest("[data-character-field='sex']");
-  if (sexInput && event.key === "ArrowDown") {
-    event.preventDefault();
-    const control = sexInput.closest(".character-sex-control");
-    control?.querySelector(".character-sex-options")?.classList.add("open");
-    control?.querySelector(".character-sex-toggle")?.setAttribute("aria-expanded", "true");
-    control?.querySelector(".character-sex-option")?.focus();
-    return;
-  }
-  const suggestion = event.target.closest(".character-value-suggestion");
-  if (suggestion) {
-    const panel = suggestion.closest(".character-value-suggestions");
-    const input = panel?.closest(".character-custom-entry")?.querySelector(".character-custom-value");
-    const options = [...(panel?.querySelectorAll(".character-value-suggestion") || [])];
-    const index = options.indexOf(suggestion);
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      options[index + 1]?.focus();
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (index > 0) options[index - 1].focus();
-      else input?.focus();
-    } else if (event.key === "Escape") {
-      panel?.classList.remove("open");
-      input?.focus();
-    }
-    return;
-  }
-  const input = event.target.closest(".character-custom-value");
-  if (!input) return;
-  const panel = input.closest(".character-custom-entry")?.querySelector(".character-value-suggestions");
-  if (event.key === "ArrowDown" && panel?.classList.contains("open")) {
-    event.preventDefault();
-    panel.querySelector(".character-value-suggestion")?.focus();
-  } else if (event.key === "Escape" && panel?.classList.contains("open")) {
-    panel.classList.remove("open");
-  }
-});
-
-$("#character-record-list").addEventListener("mousedown", event => {
-  if (event.target.closest(".character-value-suggestion")) event.preventDefault();
-  if (event.target.closest(".character-sex-option")) event.preventDefault();
-});
-
-$("#character-record-list").addEventListener("change", event => {
-  const appearanceSelect = event.target.closest('[data-character-field="firstAppearanceChapterId"]');
-  if (appearanceSelect && data) {
-    const person = data.characters.find(item => item.id === appearanceSelect.dataset.characterRecordId);
-    if (!person) return;
-    const chapter = projectChapterOptions().find(item => item.id === appearanceSelect.value);
-    person.firstAppearanceChapterId = chapter?.id || "";
-    if (chapter) person.firstAppearance = chapter.title || `ตอนที่ ${projectChapterOptions().indexOf(chapter) + 1}`;
-    else if (appearanceSelect.value === "") person.firstAppearance = "";
-    save();
-    return;
-  }
-  const select = event.target.closest("[data-add-character-field]");
-  if (!select || !data || !select.value) return;
-  if (select.value === "__create__") {
-    const characterId = select.dataset.addCharacterField;
-    select.value = "";
-    openCharacterFieldDialog(characterId);
-    return;
-  }
-  const person = data.characters.find(item => item.id === select.dataset.addCharacterField);
-  const definition = data.characterFieldDefinitions.find(item => item.id === select.value);
-  if (!person || !definition) return;
-  if (!person.customFields.some(item => item.fieldId === definition.id)) {
-    person.customFields.push({ fieldId: definition.id, value: "" });
-    save();
-  }
-  renderCharacterRecords();
-  $(`[data-custom-field-id="${definition.id}"][data-character-record-id="${person.id}"]`)?.focus();
-});
-
-$("#character-record-list").addEventListener("click", event => {
-  const sexToggle = event.target.closest("[data-toggle-character-sex]");
-  if (sexToggle) {
-    const control = sexToggle.closest(".character-sex-control");
-    const options = control?.querySelector(".character-sex-options");
-    const isOpen = options?.classList.toggle("open") || false;
-    sexToggle.setAttribute("aria-expanded", String(isOpen));
-    return;
-  }
-  const sexOption = event.target.closest("[data-character-sex-option]");
-  if (sexOption) {
-    const control = sexOption.closest(".character-sex-control");
-    const input = control?.querySelector("[data-character-field='sex']");
-    const person = data?.characters.find(item => item.id === input?.dataset.characterRecordId);
-    if (!input || !person) return;
-    if (sexOption.dataset.characterSexOption === "กำหนดเอง") {
-      input.value = "";
-      input.placeholder = "กรอกเพศที่ต้องการ";
-      person.sex = "";
-      save();
-      control.querySelector(".character-sex-options").classList.remove("open");
-      control.querySelector(".character-sex-toggle").setAttribute("aria-expanded", "false");
-      input.focus();
-    } else {
-      input.placeholder = "เลือกหรือพิมพ์เพศ";
-      input.value = sexOption.dataset.characterSexOption;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      control.querySelector(".character-sex-options").classList.remove("open");
-      control.querySelector(".character-sex-toggle").setAttribute("aria-expanded", "false");
-      input.focus();
-    }
-    return;
-  }
-  const suggestion = event.target.closest(".character-value-suggestion");
-  if (suggestion) {
-    const entry = suggestion.closest(".character-custom-entry");
-    const input = entry?.querySelector(".character-custom-value");
-    if (input) {
-      input.value = suggestion.dataset.suggestionValue;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.focus();
-      entry.querySelector(".character-value-suggestions")?.classList.remove("open");
-    }
-    return;
-  }
-  const focusButton = event.target.closest("[data-focus-character]");
-  if (focusButton) {
-    pendingCharacterFocusId = focusButton.dataset.focusCharacter;
+initProfiles({
+  edit: id => openCharacter(id, true),
+  remove: deleteCharacterById,
+  prune: pruneCharacterFieldDefinitions,
+  graph(id, mapId) {
+    if (mapId) activeMapId = mapId;
+    pendingCharacterFocusId = id;
     showPage("characters");
-    return;
-  }
-  const deleteRecord = event.target.closest("[data-delete-character-record]");
-  if (deleteRecord && data) {
-    const person = data.characters.find(item => item.id === deleteRecord.dataset.deleteCharacterRecord);
-    if (!person) return;
-    const dialog = $("#delete-character-record-dialog");
-    dialog.dataset.characterId = person.id;
-    $("#delete-character-record-message").textContent =
-      `ยืนยันลบ “${person.name || "ตัวละครไม่มีชื่อ"}” หรือไม่? ข้อมูลตัวละครและความสัมพันธ์ในแผนผังจะถูกลบถาวร`;
-    dialog.showModal();
-    return;
-  }
-  const removeButton = event.target.closest("[data-remove-character-field]");
-  if (removeButton && data) {
-    const person = data.characters.find(item => item.id === removeButton.dataset.characterId);
-    const definition = data.characterFieldDefinitions.find(
-      item => item.id === removeButton.dataset.removeCharacterField
-    );
-    const field = person?.customFields.find(item => item.fieldId === removeButton.dataset.removeCharacterField);
-    if (!person || !field) return;
-    requestDeleteConfirmation(
-      `นำหัวข้อ “${definition?.label || "ข้อมูลเพิ่มเติม"}” และค่าของหัวข้อนี้ออกจากตัวละคร “${person.name || "ตัวละครไม่มีชื่อ"}” หรือไม่?`,
-      () => {
-        person.customFields = person.customFields.filter(
-          item => item.fieldId !== removeButton.dataset.removeCharacterField
-        );
-        pruneCharacterFieldDefinitions();
-        save();
-        renderCharacterRecords();
-      },
-      "นำหัวข้อออกจากตัวละคร?",
-      "นำหัวข้อออก"
-    );
-  }
-});
-
-const characterFieldDialog = $("#character-field-dialog");
-const closeCharacterFieldDialog = () => characterFieldDialog.close();
-
-$("#close-character-field-dialog").addEventListener("click", closeCharacterFieldDialog);
-
-$("#cancel-character-field-dialog").addEventListener("click", closeCharacterFieldDialog);
-
-$("#character-field-form").addEventListener("submit", event => {
-  event.preventDefault();
-  if (!data) return;
-  const person = data.characters.find(item => item.id === characterFieldDialog.dataset.characterId);
-  const label = $("#new-character-field-name").value.trim();
-  if (!person || !label) return;
-  let definition = data.characterFieldDefinitions.find(
-    item => item.label.toLocaleLowerCase() === label.toLocaleLowerCase()
-  );
-  if (!definition) {
-    definition = { id: `character-field-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, label };
-    data.characterFieldDefinitions.push(definition);
-  }
-  if (!person.customFields.some(item => item.fieldId === definition.id))
-    person.customFields.push({ fieldId: definition.id, value: "" });
-  save();
-  closeCharacterFieldDialog();
-  renderCharacterRecords();
-  $(`[data-custom-field-id="${definition.id}"][data-character-record-id="${person.id}"]`)?.focus();
+  },
 });
 
 function nodeCard(person, index, extraClass = "") {
@@ -619,42 +358,6 @@ function renderCharacters() {
   drawGraphEdges(visible);
 }
 
-function characterFieldValues(fieldId) {
-  return [
-    ...new Set(
-      data.characters.flatMap(person =>
-        person.customFields
-          .filter(field => field.fieldId === fieldId)
-          .map(field => field.value.trim())
-          .filter(Boolean)
-      )
-    ),
-  ];
-}
-
-function renderCharacterFieldSuggestions(input) {
-  if (!input) return;
-  const fieldId = input.dataset.customFieldId;
-  const panel = input.closest(".character-custom-entry")?.querySelector(".character-value-suggestions");
-  if (!panel || !data) return;
-  const query = input.value.trim().toLocaleLowerCase();
-  const values = characterFieldValues(fieldId).filter(value => value.toLocaleLowerCase().includes(query));
-  panel.innerHTML = values
-    .map(
-      value =>
-        `<button type="button" class="character-value-suggestion" data-suggestion-value="${escapeHTML(value)}">${escapeHTML(value)}</button>`
-    )
-    .join("");
-  panel.classList.toggle("open", values.length > 0 && document.activeElement === input);
-}
-
-function openCharacterFieldDialog(characterId) {
-  const dialog = $("#character-field-dialog");
-  dialog.dataset.characterId = characterId;
-  $("#character-field-form").reset();
-  dialog.showModal();
-  $("#new-character-field-name").focus();
-}
 
 function centerCharacterNode(characterId) {
   const target = [...$("#character-board").querySelectorAll("[data-graph-node]")].find(
@@ -702,105 +405,7 @@ function deleteCharacterById(id) {
     delete map.positions[id];
   });
   save();
-  renderCharacters();
-  renderCharacterRecords();
-  renderLibrary();
-}
-
-const deleteCharacterRecordDialog = $("#delete-character-record-dialog");
-const closeDeleteCharacterRecordDialog = () => deleteCharacterRecordDialog.close();
-
-$("#close-delete-character-record-dialog").addEventListener("click", closeDeleteCharacterRecordDialog);
-
-$("#cancel-delete-character-record").addEventListener("click", closeDeleteCharacterRecordDialog);
-
-$("#confirm-delete-character-record").addEventListener("click", () => {
-  const id = deleteCharacterRecordDialog.dataset.characterId;
-  if (data) deleteCharacterById(id);
-  closeDeleteCharacterRecordDialog();
-});
-
-function renderCharacterRecords() {
-  if (!data) return;
-  const container = $("#character-record-list");
-  container.innerHTML = data.characters.length
-    ? data.characters
-        .map(
-          person => `
-        <article class="character-record" data-character-record="${escapeHTML(person.id)}">
-          <div class="character-record-heading">
-            <div class="character-record-name">${escapeHTML(person.name || "ตัวละครไม่มีชื่อ")}</div>
-            <div class="character-record-actions">
-              <button type="button" class="button" data-focus-character="${escapeHTML(person.id)}">เปิดในแผนผัง&nbsp; ${arrowIcon("up-right")}</button>
-              <button type="button" class="button character-record-delete" data-delete-character-record="${escapeHTML(person.id)}">ลบตัวละคร</button>
-            </div>
-          </div>
-          <div class="character-record-fields">
-            <div class="character-record-identity-fields">
-              <div class="field character-record-name-field"><label>ชื่อ</label><input data-character-record-id="${escapeHTML(person.id)}" data-character-field="name" maxlength="50" value="${escapeHTML(person.name || "")}" placeholder="ชื่อตัวละคร"></div>
-              <div class="field character-record-sex-field"><label for="character-sex-${escapeHTML(person.id)}">เพศ</label>
-                <div class="character-sex-control">
-                  <input id="character-sex-${escapeHTML(person.id)}" data-character-record-id="${escapeHTML(person.id)}" data-character-field="sex" aria-label="เลือกหรือกรอกเพศของ ${escapeHTML(person.name || "ตัวละคร")}" maxlength="50" placeholder="เลือกหรือพิมพ์เพศ" value="${escapeHTML(person.sex || "")}">
-                  <button type="button" class="character-sex-toggle" data-toggle-character-sex="${escapeHTML(person.id)}" aria-label="เลือกเพศ" aria-expanded="false">${arrowIcon()}</button>
-                  <div class="character-sex-options" role="listbox" aria-label="ตัวเลือกเพศ">
-                    <button type="button" role="option" class="character-sex-option" data-character-sex-option="ชาย">ชาย</button>
-                    <button type="button" role="option" class="character-sex-option" data-character-sex-option="หญิง">หญิง</button>
-                    <button type="button" role="option" class="character-sex-option" data-character-sex-option="กำหนดเอง">กำหนดเอง</button>
-                  </div>
-                </div>
-              </div>
-              <div class="field character-record-first-appearance-field"><label>ตอนที่ปรากฏตัวครั้งแรก</label><div class="first-appearance-control">
-              <select class="first-appearance-select" data-character-record-id="${escapeHTML(person.id)}" data-character-field="firstAppearanceChapterId" aria-label="เลือกตอนที่ ${escapeHTML(person.name || "ตัวละคร")} ปรากฏตัวครั้งแรก">
-                <option value="" ${!person.firstAppearanceChapterId && !person.firstAppearance ? "selected" : ""}>ยังไม่ได้เลือกตอน</option>
-                ${person.firstAppearance && !projectChapterOptions().some(chapter => chapter.id === person.firstAppearanceChapterId) ? `<option value="__legacy__" selected>${escapeHTML(person.firstAppearance)}</option>` : ""}
-                ${projectChapterOptions()
-                  .map(
-                    (chapter, index) =>
-                      `<option value="${escapeHTML(chapter.id)}" ${chapter.id === person.firstAppearanceChapterId ? "selected" : ""}>${escapeHTML(chapter.title || `ตอนที่ ${index + 1}`)}</option>`
-                  )
-                  .join("")}
-              </select>
-              </div></div>
-            </div>
-            <section class="character-custom-section" aria-label="ข้อมูลเพิ่มเติม">
-              <div class="character-custom-heading"><strong>ข้อมูลเพิ่มเติม</strong></div>
-              <div class="character-custom-fields">
-                ${(person.customFields || [])
-                  .map(field => {
-                    const definition = data.characterFieldDefinitions.find(item => item.id === field.fieldId);
-                    if (!definition) return "";
-                    return `<div class="character-custom-row" data-character-custom-row="${escapeHTML(field.fieldId)}">
-                    <input type="text" class="character-custom-label" data-character-record-id="${escapeHTML(person.id)}" data-custom-field-id="${escapeHTML(field.fieldId)}" data-custom-field-definition-id="${escapeHTML(definition.id)}" data-character-field="custom-label" aria-label="แก้ไขหัวข้อ ${escapeHTML(definition.label)}" value="${escapeHTML(definition.label)}">
-                    <div class="character-custom-entry" data-character-custom-entry="${escapeHTML(field.fieldId)}">
-                      <input type="text" class="character-custom-value" data-character-record-id="${escapeHTML(person.id)}" data-custom-field-id="${escapeHTML(field.fieldId)}" data-character-field="custom-value" aria-label="${escapeHTML(definition.label)}" placeholder="กรอกข้อมูล" autocomplete="off" value="${escapeHTML(field.value || "")}">
-                      <div class="character-value-suggestions" role="listbox" aria-label="ค่าที่เคยกรอก"></div>
-                    </div>
-                    <button type="button" class="character-custom-remove" data-remove-character-field="${escapeHTML(field.fieldId)}" data-character-id="${escapeHTML(person.id)}" aria-label="นำหัวข้อนี้ออกจากตัวละคร">×</button>
-                  </div>`;
-                  })
-                  .join("")}
-              </div>
-              <div class="character-custom-add">
-                <select class="character-custom-select" data-add-character-field="${escapeHTML(person.id)}" aria-label="เลือกหัวข้อข้อมูลเพิ่มเติม">
-                  <option value="">หัวข้อเพิ่มเติม</option>
-                  <option value="__create__">＋ สร้างหัวข้อใหม่…</option>
-                  ${data.characterFieldDefinitions
-                    .filter(
-                      definition => !(person.customFields || []).some(field => field.fieldId === definition.id)
-                    )
-                    .map(
-                      definition =>
-                        `<option value="${escapeHTML(definition.id)}">${escapeHTML(definition.label)}</option>`
-                    )
-                    .join("")}
-                </select>
-              </div>
-            </section>
-          </div>
-        </article>`
-        )
-        .join("")
-    : `<div class="character-record-empty">ยังไม่มีข้อมูลตัวละคร · เพิ่มตัวละครเพื่อเริ่มบันทึกข้อมูลได้เลย</div>`;
+  if ($("#characters").classList.contains("active")) renderCharacters();
 }
 
 $("#group-filter").addEventListener("change", () => {
@@ -1310,21 +915,24 @@ characterColorPicker.addEventListener("click", event => {
   const choice = event.target.closest("[data-color]");
   if (!choice) return;
   renderCharacterColorPicker(choice.dataset.color);
-  saveCharacterRecord();
+  if ($("#save-character-profile").hidden) saveCharacterRecord();
 });
 
-function openCharacter(id = "") {
+function openCharacter(id = "", profileMode = false) {
   const person = data.characters.find(item => item.id === id);
   const selectedColor = person?.color || colorFor(data.characters.length);
   $("#dialog-title").textContent = person ? "แก้ไขตัวละคร" : "เพิ่มตัวละคร";
   $("#character-id").value = person?.id || "";
+  $("#character-name").setCustomValidity("");
   $("#character-name").value = person?.name || "";
   $("#character-role").value = person?.role || "";
   $("#character-group").value = person?.group || "";
   renderCharacterColorPicker(selectedColor);
   characterColorPicker.dataset.originalColor = selectedColor;
-  $("#delete-character").style.display = person ? "inline-block" : "none";
-  $("#open-character-record").style.display = person ? "inline-block" : "none";
+  $("#delete-character").style.display = person && !profileMode ? "inline-block" : "none";
+  $("#open-character-record").style.display = person && !profileMode ? "inline-block" : "none";
+  $("#save-character-profile").hidden = !profileMode;
+  $("#save-character-profile").textContent = person ? "บันทึก" : "สร้างตัวละคร";
   characterDialog.showModal();
   $("#character-name").focus();
 }
@@ -1378,19 +986,30 @@ function saveCharacterRecord() {
       if (item.group === group) item.color = person.color;
     });
   save();
-  renderCharacters();
-  renderCharacterRecords();
-  renderLibrary();
+  if ($("#characters").classList.contains("active")) renderCharacters();
   return person;
 }
 
 $("#character-form").addEventListener("input", event => {
+  const profileMode = !$("#save-character-profile").hidden;
+  if (profileMode) {
+    $("#character-name").setCustomValidity("");
+    return;
+  }
   if (event.target.matches("#character-name,#character-role,#character-group")) saveCharacterRecord();
 });
 
 $("#character-form").addEventListener("submit", event => {
   event.preventDefault();
-  saveCharacterRecord();
+  const person = saveCharacterRecord();
+  if ($("#save-character-profile").hidden) return;
+  if (!person) {
+    $("#character-name").setCustomValidity("กรุณาระบุชื่อตัวละคร");
+    $("#character-name").reportValidity();
+    return;
+  }
+  characterDialog.close();
+  openProfiles(person.id);
 });
 
 $("#delete-character").addEventListener("click", () => {

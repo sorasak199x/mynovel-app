@@ -46,6 +46,10 @@ function closeDeleteConfirmation() {
 
 export function clearAccountConfirmations() {
   closeDeleteConfirmation();
+  for (const id of ["character-dialog","character-field-dialog","delete-character-record-dialog","edge-dialog","diagram-dialog"]) {
+    const dialog = $("#" + id);
+    if (dialog?.open) dialog.close();
+  }
   closeChapterWordDiscardConfirmation();
   $("#delete-confirm-message").textContent = "";
 }

@@ -65,12 +65,6 @@
   .chapter-editor .spelling-editor-wrap textarea.spelling-editor-input { padding:5.4em 18px; }
   .chapter-editor .spelling-editor-highlight { padding:5.4em 18px; }
   .calendar-layout { grid-template-columns:1fr; }
-  .character-record-identity-fields { grid-template-columns:minmax(0,1.15fr) minmax(105px,.8fr) minmax(0,1.25fr); gap:8px; }
-  .first-appearance-select { max-width:none; }
-  .character-custom-row { grid-template-columns:minmax(0,1fr) 38px; align-items:center; gap:8px; }
-  .character-custom-label { grid-column:1; }
-  .character-custom-entry { grid-column:1/-1; grid-row:2; }
-  .character-custom-remove { grid-column:2; grid-row:1; }
 }
 
 /* Dialogs */
@@ -108,10 +102,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .two-fields { grid-template-columns:1fr; gap:0; }
   .card { padding:17px; }
   .character-toolbar { align-items:flex-start; flex-direction:column; }
-}
-@media (max-width: 420px) {
-  .character-record-identity-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .character-record-name-field { grid-column:1/-1; }
 }
 @media (max-width: 600px) {
   .app { display:block; min-height:100dvh; }

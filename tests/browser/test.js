@@ -66,6 +66,65 @@ async function page(id) {
   await active(id);
   if (id === "assistant") await until("history ready", () => !$("#assistant-page-form button").disabled);
 }
+const castRow = "#cast-rows [data-pick-character]";
+const profileField = key => `#character-record-list [data-character-field="${key}"]`;
+const profileData = {
+  name: "วายุ",
+  role: "นักเดินทาง",
+  sex: "ชาย",
+  details: "เดินตามแผนที่เก่า\nมองหาทางเข้าถ้ำ",
+  "custom-value": "เข็มทิศ\nสมุดปกสีน้ำเงิน",
+};
+function checkSavedProfile() {
+  for (const [key, value] of Object.entries(profileData)) {
+    check($(profileField(key))?.value === value, "saved character " + key);
+  }
+}
+async function checkCharacterEditor() {
+  for (const key of ["role", "sex", "details"]) {
+    const field = $(profileField(key));
+    field.focus();
+    input(profileField(key), profileData[key]);
+    check(w.document.activeElement === field, "editing character keeps focus in " + key);
+  }
+  click("#cast-new-field");
+  input("#new-character-field-name", "ของติดตัว");
+  submit("#character-field-form");
+  input(profileField("custom-value"), profileData["custom-value"]);
+  checkSavedProfile();
+
+  click("#add-character-record");
+  input("#character-name", "ธารา");
+  input("#character-role", "ผู้นำทาง");
+  input("#character-group", "ชาวบ้าน");
+  check(count(castRow) === 1, "new character is a draft until submitted");
+  submit("#character-form");
+  check(!$("#character-dialog").open && count(castRow) === 2, "one added character");
+  check(count("#character-record-list [data-character-record]") === 1, "one active character profile");
+  check($(profileField("name")).value === "ธารา" && !$(profileField("details")).value, "new profile selected");
+
+  const mobile = w.innerWidth <= 900;
+  if (mobile && $("#cast-browse").getAttribute("aria-expanded") !== "true") click("#cast-browse");
+  check($("#cast-search").getClientRects().length, "visible character search");
+  const visible = () => [...w.document.querySelectorAll(castRow)].filter(row => row.getClientRects().length);
+  for (const query of ["วายุ", "นักเดินทาง", "แผนที่เก่า"]) {
+    input("#cast-search", query);
+    await until("filter characters by " + query, () =>
+      visible().length === 1 && visible()[0].textContent.includes(profileData.name)
+    );
+    input("#cast-search", "");
+    await until("restore character list", () => visible().length === 2);
+  }
+  if (mobile) click("#cast-browse");
+  click("#cast-gallery-toggle");
+  const cards = [...w.document.querySelectorAll("#cast-gallery [data-pick-character]")];
+  check(cards.length === 2 && cards.every(card => card.getClientRects().length), "two visible character cards");
+  cards.find(card => card.textContent.includes(profileData.name)).click();
+  check($(profileField("name")).getClientRects().length, "gallery returns to character editor");
+  checkSavedProfile();
+  check($("#character-info").scrollWidth <= $("#character-info").clientWidth + 1, "character profile fits viewport");
+  log("OK character edits, multiline field, explicit creation, search and gallery selection");
+}
 const episodeField = key => `#treatment-list [data-treatment-episode-key="${key}"]`;
 const episodeRow = "#treatment-outline .treatment-episode";
 function openOutline() {
@@ -250,6 +309,7 @@ async function run() {
     "character details"
   );
   log("OK character graph and record");
+  await checkCharacterEditor();
   await page("worldbuilding");
   click("#add-worldbuilding-section");
   input("[data-worldbuilding-section-title]", "แดนจำลอง");
@@ -440,6 +500,8 @@ async function run() {
   check($(episodeField("notes")).value === "เก็บเบาะแสไว้เฉลย", "cloud episode notes");
   await page("character-info");
   check($('[data-character-field="name"]').value === "วายุ", "cloud character");
+  check(count(castRow) === 2, "character list restored after sign-in");
+  checkSavedProfile();
   await page("chapters");
   await until("Word local cache", () => $("[data-open-chapter-word-file]"));
   check($("[data-open-chapter-word-file]").textContent === "ต้นฉบับ.docx", "local name persisted");
