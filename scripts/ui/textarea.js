@@ -3,6 +3,7 @@ document.addEventListener("keydown", event => {
   if (
     !(textarea instanceof HTMLTextAreaElement) ||
     textarea.dataset.treatmentEpisodeKey === "title" ||
+    textarea.dataset.eventKey === "title" ||
     event.key !== "Tab" ||
     event.altKey ||
     event.ctrlKey ||

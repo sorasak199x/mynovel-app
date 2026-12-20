@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="styles/advisor-base.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/treatment.css">
+  <link rel="stylesheet" href="styles/timeline.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
 </head>
@@ -242,35 +243,50 @@
           </div>
         </section>
         <section class="page" id="timeline">
-          <div class="page-heading">
-            <div><div class="eyebrow">ลำดับเหตุการณ์</div><h1>ไทม์ไลน์ของเรื่อง</h1><p class="subtitle">เรียงเหตุการณ์สำคัญ ใส่วันที่ ช่วงเวลา และรายละเอียดประกอบเรื่อง</p></div>
-            <div class="heading-actions">
-              <button type="button" class="button" id="add-timeline">＋ เพิ่มไทม์ไลน์</button>
-              <button type="button" class="button delete-button" id="delete-timeline">ลบไทม์ไลน์</button>
-              <button class="button primary" id="add-event">＋ เพิ่มเหตุการณ์</button>
-            </div>
-          </div>
-          <div class="timeline-toolbar">
-            <span>เรียงตามลำดับเรื่อง · ใช้ปุ่มลูกศรเพื่อจัดตำแหน่งเหตุการณ์</span>
-            <div class="timeline-tools">
+          <header class="chronicle-toolbar">
+            <h1>ไทม์ไลน์</h1>
+            <div class="chronicle-switcher">
               <select class="timeline-select" id="timeline-select" aria-label="เลือกไทม์ไลน์"></select>
-              <button type="button" class="icon-button timeline-rename-button" id="edit-timeline-name" aria-label="แก้ไขชื่อไทม์ไลน์" title="แก้ไขชื่อไทม์ไลน์"><svg class="pencil-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.04a1.003 1.003 0 0 0 0-1.42l-2.5-2.5a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 2-1.66z"></path></svg></button>
-              <input class="timeline-name-input" id="timeline-name" maxlength="80" placeholder="ตั้งชื่อไทม์ไลน์" hidden>
-              <strong id="timeline-count">0 เหตุการณ์</strong>
+              <input id="timeline-name" aria-label="ชื่อไทม์ไลน์" maxlength="80" placeholder="ตั้งชื่อไทม์ไลน์" hidden>
+              <button type="button" id="timeline-manage" aria-expanded="false" aria-controls="timeline-menu" aria-label="จัดการไทม์ไลน์" title="จัดการไทม์ไลน์"><span data-time-icon="more"></span></button>
+              <div class="chronicle-menu" id="timeline-menu" hidden>
+                <button type="button" id="add-timeline"><span data-time-icon="plus"></span>เพิ่มไทม์ไลน์</button>
+                <button type="button" id="edit-timeline-name"><span data-time-icon="pen"></span>เปลี่ยนชื่อไทม์ไลน์</button>
+                <button type="button" id="delete-timeline"><span data-time-icon="trash"></span>ลบไทม์ไลน์</button>
+              </div>
             </div>
+            <button type="button" id="timeline-browse" aria-expanded="false" aria-controls="timeline-outline" aria-label="รายการเหตุการณ์" title="รายการเหตุการณ์"><span data-time-icon="list"></span></button>
+            <button type="button" id="timeline-overview-toggle" aria-pressed="false" aria-controls="timeline-overview"><span data-time-icon="orbit"></span>ภาพรวม</button>
+            <button type="button" id="add-event"><span data-time-icon="plus"></span>เพิ่มเหตุการณ์</button>
+          </header>
+          <div id="timeline-workspace" hidden>
+            <nav id="timeline-outline" aria-label="ลำดับเหตุการณ์">
+              <div class="chronicle-caption">
+                <h2>ลำดับเหตุการณ์</h2><span id="timeline-count"></span>
+              </div>
+              <label class="chronicle-search">
+                <span data-time-icon="search"></span>
+                <input type="search" id="timeline-search" placeholder="ค้นหาเหตุการณ์หรือตัวละคร" aria-label="ค้นหาเหตุการณ์" autocomplete="off">
+              </label>
+              <div id="timeline-rail"></div>
+              <div id="timeline-no-match" hidden>ไม่พบเหตุการณ์<button type="button" id="timeline-clear">ล้างการค้นหา</button></div>
+            </nav>
+            <div id="timeline-list"></div>
           </div>
-          <section class="timeline-overview" aria-labelledby="timeline-overview-title">
-            <div class="timeline-overview-heading">
-              <h2 id="timeline-overview-title">สรุปไทม์ไลน์</h2>
-              <span>กดจุดเหตุการณ์เพื่อไปยังรายละเอียด</span>
-            </div>
-            <div class="timeline-summary-scroll">
-              <div class="timeline-summary-track" id="timeline-summary"></div>
-            </div>
+          <section id="timeline-overview" aria-label="ภาพรวมไทม์ไลน์" hidden>
+            <header class="chronicle-caption">
+              <h2>ลำดับเหตุการณ์ทั้งหมด</h2>
+              <div class="chronicle-controls">
+                <button type="button" data-pan="-1" aria-label="เลื่อนไปทางซ้าย"><span data-time-icon="left"></span></button>
+                <button type="button" data-pan="1" aria-label="เลื่อนไปทางขวา"><span data-time-icon="right"></span></button>
+              </div>
+            </header>
+            <div id="timeline-summary" tabindex="0" aria-label="เลือกเหตุการณ์เพื่อเปิดรายละเอียด"></div>
           </section>
-          <div class="timeline-list" id="timeline-list"></div>
-          <div class="timeline-add-more">
-            <button type="button" class="button primary" id="add-event-bottom">＋ เพิ่มเหตุการณ์</button>
+          <div id="timeline-empty" hidden>
+            <h2>วางเหตุการณ์แรกของเรื่อง</h2>
+            <p>บันทึกสิ่งที่เกิดขึ้น แล้วเชื่อมกับตอนในทรีตเมนต์ได้ทันที</p>
+            <button type="button" id="add-event-bottom"><span data-time-icon="plus"></span>สร้างเหตุการณ์แรก</button>
           </div>
         </section>
         <section class="page" id="chapters">

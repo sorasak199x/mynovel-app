@@ -115,6 +115,47 @@ async function checkTreatmentEditor() {
   check($("#treatment").scrollWidth <= $("#treatment").clientWidth + 1, "treatment fits the viewport");
   log("OK episode outline, search, reorder, single editor and continuous reading");
 }
+const timelinePoint = "#timeline-rail [data-pick-event]";
+const eventField = key => `#timeline-list .timeline-item [data-event-key="${key}"]`;
+const firstEvent = {
+  title: "เดินทางผ่านป่า",
+  date: "วันที่สอง",
+  era: "ฤดูฝน",
+  when: "ตอนเช้า",
+  cast: "วายุ",
+  details: "วายุพบรอยเท้าประหลาดที่ลำธารด้านหน้าประตูหิน\nเมื่อฝนหยุดตก รอยเท้าเหล่านั้นก็หายไปจนหมด",
+  notes: "เฉลยเรื่องรอยเท้าในตอนถัดไป",
+};
+async function checkTimelineEditor() {
+  once("#add-event", timelinePoint);
+  check(count(timelinePoint) === 2 && count("#timeline-list .timeline-item") === 1, "two events, one editor");
+  input(eventField("title"), "ข้ามสะพาน");
+  for (const direction of [-1, 1]) {
+    click("#timeline-event-more");
+    click(`[data-move-event][data-direction="${direction}"]`);
+    const points = w.document.querySelectorAll(timelinePoint);
+    check(points[direction === -1 ? 0 : 1].textContent.includes("ข้ามสะพาน"), "rail follows event order");
+    check($(eventField("title")).value === "ข้ามสะพาน", "reordering keeps the same event selected");
+  }
+  if (w.innerWidth <= 900 && $("#timeline-browse").getAttribute("aria-expanded") !== "true") {
+    click("#timeline-browse");
+  }
+  check($("#timeline-search").getClientRects().length, "timeline search is visible");
+  const visible = () => [...w.document.querySelectorAll(timelinePoint)].filter(row => row.getClientRects().length);
+  input("#timeline-search", "เดินทาง");
+  await until("filter timeline", () => visible().length === 1 && visible()[0].textContent.includes(firstEvent.title));
+  input("#timeline-search", "");
+  await until("clear timeline search", () => visible().length === 2);
+  if (w.innerWidth <= 900) click("#timeline-browse");
+  click("#timeline-overview-toggle");
+  check(count("#timeline-summary [data-summary-event-index]") === 2, "overview shows both events");
+  click('#timeline-summary [data-summary-event-index="0"]');
+  for (const [key, value] of Object.entries(firstEvent)) {
+    check($(eventField(key)).value === value, "overview returns to the first event with its " + key);
+  }
+  check($("#timeline").scrollWidth <= $("#timeline").clientWidth + 1, "timeline fits the viewport");
+  log("OK timeline search, reorder, overview and selected event");
+}
 function fixtureDocx(body = "<w:p><w:r><w:t>บททดสอบ</w:t></w:r></w:p>") {
   const enc = new TextEncoder();
   const path = enc.encode("word/document.xml");
@@ -222,24 +263,26 @@ async function run() {
   if (!$("#treatment-notes").open) click("#treatment-notes summary");
   input(episodeField("notes"), "เก็บเบาะแสไว้เฉลย");
   await page("timeline");
-  once("#add-event", ".timeline-item");
-  input('.timeline-item [data-event-key="details"]', "เดินทาง");
+  once("#add-event", timelinePoint);
+  for (const [key, value] of Object.entries(firstEvent)) input(eventField(key), value);
   await page("treatment");
   click("#episode-links-toggle");
   input("#event-query", "เดินทาง");
   click("#event-options button");
+  const linkedDetails = $("#treatment-list .episode-linked-summary[open] .episode-linked-details");
+  check(linkedDetails?.textContent.includes(firstEvent.details), "full timeline details appear without opening link controls");
   click("#episode-links-toggle");
   check($("[data-open-link]").textContent.includes("เดินทาง"), "linked event label");
   click("[data-open-link]");
   await active("timeline");
-  check(count(".timeline-item") === 1, "link does not duplicate an event");
+  check(count(timelinePoint) === 1 && $(eventField("details")).value === firstEvent.details, "open original event");
   await page("treatment");
   click("#episode-links-toggle");
   click("[data-unlink]");
   click("#cancel-delete-confirm");
   click("[data-unlink]");
   click("#accept-delete-confirm");
-  check(!$("#episode-links [data-open-link]") && $(episodeField("timeSpan")), "unlink restores manual time");
+  check(!$("#treatment-list .episode-linked-summary") && $(episodeField("timeSpan")), "unlink restores manual time");
   log("OK treatment and timeline link, jump, cancel and unlink");
   await page("vocabulary");
   input("#spelling-correct-word", "อนุญาต");
@@ -349,8 +392,7 @@ async function run() {
   await page("treatment");
   await checkTreatmentEditor();
   await page("timeline");
-  once("#add-event", ".timeline-item");
-  check(count(".timeline-item") === 2, "no duplicate timeline entries");
+  await checkTimelineEditor();
   click("#library-link");
   await active("library");
   check(count("[data-open-novel]") === 1, "one library item");
@@ -448,7 +490,7 @@ async function run() {
   click("#assistant-close");
   log("OK stop, sign out, restore paused answer, resume from widget and clear incomplete status");
   await page("timeline");
-  input('.timeline-item [data-event-key="details"]', "เหตุการณ์สำคัญ ".repeat(5200));
+  input(eventField("details"), "เหตุการณ์สำคัญ ".repeat(5200));
   await page("assistant");
   sendMessage("ทดสอบสรุปยาว");
   await until("summary synthesis", () => idle() && latest()?.textContent === "สรุปจากทุกส่วนแล้ว");
@@ -456,7 +498,7 @@ async function run() {
   check(!$("#assistant-page-messages").textContent.includes("หมายเหตุส่วน"), "no intermediate notes in transcript");
   log("OK large timeline split into parts with a single synthesized reply");
   await page("timeline");
-  input('.timeline-item [data-event-key="details"]', "เดินทาง");
+  input(eventField("details"), firstEvent.details);
   await page("assistant");
   const switchAccount = async email => {
     const db = w.switchTestAccount(email);

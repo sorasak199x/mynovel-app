@@ -1,9 +1,11 @@
 import { data } from "../app/session.js";
 import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
-import { $, escapeHTML } from "../ui/dom.js";
+import { $ } from "../ui/dom.js";
 import { icon, landscape } from "./treatment-art.js";
-import { editor, episodeLinks, eventLabel, matchesEpisode, outlineRow, readEntry, rowText } from "./treatment-view.js";
+import {
+  editor, episodeLinks, eventLabel, eventOption, matchesEpisode, outlineRow, readEntry, rowText,
+} from "./treatment-view.js";
 
 const save = sectionSaver("treatment");
 const page = $("#treatment");
@@ -124,6 +126,10 @@ function renderWorkspace() {
   select(active);
   filterOutline();
   renderPage();
+}
+
+export function selectTreatmentEpisode(episodeId) {
+  if (data) selections.set(data, episodeId);
 }
 
 export function showTreatment(openEvent) {
@@ -308,17 +314,19 @@ function showLinks(open) {
 function filterEvents() {
   const query = $("#event-query").value.trim().toLocaleLowerCase();
   const episode = data.treatment.episodes[active];
+  const items = [];
   options = [];
   for (const timeline of data.treatment.timelines) {
     for (const event of timeline.events) {
       if (event.treatmentEpisodeIds?.includes(episode.id)) continue;
-      const label = eventLabel({ timeline, event });
-      if (!query || label.toLocaleLowerCase().includes(query)) options.push({ timeline, event, label });
+      const link = { timeline, event };
+      const item = eventOption(link, options.length, query);
+      if (!item) continue;
+      items.push(item);
+      options.push(link);
     }
   }
-  $("#event-options").innerHTML = options.map(({ label }, i) =>
-    `<button type="button" data-event-index="${i}">${escapeHTML(label)}</button>`
-  ).join("") || "<span>ไม่พบเหตุการณ์อื่นที่ตรงกัน</span>";
+  $("#event-options").innerHTML = items.join("") || "<span>ไม่พบเหตุการณ์อื่นที่ตรงกัน</span>";
 }
 
 function detach(episode, link) {

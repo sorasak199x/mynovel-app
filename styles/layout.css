@@ -106,13 +106,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .worldbuilding-page .page-heading { align-items:flex-start; }
   h1 { font-size:24px; }
   .two-fields { grid-template-columns:1fr; gap:0; }
-  .timeline-item { grid-template-columns:36px minmax(0,1fr) 108px; gap:10px; }
-  .timeline-marker { width:34px; height:34px; }
-  .timeline-item:not(:last-child):after { left:16px; top:32px; }
-  .timeline-date-fields { grid-column:2; grid-row:1; grid-template-columns:1fr; }
-  .timeline-item-actions { grid-column:3; grid-row:1; flex-direction:row; align-items:flex-start; gap:4px; }
-  .timeline-item-actions .icon-button { flex:1; min-width:0; padding:4px 3px; font-size:10px; }
-  .timeline-card { grid-column:2/4; grid-row:2; }
   .card { padding:17px; }
   .character-toolbar { align-items:flex-start; flex-direction:column; }
 }
@@ -216,9 +209,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .chapter-editor .spelling-editor-highlight { padding:18px; }
   .chapter-editor-footer { flex-wrap:wrap; align-items:flex-start; }
   .chapter-editor-footer .button { min-height:44px; }
-  .timeline-toolbar { align-items:flex-start; flex-direction:column; }
-  .timeline-tools { width:100%; }
-  .timeline-select,.timeline-name-input,.custom-select-timeline-select { min-width:0; max-width:100%; }
   .assistant-messages { padding:12px; }
   .assistant-chat-toolbar { grid-template-columns:minmax(0,1fr) auto auto; gap:5px; padding:7px; }
   .assistant-chat-toolbar .button { padding:6px 7px; font-size:10px; }
