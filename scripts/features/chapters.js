@@ -10,3 +10,7 @@ export const chapterView = lazyView(
 export function refreshWordArchive() {
   return chapterView.loaded?.renderChapterWordArchive();
 }
+
+export function resetWordSession() {
+  chapterView.loaded?.resetWordSession();
+}

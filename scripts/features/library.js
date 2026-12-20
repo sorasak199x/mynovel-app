@@ -1,5 +1,6 @@
 import { showPage } from "../app/router.js";
 import {
+  authGeneration,
   authenticatedUser,
   cloudWorkspaceLoaded,
   data,
@@ -129,7 +130,7 @@ async function openNovel(id) {
     try {
       await Promise.all([store.hydrate(selectedProject, ["overview"]), store.loadChat(id)]);
     } catch (error) {
-      showProjectLoadError("library", error);
+      if (store.current() && generation === openNovelGeneration) showProjectLoadError("library", error);
       return;
     }
     if (!store.current() || generation !== openNovelGeneration || !workspace.projects.includes(selectedProject))
@@ -181,6 +182,16 @@ const closeDeleteNovelDialog = () => {
   $("#confirm-delete-novel").disabled = true;
 };
 
+export function resetLibrarySession() {
+  ++openNovelGeneration;
+  novelDialog.close();
+  $("#novel-form").reset();
+  closeDeleteNovelDialog();
+  delete deleteNovelDialog.dataset.novelId;
+  $("#delete-novel-message").textContent = "";
+  $("#delete-novel-confirmation").placeholder = "";
+}
+
 $("#close-delete-novel-dialog").addEventListener("click", closeDeleteNovelDialog);
 
 $("#cancel-delete-novel").addEventListener("click", closeDeleteNovelDialog);
@@ -195,26 +206,33 @@ $("#confirm-delete-novel").addEventListener("click", async () => {
   if (!project || $("#delete-novel-confirmation").value !== (project.title || "นิยายไม่มีชื่อ")) return;
   const confirmButton = $("#confirm-delete-novel");
   confirmButton.disabled = true;
+  const generation = authGeneration;
   let archiveCleanupError = null;
   try {
     await deleteChapterWordArchiveFilesForNovel(project.id);
   } catch (error) {
+    if (generation !== authGeneration) return;
     console.error("Could not remove Word archive for deleted novel:", error);
     archiveCleanupError = error;
   }
+  if (generation !== authGeneration) return;
   try {
     if (window.indexedDB) await deleteLocalProjectSections(project.id, "local");
+    if (generation !== authGeneration) return;
     if (authenticatedUser) {
       if (window.indexedDB) await deleteLocalProjectSections(project.id, authenticatedUser.uid);
+      if (generation !== authGeneration) return;
       if (!libraryStore && firebaseDatabaseApi.remove)
         await firebaseDatabaseApi.remove(projectContentReference(authenticatedUser, project.id));
     }
   } catch (error) {
+    if (generation !== authGeneration) return;
     console.error("Could not remove split novel data:", error);
     window.alert(`ลบนิยายไม่สำเร็จ: ${error.message || "ลบข้อมูลที่แยกเก็บไว้ไม่ได้"}`);
     confirmButton.disabled = false;
     return;
   }
+  if (generation !== authGeneration) return;
   pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id));
   if (authenticatedUser) pendingLegacyProjectPayloads.delete(legacyProjectKey(project.id, authenticatedUser.uid));
   checkinProjectCache.delete(project.id);

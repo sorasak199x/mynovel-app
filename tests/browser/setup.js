@@ -28,7 +28,16 @@
       report("Attempted external request");
       throw new Error("Not allowed");
     }
-    if (u.pathname === "/api/chat") top.posts++;
+    if (u.pathname === "/api/chat") {
+      top.posts++;
+      const { message } = JSON.parse(args[0].body);
+      if (message === "late A" || message === "hold B") {
+        // Intentionally ignore abort. Even a stale transport callback must be harmless.
+        return new Promise(resolve => {
+          (window.heldReplies ??= {})[message] = () => resolve(Response.json({ reply: "answer " + message }));
+        });
+      }
+    }
     return fetchLocal.call(window, url, ...args);
   };
 })();

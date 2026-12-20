@@ -38,6 +38,11 @@ export class LibraryStore {
     this.reading=new Map();
     this.base=catalogData({version:3});
     this.queue=Promise.resolve();
+    // Only remote operations share the network queue. A blocked upload must
+    // never hold newer edits in memory while waiting for the server.
+    this.draftQueue=Promise.resolve();
+    this.draftRevision=0;
+    this.editRevision=0;
   }
   current(){return libraryStore===this && authenticatedUser?.uid===this.uid}
   enqueue(work){
@@ -110,9 +115,12 @@ export class LibraryStore {
     state.entry=row;
     return row;
   }
-  packChats(values,prior){
+  packChats(values,prior,projectIds){
     const refs={...prior};
     for(const [id,state] of Object.entries(values||{})){
+      // Never enqueue a stray reply for a project outside the active library.
+      // Keep untouched remote references and legacy migration data intact.
+      if(projectIds && !projectIds.has(id))continue;
       const key=firebaseSafeKey(id);
       refs[key]=this.token(state,refs[key]);
     }
@@ -127,7 +135,10 @@ export class LibraryStore {
     }
   }
   pack(){
-    return {version:3,projects:workspace.projects.map(p=>this.packProject(p)),activeProjectId:workspace.activeProjectId,assistantChats:this.packChats(workspace.assistantChats,this.chatRefs)};
+    const projects=workspace.projects.map(p=>this.packProject(p));
+    const ids=new Set(projects.map(p=>String(p.id)));
+    const assistantChats=this.packChats(workspace.assistantChats,this.chatRefs,ids);
+    return {version:3,projects,activeProjectId:workspace.activeProjectId,assistantChats};
   }
   project(row){
     const p={id:row.id,title:row.title,genre:row.genre||"",checklistStatus:row.checklistStatus,characterCount:row.characterCount||0,
@@ -254,12 +265,26 @@ export class LibraryStore {
     }
     return null;
   }
-  async draft(next=this.pack()){
-    if(!window.indexedDB)return;
+  async draft(next){
+    if(!this.current() || !window.indexedDB)return false;
+    next ??= this.pack();
     const needed=this.references(next);
     for(const key of this.pending.keys())if(!needed.has(key)){this.pending.delete(key);this.values.delete(key);}
-    await writeLocalProjectSection("v3-draft",this.tabKey,sameWorkspaceValue(next,this.base)?null:
-      {base:this.base,next,records:Object.fromEntries(this.pending)},this.uid);
+    // Capture the owner, catalog and immutable JSON payloads together. An
+    // earlier write may still be pending when this snapshot is requested.
+    const {tabKey,uid}=this;
+    const revision=++this.draftRevision;
+    const journal=sameWorkspaceValue(next,this.base)?null:{
+      base:cloneWorkspaceSnapshot(this.base),
+      next:cloneWorkspaceSnapshot(next),
+      records:Object.fromEntries(this.pending)
+    };
+    const write=this.draftQueue.then(()=>
+      writeLocalProjectSection("v3-draft",tabKey,journal,uid,revision)
+    );
+    this.draftQueue=write.catch(()=>{});
+    await write;
+    return true;
   }
   references(manifest){
     const keys=new Set(Object.values(manifest.assistantChats||{}));
@@ -326,23 +351,33 @@ export class LibraryStore {
     return catalogData(reply.snapshot.val());
   }
   async commit(){
+    if(!this.current())return;
     const next=cloneWorkspaceSnapshot(this.pack()),base=this.base;
-    if(sameWorkspaceValue(next,base))return;
+    if(sameWorkspaceValue(next,base)){
+      const revision=this.editRevision;
+      await this.draft(next);
+      if(this.current() && revision===this.editRevision)this.view.setStatus("บันทึกบนคลาวด์แล้ว");
+      return;
+    }
     const needed=this.references(next);
     const uploaded=[...this.pending].filter(([key])=>needed.has(key));
     await this.draft(next);
     await this.uploadAll(uploaded);
+    if(!this.current())return;
     const accepted=await this.publish(base,next);
     if(!this.current())return;
     const current=this.pack(),merged=this.merge(next,current,accepted);
     this.base=accepted;
     for(const [key] of uploaded)this.pending.delete(key);
     if(!sameWorkspaceValue(merged,current))this.apply(merged);
+    const revision=this.editRevision;
+    const synced=sameWorkspaceValue(merged,accepted);
     await this.draft(merged);
+    if(!this.current())return;
     const live=this.references(accepted),remove={};
     for(const key of this.references(base))if(!live.has(key)){remove["records/"+key]=null;this.values.delete(key);}
     if(Object.keys(remove).length)await firebaseDatabaseApi.update(this.root,remove);
-    this.view.setStatus("บันทึกบนคลาวด์แล้ว");
+    if(this.current() && synced && revision===this.editRevision)this.view.setStatus("บันทึกบนคลาวด์แล้ว");
   }
   blocks(text){return text.match(/[\s\S]{1,65536}/gu)||[""]}
 }

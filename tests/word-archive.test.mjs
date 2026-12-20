@@ -1,0 +1,310 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import {
+  authGeneration, nextAuthGeneration, setAuthenticatedUser, setCloudWorkspaceLoaded, setDatabase,
+} from "../scripts/app/session.js";
+import {
+  deleteChapterWordArchiveFile, deleteChapterWordArchiveFilesForNovel,
+  listChapterWordArchiveFiles, loadChapterWordArchiveFile, saveChapterWordArchiveFile,
+} from "../scripts/features/word/archive.js";
+import {
+  bindDriveConnection, chapterWordDriveReady, resetDriveAccess, restoreChapterWordDriveAccess,
+} from "../scripts/features/word/drive.js";
+
+// Exercise the production storage code and header index without opening a browser.
+const stores = { files: new Map(), headers: new Map() };
+globalThis.IDBKeyRange = { only: key => key };
+function fakeCursor(rows, store, transaction) {
+  const request = {};
+  function advance() {
+    const value = rows.shift();
+    request.result = value && {
+      value,
+      primaryKey: value.id,
+      continue: advance,
+      delete: () => store.delete(value.id),
+    };
+    request.onsuccess();
+  }
+  queueMicrotask(() => {
+    advance();
+    transaction.oncomplete();
+  });
+  return request;
+}
+
+function requestFor(result, transaction) {
+  const request = { result: structuredClone(result) };
+  queueMicrotask(() => {
+    request.onsuccess();
+    transaction?.oncomplete?.();
+  });
+  return request;
+}
+globalThis.indexedDB = {
+  open() {
+    const request = {};
+    queueMicrotask(() => {
+      request.result = {
+        transaction() {
+          return {
+            abort() { this.onabort(); },
+            objectStore(name) {
+              const store = stores[name];
+              return {
+                get: id => requestFor(store.get(id), this),
+                put: row => store.set(row.id, structuredClone(row)),
+                delete: id => store.delete(id),
+                index: key => ({
+                  getAll: value => requestFor([...store.values()].filter(row => row[key] === value), this),
+                  openCursor: value => fakeCursor([...store.values()].filter(row => row[key] === value), store, this),
+                }),
+              };
+            },
+          };
+        },
+      };
+      request.onsuccess();
+    });
+    return request;
+  },
+};
+globalThis.document = { querySelector: () => null };
+
+const user = { uid: "author", getIdToken: async () => "fake" };
+const load = () => loadChapterWordArchiveFile("n", "doc");
+const save = saveChapterWordArchiveFile;
+const rename = (file, name = "new.docx") => save({ ...file, name }, { uploadBlob: false });
+function draft(text) {
+  const blob = new Blob([text]);
+  return { id: "doc", novelId: "n", name: "old.docx", createdAt: 1, type: "docx", size: blob.size, blob };
+}
+
+let remote, media, uploads, downloads, beforeDownload, beforeUpload, beforeSet, beforeInitiation, authorize;
+beforeEach(async t => {
+  stores.files.clear();
+  stores.headers.clear();
+  remote = { ...draft("A"), driveFileId: "drive", updatedAt: 2 };
+  delete remote.blob;
+  media = new Blob(["A"]);
+  uploads = downloads = 0;
+  beforeDownload = beforeUpload = beforeSet = beforeInitiation = authorize = null;
+  resetDriveAccess();
+  setAuthenticatedUser(user);
+  setCloudWorkspaceLoaded(true);
+  setDatabase({
+    ref: (_, path) => path,
+    get: async path => ({
+      exists: () => true,
+      val: () => path.endsWith("/doc") ? remote : { doc: remote },
+    }),
+    set: async (_, value) => {
+      await beforeSet?.();
+      remote = value;
+    },
+  }, {});
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url === "/api/drive/authorize") return authorize();
+    if (url === "/api/drive/token") return Response.json({ accessToken: "fake", expiresIn: 60 });
+    if (url.includes("alt=media")) {
+      downloads++;
+      const response = new Response(media);
+      await beforeDownload?.();
+      return response;
+    }
+    if (url.includes("uploadType=resumable")) {
+      await beforeInitiation?.();
+      return new Response("", { headers: { Location: "https://fake.invalid/upload" } });
+    }
+    if (url === "https://fake.invalid/upload") {
+      uploads++;
+      await beforeUpload?.();
+      media = options.body;
+      return Response.json({ id: "drive" });
+    }
+    if (options.method === "PATCH") return Response.json({ id: "drive" });
+    if (url.includes("/files/drive?")) return Response.json({ parents: ["folder"] });
+    assert.match(url, /\/files\?q=/);
+    return Response.json({ files: [{
+      id: "folder", name: "นิยายไม่มีชื่อ", mimeType: "application/vnd.google-apps.folder",
+      appProperties: { fableWordArchive: "1", fableWordNovelFolder: "1", fableNovelId: "n" },
+    }] });
+  });
+  await restoreChapterWordDriveAccess(user, authGeneration, () => {});
+  assert.ok(chapterWordDriveReady());
+});
+
+test("rename after an offline edit keeps the new content pending until it is actually uploaded", async () => {
+  setCloudWorkspaceLoaded(false);
+  await save(draft("AB"));
+  setCloudWorkspaceLoaded(true);
+  const result = await rename(await load());
+  assert.equal(result.cloudSynced, false);
+  assert.equal(remote.name, "new.docx");
+  assert.equal(remote.size, 1);
+  assert.equal(await media.text(), "A");
+  const [header] = await listChapterWordArchiveFiles("n");
+  assert.equal(header.name, "new.docx");
+  assert.equal(header.size, 2);
+  assert.equal(header.cloudSynced, false);
+  assert.ok(header.hasBlob);
+  assert.ok(!("blob" in header));
+  const reopened = await load();
+  assert.equal(reopened.cloudPendingSync, true);
+  assert.equal(await reopened.blob.text(), "AB");
+  assert.equal(downloads, 0);
+  assert.equal(uploads, 0);
+  assert.equal((await save(reopened)).cloudSynced, true);
+  assert.equal(await media.text(), "AB");
+  assert.equal(remote.size, 2);
+  assert.equal(uploads, 1);
+  assert.equal((await load()).cloudPendingSync, false);
+  assert.equal(downloads, 0);
+});
+
+test("offline name changes on a clean cache never upload stale bytes over newer Drive content", async () => {
+  const cached = await load();
+  setCloudWorkspaceLoaded(false);
+  await rename(cached);
+  remote = { ...remote, size: 3, updatedAt: 3 };
+  media = new Blob(["ABC"]);
+  setCloudWorkspaceLoaded(true);
+  assert.equal((await listChapterWordArchiveFiles("n"))[0].name, "new.docx");
+  assert.equal((await save(await load())).cloudSynced, true);
+  assert.equal(uploads, 0);
+  assert.equal(remote.size, 3);
+  assert.equal(remote.name, "new.docx");
+  assert.equal(await (await load()).blob.text(), "ABC");
+});
+
+test("a stale rename uses the latest local blob, including pre-upgrade pending records", async () => {
+  const old = await load();
+  stores.files.set("doc", { ...draft("ABC"), cloudPendingSync: true });
+  await rename(old);
+  const current = await load();
+  assert.equal(current.cloudPendingSync, true);
+  assert.equal(await current.blob.text(), "ABC");
+  await assert.rejects(save(old), /เปลี่ยนแปลง/);
+  assert.equal(uploads, 0);
+});
+
+test("finishing a stale download returns and preserves a newer local edit", async () => {
+  beforeDownload = async () => {
+    setCloudWorkspaceLoaded(false);
+    await save(draft("AB"));
+    setCloudWorkspaceLoaded(true);
+  };
+  const opened = await load();
+  assert.equal(await opened.blob.text(), "AB");
+  assert.equal(opened.cloudPendingSync, true);
+  assert.equal(stores.headers.get("doc").size, 2);
+});
+
+test("a slow upload cannot mark a later edit synced or overtake its upload", async () => {
+  const firstStarted = Promise.withResolvers();
+  const releaseFirst = Promise.withResolvers();
+  beforeUpload = () => {
+    firstStarted.resolve();
+    return releaseFirst.promise;
+  };
+  const first = save(draft("AB"));
+  await firstStarted.promise;
+  const next = save(draft("ABC"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(uploads, 1);
+  assert.equal(await (await load()).blob.text(), "ABC");
+  releaseFirst.resolve();
+  assert.equal((await first).cloudSynced, false);
+  assert.equal((await next).cloudSynced, true);
+  assert.equal(await media.text(), "ABC");
+  assert.equal(uploads, 2);
+  assert.equal((await load()).cloudPendingSync, false);
+});
+
+test("a failed rename leaves the pending file available to reopen and retry", async () => {
+  setCloudWorkspaceLoaded(false);
+  await save(draft("AB"));
+  setCloudWorkspaceLoaded(true);
+  beforeSet = () => { throw new Error("offline"); };
+  await assert.rejects(rename(await load()), /offline/);
+  assert.equal((await listChapterWordArchiveFiles("n"))[0].name, "new.docx");
+  assert.equal(await (await load()).blob.text(), "AB");
+  assert.equal((await load()).cloudPendingSync, true);
+});
+
+test("switching accounts before the local transaction finishes blocks cloud writes", async () => {
+  const saving = save(draft("AB"));
+  nextAuthGeneration();
+  setAuthenticatedUser({ ...user, uid: "another" });
+  await assert.rejects(saving, /บัญชี/);
+  assert.equal(uploads, 0);
+  assert.equal(await media.text(), "A");
+});
+
+test("account ownership protects new local drafts during read, write, rename and deletion", async () => {
+  setCloudWorkspaceLoaded(false);
+  await save(draft("AB"));
+  const stale = await load();
+  nextAuthGeneration();
+  setAuthenticatedUser({ ...user, uid: "other" });
+  assert.deepEqual(await listChapterWordArchiveFiles("n"), []);
+  await assert.rejects(load(), /ไม่พบไฟล์/);
+  await assert.rejects(save(draft("X")), /บัญชีอื่น/);
+  await assert.rejects(rename(stale), /บัญชีอื่น/);
+  await deleteChapterWordArchiveFile("doc", "n");
+  await save({ ...draft("X"), id: "other" });
+  await deleteChapterWordArchiveFilesForNovel("n");
+  assert.deepEqual([...stores.files.keys()], ["doc"]);
+  assert.deepEqual([...stores.headers.keys()], ["doc"]);
+  nextAuthGeneration();
+  setAuthenticatedUser(user);
+  assert.equal(await (await load()).blob.text(), "AB");
+  await deleteChapterWordArchiveFile("doc", "n");
+  assert.equal(stores.files.size, 0);
+  assert.equal(stores.headers.size, 0);
+});
+
+test("a changed session prevents the second step of a resumable upload", async () => {
+  beforeInitiation = () => nextAuthGeneration();
+  await assert.rejects(save(draft("AB")), /บัญชี/);
+  assert.equal(uploads, 0);
+  assert.equal((await load()).cloudPendingSync, true);
+});
+
+for (const successful of [true, false]) {
+  test(`late Drive consent ${successful ? "success" : "failure"} cannot replace a subsequent account's token`, async t => {
+    let click;
+    const button = {
+      addEventListener: (_, fn) => { click = fn; },
+      removeAttribute() {},
+    };
+    t.mock.method(document, "querySelector", selector => selector === "#chapter-word-connect-drive" ? button : null);
+    globalThis.window = {
+      FABLE_FIREBASE_CONFIG: { googleOAuthClientId: "fake" },
+      google: { accounts: { oauth2: {
+        initCodeClient: ({ callback }) => ({ requestCode: () => callback({ code: "fake" }) }),
+      } } },
+    };
+    t.after(() => { delete globalThis.window; });
+    const started = Promise.withResolvers();
+    const delayed = Promise.withResolvers();
+    authorize = () => {
+      started.resolve();
+      return delayed.promise;
+    };
+    bindDriveConnection(() => assert.fail("must not refresh the other account"));
+    const pending = click({ currentTarget: button });
+    await started.promise;
+    nextAuthGeneration();
+    resetDriveAccess();
+    const other = { ...user, uid: "other" };
+    setAuthenticatedUser(other);
+    await restoreChapterWordDriveAccess(other, authGeneration, () => {});
+    assert.ok(chapterWordDriveReady());
+    if (successful) delayed.resolve(Response.json({ accessToken: "stale", expiresIn: 60 }));
+    else delayed.reject(new Error("stale"));
+    await pending;
+    assert.ok(chapterWordDriveReady());
+    assert.equal(button.disabled, false);
+  });
+}

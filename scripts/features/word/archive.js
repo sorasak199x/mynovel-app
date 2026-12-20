@@ -1,5 +1,6 @@
-import { firebaseDatabaseApi } from "../../app/session.js";
+import { authenticatedUser, firebaseDatabaseApi } from "../../app/session.js";
 import {
+  captureChapterWordAccount,
   chapterWordCloudDatabaseReady,
   chapterWordCloudMetadataFromValue,
   chapterWordCloudMetadataRef,
@@ -14,19 +15,23 @@ import {
   chapterWordArchiveTransactionDone,
   deleteLocalChapterWordArchiveFile,
   listLocalChapterWordArchiveFiles,
+  matchesWordArchiveOwner,
   openChapterWordArchiveDatabase,
-  saveLocalChapterWordArchiveFile,
+  updateLocalChapterWordArchiveFile,
 } from "./local.js";
 import { $ } from "../../ui/dom.js";
 
 export async function listChapterWordArchiveFiles(novelId) {
-  const localFiles = (await listLocalChapterWordArchiveFiles(novelId)).map(file => ({
+  const assertSession = captureChapterWordAccount();
+  const localFiles = (await listLocalChapterWordArchiveFiles(novelId, authenticatedUser?.uid ?? null)).map(file => ({
     ...file,
     cloudSynced: false,
   }));
+  assertSession();
   if (!chapterWordCloudDatabaseReady()) return localFiles;
   try {
     const snapshot = await firebaseDatabaseApi.get(chapterWordCloudMetadataRef(novelId));
+    assertSession();
     if (!snapshot.exists()) return localFiles;
     const value = snapshot.val();
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -36,11 +41,11 @@ export async function listChapterWordArchiveFiles(novelId) {
     const cloudFiles = Object.entries(value).map(([fileId, metadata]) => {
       const cloudFile = chapterWordCloudMetadataFromValue(novelId, fileId, metadata);
       const localFile = localById.get(fileId);
+      if (localFile?.cloudPendingSync) return localFile;
       return {
         ...cloudFile,
         hasBlob: Boolean(localFile?.hasBlob),
-        cloudPendingSync: Boolean(localFile?.cloudPendingSync),
-        cloudSynced: !localFile?.cloudPendingSync,
+        cloudPendingSync: false,
       };
     });
     const cloudIds = new Set(cloudFiles.map(file => file.id));
@@ -48,6 +53,7 @@ export async function listChapterWordArchiveFiles(novelId) {
       (left, right) => right.createdAt - left.createdAt || left.name.localeCompare(right.name, "th")
     );
   } catch (error) {
+    assertSession();
     console.error("Could not load cloud chapter Word archive:", error);
     const status = $("#chapter-word-archive-status");
     if (status)
@@ -56,46 +62,85 @@ export async function listChapterWordArchiveFiles(novelId) {
   }
 }
 
+const pendingCloudWrites = new Map();
+
 export async function saveChapterWordArchiveFile(record, { uploadBlob = true } = {}) {
-  const hasBlob = record.blob instanceof Blob;
-  if (hasBlob) await saveLocalChapterWordArchiveFile({ ...record, cloudPendingSync: true });
-  if (!chapterWordCloudDatabaseReady()) return { cloudSynced: false };
-  const metadataRef = chapterWordCloudMetadataRef(record.novelId, record.id);
-  if (!uploadBlob || !hasBlob) {
-    const currentSnapshot = await firebaseDatabaseApi.get(metadataRef);
-    if (!currentSnapshot.exists()) return { cloudSynced: false };
-    const current = chapterWordCloudMetadataFromValue(record.novelId, record.id, currentSnapshot.val());
-    await renameChapterWordDriveFile(current.driveFileId, record.name);
-    await firebaseDatabaseApi.set(metadataRef, {
-      id: current.id,
-      novelId: current.novelId,
+  const assertSession = captureChapterWordAccount();
+  const ownerUid = authenticatedUser?.uid ?? null;
+  const renameOnly =
+    !uploadBlob || !(record.blob instanceof Blob) || (record.cloudPendingSync && record.contentPendingSync === false);
+  const pending = await updateLocalChapterWordArchiveFile(record.id, local => {
+    assertSession();
+    if (!matchesWordArchiveOwner(local, ownerUid) || !matchesWordArchiveOwner(record, ownerUid))
+      throw new Error("ไฟล์ Word ในเครื่องนี้อยู่ในบัญชีอื่น");
+    if (local && local.novelId !== record.novelId) throw new Error("ไฟล์นี้อยู่ในนิยายเรื่องอื่น");
+    if (uploadBlob && record.archiveRevision && record.archiveRevision !== local?.archiveRevision)
+      throw new Error("ไฟล์ Word มีการเปลี่ยนแปลง กรุณาซิงก์อีกครั้ง");
+    // A rename can start from an old dialog snapshot. Change only the latest copy's name.
+    const source = renameOnly ? local || record : record;
+    if (!(source.blob instanceof Blob)) return null;
+    return {
+      ...source,
+      ownerUid,
       name: record.name,
-      type: record.type || current.type,
-      size: Number.isFinite(record.size) ? record.size : current.size,
-      createdAt: current.createdAt,
-      driveFileId: current.driveFileId,
-      updatedAt: Date.now(),
-    });
-    let cacheWarning = null;
-    if (hasBlob) {
-      try {
-        await saveLocalChapterWordArchiveFile({ ...record, cloudPendingSync: false, cloudSynced: true });
-      } catch (error) {
-        console.error("Could not update the local Word sync marker:", error);
-        cacheWarning = error;
-      }
-    }
-    return { cloudSynced: true, cacheWarning };
+      size: source.blob.size,
+      archiveRevision: createChapterWordArchiveId(),
+      cloudSynced: false,
+      cloudPendingSync: true,
+      // Older cache entries have only cloudPendingSync. Treat them as unsent content.
+      contentPendingSync: !renameOnly || (source.contentPendingSync ?? source.cloudPendingSync ?? !source.cloudSynced),
+    };
+  });
+  assertSession();
+  if (!chapterWordDriveReady()) {
+    if (!pending) throw new Error(chapterWordDriveSetupMessage());
+    return { cloudSynced: false };
   }
-  if (!chapterWordDriveReady()) return { cloudSynced: false };
-  if (record.blob.size > MAX_CHAPTER_WORD_FILE_SIZE) {
-    throw new Error("ไฟล์ Word มีขนาดเกินขีดจำกัด 100 MB");
+
+  // Persist edits immediately above, but never let two uploads to one Drive file race.
+  const previous = pendingCloudWrites.get(record.id);
+  const write = (previous || Promise.resolve()).then(() =>
+    syncChapterWordArchiveFile(pending || record, renameOnly, assertSession)
+  );
+  const settled = write.catch(() => {});
+  pendingCloudWrites.set(record.id, settled);
+  try {
+    return await write;
+  } finally {
+    if (pendingCloudWrites.get(record.id) === settled) pendingCloudWrites.delete(record.id);
   }
+}
+
+async function syncChapterWordArchiveFile(record, renameOnly, assertSession) {
+  assertSession();
+  if (!chapterWordDriveReady()) throw new Error(chapterWordDriveSetupMessage());
+  const metadataRef = chapterWordCloudMetadataRef(record.novelId, record.id);
   const currentSnapshot = await firebaseDatabaseApi.get(metadataRef);
+  assertSession();
   const current = currentSnapshot.exists()
     ? chapterWordCloudMetadataFromValue(record.novelId, record.id, currentSnapshot.val())
     : null;
+  if (renameOnly) {
+    if (!current) {
+      if (!record.blob) throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+      return { cloudSynced: false };
+    }
+    await renameChapterWordDriveFile(current.driveFileId, record.name);
+    assertSession();
+    const metadata = { ...currentSnapshot.val(), name: record.name, updatedAt: Date.now() };
+    await firebaseDatabaseApi.set(metadataRef, metadata);
+    assertSession();
+    if (!record.blob) return { cloudSynced: true };
+    if (record.contentPendingSync) return { cloudSynced: false };
+    // A newer remote version must still invalidate a stale cached blob on open.
+    const sameVersion = current.driveFileId === record.driveFileId && current.updatedAt === record.updatedAt;
+    return markChapterWordArchiveSynced(record, sameVersion ? { updatedAt: metadata.updatedAt } : {});
+  }
+  if (record.blob.size > MAX_CHAPTER_WORD_FILE_SIZE) {
+    throw new Error("ไฟล์ Word มีขนาดเกินขีดจำกัด 100 MB");
+  }
   const uploaded = await uploadChapterWordFileToDrive(record, current);
+  assertSession();
   const metadata = {
     id: record.id,
     novelId: record.novelId,
@@ -109,7 +154,8 @@ export async function saveChapterWordArchiveFile(record, { uploadBlob = true } =
   try {
     await firebaseDatabaseApi.set(metadataRef, metadata);
   } catch (error) {
-    if (!current) {
+    assertSession();
+    if (!current && !record.driveFileId) {
       let cleanupError = null;
       try {
         await deleteChapterWordDriveFile(uploaded.driveFileId);
@@ -125,24 +171,36 @@ export async function saveChapterWordArchiveFile(record, { uploadBlob = true } =
     }
     throw error;
   }
-  let cacheWarning = null;
+  assertSession();
+  return markChapterWordArchiveSynced(record, metadata);
+}
+
+async function markChapterWordArchiveSynced(record, metadata) {
   try {
-    await saveLocalChapterWordArchiveFile({ ...record, ...metadata, cloudPendingSync: false, cloudSynced: true });
+    const saved = await updateLocalChapterWordArchiveFile(record.id, local => {
+      if (local?.archiveRevision !== record.archiveRevision || !matchesWordArchiveOwner(local, record.ownerUid))
+        return null;
+      return { ...local, ...metadata, cloudPendingSync: false, contentPendingSync: false, cloudSynced: true };
+    });
+    return { cloudSynced: saved?.archiveRevision === record.archiveRevision, cacheWarning: null };
   } catch (error) {
     console.error("Could not update the local Word sync marker:", error);
-    cacheWarning = error;
+    return { cloudSynced: true, cacheWarning: error };
   }
-  return { cloudSynced: true, cacheWarning };
 }
 
 export async function loadChapterWordArchiveFile(novelId, fileId) {
+  const assertSession = captureChapterWordAccount();
+  const ownerUid = authenticatedUser?.uid ?? null;
   const database = await openChapterWordArchiveDatabase();
   const request = database.transaction("files", "readonly").objectStore("files").get(fileId);
   const local = await new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
-  let file = local?.novelId === novelId ? local : null;
+  assertSession();
+  let file = local?.novelId === novelId && matchesWordArchiveOwner(local, ownerUid) ? local : null;
+  if (file?.cloudPendingSync && file.blob instanceof Blob) return file;
   if (chapterWordCloudDatabaseReady()) {
     try {
       const snap = await firebaseDatabaseApi.get(chapterWordCloudMetadataRef(novelId, fileId));
@@ -156,40 +214,72 @@ export async function loadChapterWordArchiveFile(novelId, fileId) {
       if (!file) throw error;
     }
   }
+  assertSession();
   if (!file) throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
   if (file.blob instanceof Blob) return file;
   if (!file.cloudSynced) throw new Error("ไม่พบข้อมูลไฟล์ในเบราว์เซอร์");
   if (!chapterWordDriveReady()) throw new Error(chapterWordDriveSetupMessage());
   const blob = await downloadChapterWordFileFromDrive(file.driveFileId);
-  const loadedFile = { ...file, blob, cloudSynced: true, cloudPendingSync: false };
-  let cacheWarning = null;
+  assertSession();
+  const loadedFile = {
+    ...file,
+    ownerUid,
+    blob,
+    archiveRevision: createChapterWordArchiveId(),
+    cloudSynced: true,
+    cloudPendingSync: false,
+  };
+  let cached;
   try {
-    await saveLocalChapterWordArchiveFile(loadedFile);
+    cached = await updateLocalChapterWordArchiveFile(fileId, latest => {
+      assertSession();
+      if (
+        !matchesWordArchiveOwner(latest, ownerUid) ||
+        (latest && latest.novelId !== novelId) ||
+        latest?.cloudPendingSync ||
+        latest?.archiveRevision !== local?.archiveRevision ||
+        Boolean(latest) !== Boolean(local)
+      )
+        return null;
+      return loadedFile;
+    });
   } catch (error) {
+    assertSession();
     console.error("Could not cache downloaded chapter Word file:", error);
-    cacheWarning = error;
+    return { ...loadedFile, cacheWarning: error };
   }
-  return { ...loadedFile, cacheWarning };
+  assertSession();
+  if (!cached) throw new Error("ไม่พบไฟล์ อาจถูกลบไปแล้ว");
+  if (cached.novelId !== novelId || !matchesWordArchiveOwner(cached, ownerUid)) return loadedFile;
+  return cached;
 }
 
 export async function deleteChapterWordArchiveFile(id, novelId) {
+  const assertSession = captureChapterWordAccount();
+  const ownerUid = authenticatedUser?.uid ?? null;
   if (chapterWordCloudDatabaseReady()) {
     const metadataRef = chapterWordCloudMetadataRef(novelId, id);
     const snapshot = await firebaseDatabaseApi.get(metadataRef);
+    assertSession();
     if (snapshot.exists()) {
       if (!chapterWordDriveReady()) throw new Error(chapterWordDriveSetupMessage());
       const cloudFile = chapterWordCloudMetadataFromValue(novelId, id, snapshot.val());
       await deleteChapterWordDriveFile(cloudFile.driveFileId);
+      assertSession();
       await firebaseDatabaseApi.remove(metadataRef);
     }
   }
-  await deleteLocalChapterWordArchiveFile(id);
+  assertSession();
+  await deleteLocalChapterWordArchiveFile(id, novelId, ownerUid);
 }
 
 export async function deleteChapterWordArchiveFilesForNovel(novelId) {
+  const assertSession = captureChapterWordAccount();
+  const ownerUid = authenticatedUser?.uid ?? null;
   if (chapterWordCloudDatabaseReady()) {
     const metadataRef = chapterWordCloudMetadataRef(novelId);
     const snapshot = await firebaseDatabaseApi.get(metadataRef);
+    assertSession();
     if (snapshot.exists()) {
       const value = snapshot.val();
       if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -202,18 +292,22 @@ export async function deleteChapterWordArchiveFilesForNovel(novelId) {
         throw new Error(chapterWordDriveSetupMessage());
       }
       await Promise.all(cloudFiles.map(file => deleteChapterWordDriveFile(file.driveFileId)));
+      assertSession();
       await firebaseDatabaseApi.remove(metadataRef);
     }
   }
   const database = await openChapterWordArchiveDatabase();
+  assertSession();
   const transaction = database.transaction(["files", "headers"], "readwrite");
   const done = chapterWordArchiveTransactionDone(transaction);
   const request = transaction.objectStore("files").index("novelId").openCursor(IDBKeyRange.only(novelId));
   request.onsuccess = () => {
     const cursor = request.result;
     if (cursor) {
-      transaction.objectStore("headers").delete(cursor.primaryKey);
-      cursor.delete();
+      if (matchesWordArchiveOwner(cursor.value, ownerUid)) {
+        transaction.objectStore("headers").delete(cursor.primaryKey);
+        cursor.delete();
+      }
       cursor.continue();
     }
   };

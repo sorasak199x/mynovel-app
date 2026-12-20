@@ -538,6 +538,31 @@ export function cancelAssistantRequest() {
   activeRequest.controller.abort();
 }
 
+// Do not wait for a cancelled fetch to finish. Its finally block may run
+// after the next account has already started a new conversation.
+export function resetAdvisorSession() {
+  const previous = activeRequest;
+  activeRequest = null;
+  previous?.controller.abort();
+  setRequestControls(false);
+  closeAdvisorMenu();
+  closeAssistantRename();
+  showAdvisorHistory(false);
+  $("#assistant-panel").hidden = true;
+  $("#assistant-launcher").setAttribute("aria-expanded", "false");
+  $("#assistant-widget").hidden = true;
+  $("#assistant-chat-search").value = "";
+  $("#assistant-rename-input").value = "";
+  for (const input of [$("#assistant-page-input"), $("#assistant-widget-input")]) {
+    input.readOnly = false;
+    input.value = "";
+    input.style.height = "";
+  }
+  setAssistantStatus("");
+  setAssistantWidgetView("history");
+  renderAssistantChat();
+}
+
 function selectAssistantChat(chatId) {
   if (!data || assistantChatBusy) return;
   const state = normalizeAssistantChatState(workspace.assistantChats?.[data.id]);
@@ -700,13 +725,16 @@ function initializeAssistantModelControls() {
 initializeAssistantModelControls();
 
 async function checkAssistantConnection() {
+  const generation = authGeneration;
   try {
     const response = await fetch("/api/health", { headers: { Accept: "application/json" } });
     const result = await readAssistantApiResponse(response);
+    if (generation !== authGeneration) return;
     const status = result.configured ? "พร้อมคุย" : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Cloudflare Pages";
     $("#assistant-connection-label").textContent = status;
     if (!assistantChatBusy) setAssistantStatus(status);
   } catch (error) {
+    if (generation !== authGeneration) return;
     $("#assistant-connection-label").textContent = "ยังไม่เชื่อมต่อ";
     console.error("Could not check assistant connection:", error);
     if (!assistantChatBusy) setAssistantStatus(error.message || "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่ภายหลัง");
@@ -835,8 +863,8 @@ async function sendAssistantMessage(input, resume = null) {
     setAssistantStatus(reason);
   } finally {
     if (frame) cancelAnimationFrame(frame);
-    if (input) input.readOnly = false;
     if (activeRequest === run) {
+      if (input) input.readOnly = false;
       checkpoint();
       activeRequest = null;
       setRequestControls(false);
@@ -912,12 +940,15 @@ export function openAdvisorPage() {
     libraryStore.chatRefs[firebaseSafeKey(data.id)]
   ) {
     const project = data;
-    void libraryStore
+    const store = libraryStore;
+    void store
       .loadChat(project.id)
       .then(() => {
-        if (data === project) openAdvisorPage();
+        if (store.current() && data === project) openAdvisorPage();
       })
-      .catch(reportCloudError);
+      .catch(error => {
+        if (store.current() && data === project) reportCloudError(error);
+      });
     return;
   }
   loadAssistantChat();
