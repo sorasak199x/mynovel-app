@@ -5,6 +5,7 @@ import {
 } from "../scripts/app/session.js";
 import {
   deleteChapterWordArchiveFile, deleteChapterWordArchiveFilesForNovel,
+  legacyWordFileCount, recoverLegacyWordFiles,
   listChapterWordArchiveFiles, loadChapterWordArchiveFile, saveChapterWordArchiveFile,
 } from "../scripts/features/word/archive.js";
 import {
@@ -54,6 +55,10 @@ globalThis.indexedDB = {
               return {
                 get: id => requestFor(store.get(id), this),
                 put: row => store.set(row.id, structuredClone(row)),
+                add(row) {
+                  assert.ok(!store.has(row.id));
+                  store.set(row.id, structuredClone(row));
+                },
                 delete: id => store.delete(id),
                 index: key => ({
                   getAll: value => requestFor([...store.values()].filter(row => row[key] === value), this),
@@ -77,10 +82,12 @@ const save = saveChapterWordArchiveFile;
 const rename = (file, name = "new.docx") => save({ ...file, name }, { uploadBlob: false });
 function draft(text) {
   const blob = new Blob([text]);
-  return { id: "doc", novelId: "n", name: "old.docx", createdAt: 1, type: "docx", size: blob.size, blob };
+  return { id: "doc", novelId: "n", name: "old.docx", createdAt: 1, type: "docx", size: blob.size, blob,
+    driveFileId: "drive", updatedAt: 2 };
 }
 
 let remote, media, uploads, downloads, beforeDownload, beforeUpload, beforeSet, beforeInitiation, authorize;
+let afterSet, driveMethod, renamed;
 beforeEach(async t => {
   stores.files.clear();
   stores.headers.clear();
@@ -89,18 +96,27 @@ beforeEach(async t => {
   media = new Blob(["A"]);
   uploads = downloads = 0;
   beforeDownload = beforeUpload = beforeSet = beforeInitiation = authorize = null;
+  afterSet = driveMethod = renamed = null;
   resetDriveAccess();
   setAuthenticatedUser(user);
   setCloudWorkspaceLoaded(true);
   setDatabase({
     ref: (_, path) => path,
-    get: async path => ({
-      exists: () => true,
-      val: () => path.endsWith("/doc") ? remote : { doc: remote },
-    }),
-    set: async (_, value) => {
+    get: async path => {
+      const snapshot = structuredClone(remote);
+      return {
+        exists: () => Boolean(snapshot),
+        val: () => path.endsWith("/doc") ? snapshot : snapshot && { doc: snapshot },
+      };
+    },
+    runTransaction: async (_, update, opts) => {
+      assert.equal(opts.applyLocally, false);
       await beforeSet?.();
+      const value = update(structuredClone(remote));
+      if (value === undefined) return { committed: false };
       remote = value;
+      await afterSet?.();
+      return { committed: true, snapshot: { exists: () => Boolean(remote) } };
     },
   }, {});
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -113,6 +129,7 @@ beforeEach(async t => {
       return response;
     }
     if (url.includes("uploadType=resumable")) {
+      driveMethod = options.method;
       await beforeInitiation?.();
       return new Response("", { headers: { Location: "https://fake.invalid/upload" } });
     }
@@ -120,10 +137,14 @@ beforeEach(async t => {
       uploads++;
       await beforeUpload?.();
       media = options.body;
+      return Response.json({ id: driveMethod === "POST" ? "new-drive" : "drive" });
+    }
+    if (options.method === "PATCH") {
+      renamed = JSON.parse(options.body).name;
       return Response.json({ id: "drive" });
     }
-    if (options.method === "PATCH") return Response.json({ id: "drive" });
-    if (url.includes("/files/drive?")) return Response.json({ parents: ["folder"] });
+    if (url.includes("/files/drive?") || url.includes("/files/new-drive?"))
+      return Response.json({ parents: ["folder"] });
     assert.match(url, /\/files\?q=/);
     return Response.json({ files: [{
       id: "folder", name: "นิยายไม่มีชื่อ", mimeType: "application/vnd.google-apps.folder",
@@ -177,10 +198,10 @@ test("offline name changes on a clean cache never upload stale bytes over newer 
   assert.equal(await (await load()).blob.text(), "ABC");
 });
 
-test("a stale rename uses the latest local blob, including pre-upgrade pending records", async () => {
+test("a stale rename cannot replace a different pending revision", async () => {
   const old = await load();
-  stores.files.set("doc", { ...draft("ABC"), cloudPendingSync: true });
-  await rename(old);
+  stores.files.set("doc", { ...draft("ABC"), ownerUid: user.uid, cloudPendingSync: true });
+  await assert.rejects(rename(old), /เปลี่ยนแปลง/);
   const current = await load();
   assert.equal(current.cloudPendingSync, true);
   assert.equal(await current.blob.text(), "ABC");
@@ -262,6 +283,145 @@ test("account ownership protects new local drafts during read, write, rename and
   await deleteChapterWordArchiveFile("doc", "n");
   assert.equal(stores.files.size, 0);
   assert.equal(stores.headers.size, 0);
+});
+
+test("two writers on the same baseline race at the transaction, only the winner may touch Drive", async () => {
+  const opened = await load();
+  const other = { ...remote, wordRevision: "another-device", size: 5 };
+  beforeSet = () => {
+    remote = other;
+    media = new Blob(["other"]);
+  };
+  const saved = await save({ ...opened, blob: new Blob(["mine"]) }, { editor: true });
+  assert.ok(saved.conflict);
+  assert.notEqual(saved.file.id, "doc");
+  assert.equal(await saved.file.blob.text(), "mine");
+  assert.equal(saved.file.driveFileId, undefined);
+  assert.equal(uploads, 0);
+  assert.equal(remote, other);
+  assert.equal((await listChapterWordArchiveFiles("n")).length, 2);
+  assert.equal(await (await load()).blob.text(), "other");
+});
+
+test("an unsynced offline change cannot overwrite or rename a newer version on retry", async () => {
+  const opened = await load();
+  setCloudWorkspaceLoaded(false);
+  const draft = await save({ ...opened, blob: new Blob(["offline"]) }, { editor: true });
+  await rename(draft.file);
+  const latest = await load();
+  setCloudWorkspaceLoaded(true);
+  remote = { ...remote, wordRevision: "remote" };
+  const saved = await save(latest);
+  assert.ok(saved.conflict);
+  assert.equal(renamed, null);
+  assert.equal(uploads, 0);
+  assert.equal(await saved.file.blob.text(), "offline");
+  assert.equal(remote.name, "old.docx");
+});
+
+test("an independent rename never overwrites a newer rename", async () => {
+  const opened = await load();
+  remote = { ...remote, name: "elsewhere.docx" };
+  assert.ok((await rename(opened)).conflict);
+  assert.equal(renamed, null);
+  assert.equal(remote.name, "elsewhere.docx");
+});
+
+test("a stale tab can save its own local copy without replacing another tab's edits", async () => {
+  const opened = await load();
+  setCloudWorkspaceLoaded(false);
+  await save({ ...opened, blob: new Blob(["first"]) }, { editor: true });
+  const saved = await save({ ...opened, blob: new Blob(["second"]) }, { editor: true });
+  assert.ok(saved.conflict);
+  assert.equal(await saved.file.blob.text(), "second");
+  assert.equal(await (await load()).blob.text(), "first");
+});
+
+test("lost acknowledgement is idempotent on retry", async () => {
+  const opened = await load();
+  afterSet = () => {
+    if (!remote.wordWriting) throw Error("response lost");
+  };
+  await assert.rejects(save({ ...opened, blob: new Blob(["edited"]) }, { editor: true }), /response lost/);
+  afterSet = null;
+  const retry = await save(await load());
+  assert.equal(retry.cloudSynced, true);
+  assert.equal(uploads, 1);
+  assert.equal(await (await load()).blob.text(), "edited");
+});
+
+test("a manually synced draft still open in the editor continues from its own acknowledged version", async () => {
+  remote = null;
+  setCloudWorkspaceLoaded(false);
+  const { driveFileId, updatedAt, ...newFile } = draft("opening");
+  const opened = (await save(newFile)).file;
+  setCloudWorkspaceLoaded(true);
+  assert.equal((await save(opened)).cloudSynced, true);
+  assert.equal(remote.driveFileId, "new-drive");
+  const next = await save({ ...opened, blob: new Blob(["second"]) }, { editor: true });
+  assert.equal(next.cloudSynced, true);
+  assert.equal(next.file.id, "doc");
+  assert.equal(driveMethod, "PATCH");
+});
+
+test("an active reservation always preserves an independent copy", async () => {
+  remote = { ...remote, wordWriting: "active", wordWritingAt: Date.now() };
+  const opened = await load();
+  const saved = await save({ ...opened, blob: new Blob(["new"]) }, { editor: true });
+  assert.ok(saved.conflict);
+  assert.equal(remote.wordWriting, "active");
+  assert.equal(uploads, 0);
+});
+
+test("an abandoned reservation recovers by creating a distinct file only after reopening", async () => {
+  const loadedBefore = await load();
+  remote = { ...remote, wordWriting: "stuck", wordWritingAt: Date.now() - 16 * 60_000 };
+  const edited = await save({ ...loadedBefore, blob: new Blob(["draft"]) }, { editor: true });
+  assert.ok(edited.conflict);
+  assert.equal(uploads, 0);
+  const reopened = await load();
+  const recovered = await save({ ...reopened, blob: new Blob(["recovered"]) }, { editor: true });
+  assert.equal(recovered.cloudSynced, true);
+  assert.equal(recovered.recovered, true);
+  assert.equal(driveMethod, "POST");
+  assert.equal(remote.driveFileId, "new-drive");
+  assert.equal(remote.wordWriting, undefined);
+  assert.equal(recovered.file.wordWriting, undefined);
+});
+
+test("legacy files are isolated until explicit recovery and keep their original content", async () => {
+  setCloudWorkspaceLoaded(false);
+  const legacy = { ...draft("legacy"), cloudPendingSync: true };
+  const { blob, ...header } = legacy;
+  stores.files.set(legacy.id, legacy);
+  stores.headers.set(legacy.id, { ...header, hasBlob: true });
+  assert.deepEqual(await listChapterWordArchiveFiles("n"), []);
+  await assert.rejects(load(), /ไม่พบ/);
+  await deleteChapterWordArchiveFilesForNovel("n");
+  assert.equal(await legacyWordFileCount("n"), 1);
+  assert.equal(await recoverLegacyWordFiles("n"), 1);
+  assert.equal(await recoverLegacyWordFiles("n"), 0);
+  const [copy] = await listChapterWordArchiveFiles("n");
+  assert.notEqual(copy.id, "doc");
+  assert.equal(copy.ownerUid, user.uid);
+  assert.equal(copy.driveFileId, undefined);
+  assert.equal(await (await loadChapterWordArchiveFile("n", copy.id)).blob.text(), "legacy");
+  assert.equal(uploads, 0);
+  setAuthenticatedUser({ uid: "other" });
+  assert.deepEqual(await listChapterWordArchiveFiles("n"), []);
+});
+
+test("delete checks the displayed version and waits for a competing reservation", async () => {
+  const [shown] = await listChapterWordArchiveFiles("n");
+  remote = { ...remote, wordRevision: "changed-on-second-device" };
+  await assert.rejects(deleteChapterWordArchiveFile("doc", "n", shown), /เปลี่ยนแปลง/);
+  const [latest] = await listChapterWordArchiveFiles("n");
+  beforeSet = () => {
+    remote.wordWriting = "other-device";
+  };
+  await assert.rejects(deleteChapterWordArchiveFile("doc", "n", latest), /กำลังซิงก์/);
+  await assert.rejects(deleteChapterWordArchiveFilesForNovel("n"), /กำลังซิงก์/);
+  assert.equal(remote.wordWriting, "other-device");
 });
 
 test("a changed session prevents the second step of a resumable upload", async () => {

@@ -1,4 +1,4 @@
-import { chapterWordReflowPages } from "./pagination.js";
+import { chapterWordPaginateBlocks } from "./pagination.js";
 import {
   chapterWordApplyRunFormatting,
   chapterWordComplexScriptFormatting,
@@ -19,95 +19,58 @@ import {
   chapterWordXmlChildren,
   chapterWordXmlNamespace,
 } from "./xml.js";
-import { chapterWordParseZipEntries, chapterWordReadDocxXml } from "./zip.js";
+import { readWordPackage } from "./package-reader.js";
+import { chapterWordPaginationTextChunks, segmentWordRuns } from "./segments.js";
 
-const chapterWordGraphemeSegmenter =
-  typeof Intl.Segmenter === "function" ? new Intl.Segmenter("th", { granularity: "grapheme" }) : null;
+export { chapterWordPaginationTextChunks };
 
-const chapterWordWordSegmenter =
-  typeof Intl.Segmenter === "function" ? new Intl.Segmenter("th", { granularity: "word" }) : null;
-
-export function chapterWordPaginationTextChunks(text, maxGraphemes = 16) {
-  const graphemes = value =>
-    chapterWordGraphemeSegmenter
-      ? Array.from(chapterWordGraphemeSegmenter.segment(value), part => part.segment)
-      : Array.from(value);
-  const tokens = chapterWordWordSegmenter
-    ? Array.from(chapterWordWordSegmenter.segment(text), part => part.segment)
-    : graphemes(text);
-  const chunks = [];
-  let buffer = "";
-  let bufferLength = 0;
-  const flush = () => {
-    if (buffer) chunks.push(buffer);
-    buffer = "";
-    bufferLength = 0;
-  };
-  tokens.forEach(token => {
-    const parts = graphemes(token);
-    if (parts.length > maxGraphemes) {
-      flush();
-      for (let index = 0; index < parts.length; index += maxGraphemes) {
-        chunks.push(parts.slice(index, index + maxGraphemes).join(""));
-      }
-      return;
-    }
-    if (buffer && bufferLength + parts.length > maxGraphemes) flush();
-    buffer += token;
-    bufferLength += parts.length;
-  });
-  flush();
-  return chunks;
-}
-
-function chapterWordChunkEditableRuns(root, context) {
-  const spans = Array.from(root.querySelectorAll(".chapter-word-edit-run"));
-  for (let spanIndex = spans.length - 1; spanIndex >= 0; spanIndex--) {
+function* chapterWordChunkEditableRuns(spans, texts, chunkCache, context) {
+  // Keep original indexes valid for every source run. Repeated indexOf and
+  // splice on a growing array made large documents quadratic to open.
+  const runs = [];
+  for (let spanIndex = 0; spanIndex < spans.length; spanIndex++) {
+    if (spanIndex % 16 === 0) yield;
     const span = spans[spanIndex];
     const run = context.runs[Number(span.dataset.docxRunId)];
     if (!run) continue;
+    span.dataset.docxRunId = String(runs.length);
+    runs.push(run);
     const parts = chapterWordXmlChildren(run);
-    if (
-      parts.some(
-        part =>
-          part.localName !== "rPr" &&
-          !["t", "tab", "noBreakHyphen", "softHyphen", "br", "cr"].includes(part.localName)
-      )
-    )
+    if (parts.some(part => !["rPr", "t", "tab", "noBreakHyphen", "softHyphen", "br", "cr"].includes(part.localName)))
       continue;
-    const text = chapterWordReadEditableRunText(span);
-    const chunks = chapterWordPaginationTextChunks(text);
+    const text = texts[spanIndex];
+    if (text.length <= 16) continue;
+    const chunks = chunkCache.get(text) || chapterWordPaginationTextChunks(text);
+    if (text.length < 512 && chunkCache.size < 256) chunkCache.set(text, chunks);
     if (chunks.length < 2) continue;
-    const runIndex = context.runs.indexOf(run);
     const runParent = run.parentNode;
     const spanParent = span.parentNode;
-    if (runIndex < 0 || !runParent || !spanParent) continue;
-    const runAnchor = run.nextSibling;
-    const spanAnchor = span.nextSibling;
-    const runSegments = chunks.map(() => run.cloneNode(true));
-    const spanSegments = chunks.map((chunk, index) => {
+    if (!runParent || !spanParent) continue;
+    const fontSlots = JSON.parse(span.dataset.docxFontSlots || "{}");
+    const scriptFormatting = JSON.parse(span.dataset.docxScriptFormatting || "{}");
+    const trailingPlaceholder = chapterWordNeedsTrailingCaretPlaceholder(span, text);
+    runs.pop();
+    for (let index = 0; index < chunks.length; index++) {
+      if (index && index % 64 === 0) yield;
+      const chunk = chunks[index];
+      const runSegment = run.cloneNode(true);
+      chapterWordReplaceRunText(runSegment, chunk);
+      runParent.insertBefore(runSegment, run);
       const segment = span.cloneNode(false);
+      segment.dataset.docxRunId = String(runs.length);
       segment.append(
         chapterWordCreateEditableRunContents(
-          chunk,
-          JSON.parse(span.dataset.docxFontSlots || "{}"),
-          span.dataset.docxEastAsiaLanguage || "",
-          JSON.parse(span.dataset.docxScriptFormatting || "{}"),
-          index === chunks.length - 1 && chapterWordNeedsTrailingCaretPlaceholder(span, text)
+          chunk, fontSlots, span.dataset.docxEastAsiaLanguage || "", scriptFormatting,
+          index === chunks.length - 1 && trailingPlaceholder
         )
       );
-      return segment;
-    });
-    runSegments.forEach((segment, index) => chapterWordReplaceRunText(segment, chunks[index]));
-    runSegments.forEach(segment => runParent.insertBefore(segment, runAnchor));
+      spanParent.insertBefore(segment, span);
+      runs.push(runSegment);
+    }
     runParent.removeChild(run);
-    spanSegments.forEach(segment => spanParent.insertBefore(segment, spanAnchor));
     spanParent.removeChild(span);
-    context.runs.splice(runIndex, 1, ...runSegments);
   }
-  root.querySelectorAll(".chapter-word-edit-run").forEach((span, index) => {
-    span.dataset.docxRunId = String(index);
-  });
+  context.runs = runs;
 }
 
 function chapterWordAppendRunContent(parent, run, context, baseFormatting) {
@@ -292,15 +255,11 @@ function chapterWordAppendTable(parent, table, context) {
   parent.append(htmlTable);
 }
 
-export async function chapterWordRenderDocx(blob) {
+export async function chapterWordRenderDocx(blob, isCurrent = () => true) {
   if (!(blob instanceof Blob)) throw new Error("ไม่พบข้อมูลไฟล์ Word");
   if (blob.size > 50 * 1024 * 1024) throw new Error("ไฟล์มีขนาดใหญ่เกินไปสำหรับแสดงตัวอย่างในหน้านี้");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const entries = chapterWordParseZipEntries(bytes);
-  const documentXml = await chapterWordReadDocxXml(entries, "word/document.xml");
-  if (!documentXml) throw new Error("ไม่พบเนื้อหาเอกสาร Word ในไฟล์นี้");
-  const stylesXml = await chapterWordReadDocxXml(entries, "word/styles.xml");
-  const themeXml = await chapterWordReadDocxXml(entries, "word/theme/theme1.xml");
+  const { entries, documentXml, stylesXml, themeXml } = await readWordPackage(blob);
+  if (!isCurrent()) throw new DOMException("Document changed", "AbortError");
   const parser = new DOMParser();
   const xml = parser.parseFromString(documentXml, "application/xml");
   if (xml.querySelector("parsererror")) throw new Error("อ่านโครงสร้างเอกสาร Word ไม่สำเร็จ");
@@ -323,11 +282,28 @@ export async function chapterWordRenderDocx(blob) {
   const twipsToPx = value => `${(value / 1440) * 96}px`;
   page.style.padding = `${twipsToPx(margin("top", 1440))} ${twipsToPx(margin("right", 1440))} ${twipsToPx(margin("bottom", 1440))} ${twipsToPx(margin("left", 1440))}`;
   const context = { styles, runs: [] };
-  chapterWordXmlChildren(body).forEach(block => {
+  let deadline = performance.now() + 10;
+  const yieldForInput = async () => {
+    if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+    else await new Promise(resolve => setTimeout(resolve, 0));
+    if (!isCurrent()) throw new DOMException("Document changed", "AbortError");
+    deadline = performance.now() + 10;
+  };
+  for (const block of chapterWordXmlChildren(body)) {
     if (block.localName === "p") chapterWordAppendParagraph(page, block, context);
     else if (block.localName === "tbl") chapterWordAppendTable(page, block, context);
-  });
-  chapterWordChunkEditableRuns(page, context);
+    if (performance.now() >= deadline) await yieldForInput();
+  }
+  const spans = Array.from(page.querySelectorAll(".chapter-word-edit-run"));
+  const texts = [];
+  for (const span of spans) {
+    texts.push(chapterWordReadEditableRunText(span));
+    if (performance.now() >= deadline) await yieldForInput();
+  }
+  const chunkCache = await segmentWordRuns(texts, isCurrent);
+  for (const _ of chapterWordChunkEditableRuns(spans, texts, chunkCache, context)) {
+    if (performance.now() >= deadline) await yieldForInput();
+  }
   const blocks = Array.from(page.childNodes);
   page.replaceChildren();
   const pages = document.createElement("div");
@@ -338,10 +314,14 @@ export async function chapterWordRenderDocx(blob) {
   measureHost.className = "chapter-word-preview-measure";
   measureHost.append(pages);
   document.body.append(measureHost);
-  blocks.forEach(block => page.append(block));
   const layoutState = { page: pages, runs: context.runs, layoutParagraphSequence: 0 };
-  chapterWordReflowPages(layoutState, null, true);
-  measureHost.remove();
+  try {
+    for (const _ of chapterWordPaginateBlocks(layoutState, blocks)) {
+      if (performance.now() >= deadline) await yieldForInput();
+    }
+  } finally {
+    measureHost.remove();
+  }
   return {
     page: pages,
     xml,

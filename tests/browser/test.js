@@ -64,12 +64,13 @@ async function active(id) {
 async function page(id) {
   click('#project-nav [data-page="' + id + '"]');
   await active(id);
+  if (id === "assistant") await until("history ready", () => !$("#assistant-page-form button").disabled);
 }
-function fixtureDocx() {
+function fixtureDocx(body = "<w:p><w:r><w:t>บททดสอบ</w:t></w:r></w:p>") {
   const enc = new TextEncoder();
   const path = enc.encode("word/document.xml");
   const data = enc.encode(
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>บททดสอบ</w:t></w:r></w:p></w:body></w:document>'
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '</w:body></w:document>'
   );
   let crc = -1;
   for (const byte of data) {
@@ -133,6 +134,13 @@ async function run() {
   submit("#novel-form");
   await active("overview");
   check($("#title").value === "นิยายจำลอง", "new novel title");
+  const target = Number(new URLSearchParams(location.search).get("word"));
+  if (target) {
+    const { benchmarkWord } = await import("/word-speed.js");
+    await benchmarkWord({ w, $, target, check, log, page, fixtureDocx, click, until, delay });
+    if (!failures.length) log("PASS · no runtime errors");
+    return;
+  }
   input("#tagline", "คำโปรยจำลอง");
   once("#add-checklist-item", "[data-checklist-row]");
   log("OK novel creation, overview, checklist");
@@ -182,6 +190,11 @@ async function run() {
   submit("#assistant-page-form");
   await until("chat response", () => $("#assistant-page-messages").textContent.includes("คำตอบจำลอง"));
   check(window.posts === 1, "one POST per chat submission");
+  if (w.innerWidth <= 900) click("#advisor-history-toggle");
+  click("#assistant-chat-history [data-assistant-chat-menu]");
+  click("#advisor-actions button:nth-child(2)");
+  check($('#assistant-chat-history svg[aria-label="ปักหมุดแล้ว"]'), "pin from history");
+  if (w.innerWidth <= 900) click("#advisor-back");
   log("OK chat, one request");
   for (const id of ["chapters", "chapters", "overview", "chapters", "overview"]) {
     click('#project-nav [data-page="' + id + '"]');
@@ -254,7 +267,15 @@ async function run() {
     () => $("#cartographer-frame").contentDocument?.querySelector("canvas") && $("#map-opening").hidden,
     18000
   );
-  log("OK map iframe and first canvas frame");
+  const atlas = $("#cartographer-frame").contentDocument;
+  const title = atlas.getElementById("title");
+  title.value = "ดินแดนทดสอบ";
+  title.dispatchEvent(new w.Event("change"));
+  atlas.getElementById("undo").click();
+  check(title.value !== "ดินแดนทดสอบ", "map undo");
+  atlas.getElementById("redo").click();
+  check(title.value === "ดินแดนทดสอบ", "map redo");
+  log("OK map iframe, edit, undo and redo");
   await page("overview");
   await page("treatment");
   once("#add-treatment-episode", ".treatment-episode");
@@ -265,6 +286,7 @@ async function run() {
   click("#library-link");
   await active("library");
   check(count("[data-open-novel]") === 1, "one library item");
+  check(!$("#cartographer-frame").hasAttribute("src"), "closed map released");
   await until("check-ins loaded", () => !$("#checkin-notes").disabled);
   click("[data-open-novel]");
   await active("overview");
@@ -289,6 +311,9 @@ async function run() {
   click("[data-open-novel]");
   await active("overview");
   check($("#tagline").value === "คำโปรยจำลอง", "cloud overview");
+  await page("maps");
+  await until("map restored", () => $("#cartographer-frame").contentDocument?.getElementById("title")?.value === "ดินแดนทดสอบ", 18000);
+  log("OK restored map title after sync");
   click("#library-link");
   await active("library");
   await until("restored check-in", () => $("#checkin-notes").value === "ตรวจร่างหลังกลับคลัง" && !$("#checkin-notes").disabled);
@@ -324,7 +349,6 @@ async function run() {
   await until("partial response", () => latest()?.textContent === "ตัวเอกออกเดินทาง");
   click("#assistant [data-assistant-stop]");
   await until("resume available", () => idle() && $("#assistant-page-messages .advisor-resume"));
-  check($("#assistant-widget-messages .advisor-resume"), "same resume control on the widget");
   check(window.posts === before + 3, "stop does not auto-retry");
   click("#signout-button");
   await until("sign out with paused answer", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
@@ -342,9 +366,12 @@ async function run() {
   click("[data-open-novel]");
   await active("overview");
   click("#assistant-launcher");
+  await until("load widget history", () => $("#assistant-widget-history-list [data-assistant-chat-open]"));
   click("#assistant-widget-history-list [data-assistant-chat-open]");
+  await until("widget resume control", () => $("#assistant-widget-messages .advisor-resume"));
   click("#assistant-widget-messages .advisor-resume");
-  await until("widget resume", () => idle() && latest()?.textContent === "ตัวเอกออกเดินทางเพื่อตามหาน้องสาว");
+  const widgetLatest = () => [...w.document.querySelectorAll("#assistant-widget-messages .assistant-message.assistant")].at(-1);
+  await until("widget resume", () => idle() && widgetLatest()?.textContent === "ตัวเอกออกเดินทางเพื่อตามหาน้องสาว");
   check(!$(".advisor-resume") && window.posts === before + 4, "manual continuation completed once");
   click("#assistant-close");
   log("OK stop, sign out, restore paused answer, resume from widget and clear incomplete status");

@@ -11,12 +11,14 @@ import { chapterWordCreateEditableRunContents, chapterWordReadEditableRunText } 
 import { $, escapeHTML } from "../../ui/dom.js";
 
 export function chapterWordClearSpellingHighlights(state) {
-  state?.page.querySelectorAll(".spelling-highlight-mark[data-word-spelling-result]").forEach(mark => {
-    const parent = mark.parentNode;
-    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
-    mark.remove();
-  });
-  state?.page.classList.remove("has-spelling-highlights");
+  if (state?.page.classList.contains("has-spelling-highlights")) {
+    state.page.querySelectorAll(".spelling-highlight-mark[data-word-spelling-result]").forEach(mark => {
+      const parent = mark.parentNode;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      mark.remove();
+    });
+    state.page.classList.remove("has-spelling-highlights");
+  }
   const popup = $("#chapter-word-spelling-popup");
   if (popup) {
     popup.hidden = true;
@@ -41,8 +43,9 @@ function chapterWordWrapSpellingRange(span, start, end, resultIndex, occurrenceI
 
 export function chapterWordApplySpellingHighlights(state) {
   chapterWordClearSpellingHighlights(state);
-  if (!state?.spellingResults?.length || chapterWordBuildTextIndex(state).text !== state.spellingText) return;
-  const { entries } = chapterWordBuildTextIndex(state);
+  if (!state?.spellingResults?.length) return;
+  const { entries, text } = chapterWordBuildTextIndex(state);
+  if (text !== state.spellingText) return;
   state.spellingResults.forEach((match, resultIndex) => {
     match.occurrences.forEach((offset, occurrenceIndex) => {
       const end = offset + match.word.length;

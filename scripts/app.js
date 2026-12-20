@@ -2,15 +2,13 @@ import "./config/firebase-config.js";
 import { initializeCloudSync, retryCloudSync } from "./app/account.js";
 import { lazyView } from "./app/lazy-view.js";
 import { initRouter } from "./app/router.js";
-import { workspace } from "./app/session.js";
 import { setupProjectToolReordering } from "./app/tool-order.js";
-import { loadLocalAssistantChats } from "./data/local.js";
 import { configureSaveFeedback, savePendingDraft } from "./data/save.js";
 import { openAdvisorPage, syncAdvisorNavigation } from "./features/advisor/index.js";
 import "./features/backup.js";
 import { chapterView } from "./features/chapters.js";
 import { renderLibrary } from "./features/library.js";
-import { openCartographer } from "./features/maps.js";
+import { openCartographer, syncMapSession } from "./features/maps.js";
 import { syncFields } from "./features/overview.js";
 import { cancelPhraseRenderQueue, renderPhraseLibrary } from "./features/phrases.js";
 import { renderSpellingDictionary } from "./features/vocabulary.js";
@@ -30,7 +28,6 @@ const story = lazyView(
   (feature, page) => page === "timeline" ? feature.renderTimeline() : feature.renderTreatment()
 );
 
-workspace.assistantChats = loadLocalAssistantChats();
 configureSaveFeedback(setSaveStatus, reportCloudError);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) savePendingDraft();
@@ -50,7 +47,10 @@ initRouter({
   vocabulary: { render: renderSpellingDictionary },
   phrases: { render: renderPhraseLibrary, leave: cancelPhraseRenderQueue },
   assistant: { render: openAdvisorPage }
-}, syncAdvisorNavigation);
+}, page => {
+  syncMapSession();
+  syncAdvisorNavigation(page);
+});
 
 setupProjectToolReordering();
 refreshAllCustomSelects();

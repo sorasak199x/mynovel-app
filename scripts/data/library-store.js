@@ -6,9 +6,28 @@ import {
   openProjectDataDatabase, projectSectionKey, readLocalProjectSection, writeLocalProjectSection
 } from "./indexed-db.js";
 import { firebaseSafeKey } from "./keys.js";
+import { normalizeAssistantChatState } from "./chat-models.js";
 import { cloneWorkspaceSnapshot, mergeWorkspaceField, sameWorkspaceValue, unresolvedEdit } from "./merge.js";
 import { normalizeProjectRecords, projectChecklistStatus, projectSectionPayload } from "./models.js";
 import { PROJECT_DATA_STORE, PROJECT_SECTIONS } from "./schema.js";
+
+const separateFields = new Set([
+  ...Object.values(PROJECT_SECTIONS).flat(),
+  "id", "title", "genre", "storageSchema", "sectionVersions", "checklistStatus", "chapterIndex", "characterCount"
+]);
+separateFields.delete("checklist");
+
+function overviewFields(project) {
+  return Object.fromEntries(Object.entries(project).filter(([key]) => !separateFields.has(key)));
+}
+
+// Compare only roots. In-place edits are explicitly marked by the feature.
+// A replaced overview field or world also invalidates its previous snapshot.
+function sameRoots(before, after) {
+  const keys = Object.keys(after);
+  return before && keys.length === Object.keys(before).length &&
+    keys.every(key => Object.hasOwn(before,key) && Object.is(before[key],after[key]));
+}
 
 export function catalogData(raw) {
   if(raw?.version!==3)throw new Error("ดัชนีคลังนิยายไม่ถูกต้อง");
@@ -35,6 +54,9 @@ export class LibraryStore {
     this.values=new Map();
     this.pending=new Map();
     this.chatRefs={};
+    this.dirtyChats=new Set();
+    this.chatVersions=new WeakMap();
+    this.worldVersions=new WeakMap();
     this.reading=new Map();
     this.base=catalogData({version:3});
     this.queue=Promise.resolve();
@@ -59,7 +81,8 @@ export class LibraryStore {
     return key;
   }
   async read(key){
-    if(!this.values.has(key)){
+    let text=this.values.get(key);
+    if(text===undefined){
       if(!this.reading.has(key)){
         const fetchValue=async()=>{
           const cached=window.indexedDB?await readLocalProjectSection("v3-record",key,this.uid).catch(()=>null):null;
@@ -71,39 +94,67 @@ export class LibraryStore {
             if(window.indexedDB)void writeLocalProjectSection("v3-record",key,text,this.uid).catch(()=>{});
           }
           this.values.set(key,text);
+          return text;
         };
         this.reading.set(key,fetchValue().finally(()=>this.reading.delete(key)));
       }
-      await this.reading.get(key);
+      text=await this.reading.get(key);
     }
-    return JSON.parse(this.values.get(key));
+    return JSON.parse(text);
+  }
+  markSectionChanged(project,section){
+    const state=this.rows.get(project);
+    if(!state)return; // A newly created or imported project is packed in full.
+    if(section)state.dirty.add(section);
+    else {
+      state.dirty=new Set(state.loaded);
+      state.forceWorlds=true;
+    }
+  }
+  async readWorld(ref){
+    const world=await this.read(ref);
+    this.worldVersions.set(world,ref);
+    return world;
+  }
+  worldEntry(world,prior,force){
+    const unchanged=prior && (world.fableWorldRef===prior || (!force && this.worldVersions.get(world)===prior));
+    const ref=unchanged ? prior : this.token(world,prior);
+    this.worldVersions.set(world,ref);
+    return {id:world.id,title:world.title,ref};
   }
   packProject(p){
     let state=this.rows.get(p);
     if(!state){
-      state={entry:{id:p.id},loaded:new Set(Object.keys(PROJECT_SECTIONS))};
+      const loaded=new Set(Object.keys(PROJECT_SECTIONS));
+      state={entry:{id:p.id},loaded,dirty:new Set(loaded)};
       this.rows.set(p,state);
     }
-    const old=state.entry,row={...old,id:p.id,title:p.title,genre:p.genre||"",parts:{...old.parts}};
-    for(const section of state.loaded){
+    const old=state.entry;
+    const overview=state.loaded.has("overview") && overviewFields(p);
+    if(overview && !sameRoots(state.overview,overview))state.dirty.add("overview");
+    if(state.loaded.has("maps")){
+      const worlds=p.cartographer?.worlds || [];
+      if(state.atlas!==p.cartographer || (old.activeWorld || null)!==(p.cartographer?.active || null) ||
+        worlds.length!==(old.worlds?.length || 0) || worlds.some((w,i)=>this.worldVersions.get(w)!==old.worlds[i].ref))
+        state.dirty.add("maps");
+    }
+    if(!state.dirty.size && old.title===p.title && (old.genre||"")===(p.genre||""))return old;
+    const row={...old,id:p.id,title:p.title,genre:p.genre||"",parts:{...old.parts}};
+    for(const section of state.dirty){
+      if(!state.loaded.has(section))continue;
       if(section==="chapters"){
         const earlier=new Map((old.chapters||[]).map(c=>[c.id,c.ref]));
         row.chapters=p.chapters.map(c=>({id:c.id,title:c.title||"",ref:this.token(c,earlier.get(c.id))}));
       }else{
         let value=projectSectionPayload(p,section);
         if(section==="overview"){
-          value={...p};
-          for(const keys of Object.values(PROJECT_SECTIONS))for(const field of keys)delete value[field];
-          for(const field of ["id","title","genre","storageSchema","sectionVersions","checklistStatus","chapterIndex","characterCount"])delete value[field];
-          value.checklist=p.checklist;
+          value=overview;
           row.checklistStatus=projectChecklistStatus({...p,checklistStatus:undefined});
         }
         if(section==="characters")row.characterCount=p.characters?.length||0;
         if(section==="maps" && value.cartographer){
-          const before=new Map((state.atlasRefs||[]).map(w=>[w.id,w.ref]));
-          const worlds=value.cartographer.worlds.map(w=>({id:w.id,title:w.title,ref:w.fableWorldRef && before.get(w.id)===w.fableWorldRef?w.fableWorldRef:this.token(w,before.get(w.id))}));
-          state.atlasRefs=worlds;
-          row.worlds=worlds;
+          const before=new Map((old.worlds||[]).map(w=>[w.id,w.ref]));
+          row.worlds=value.cartographer.worlds.map(w=>this.worldEntry(w,before.get(w.id),state.forceWorlds));
           row.activeWorld=value.cartographer.active||null;
           const {worlds:unusedWorlds,active:unusedActive,...metadata}=value.cartographer;
           value={...value,cartographer:metadata};
@@ -112,8 +163,22 @@ export class LibraryStore {
         row.parts[section]=this.token(value,old.parts?.[section]);
       }
     }
+    state.overview=overview;
+    state.atlas=p.cartographer;
+    state.forceWorlds=false;
+    state.dirty.clear();
     state.entry=row;
     return row;
+  }
+  markChatChanged(id){
+    this.dirtyChats.add(id);
+  }
+  dropChat(id){
+    this.dirtyChats.delete(id);
+    const key=firebaseSafeKey(id);
+    this.chatRefs={...this.chatRefs};
+    delete this.chatRefs[key];
+    delete workspace.assistantChats[id];
   }
   packChats(values,prior,projectIds){
     const refs={...prior};
@@ -122,16 +187,29 @@ export class LibraryStore {
       // Keep untouched remote references and legacy migration data intact.
       if(projectIds && !projectIds.has(id))continue;
       const key=firebaseSafeKey(id);
+      if(projectIds && !refs[key] && !state?.chats?.length && !this.dirtyChats.has(id))continue;
+      if(refs[key] && !this.dirtyChats.has(id) && this.chatVersions.get(state)===refs[key])continue;
       refs[key]=this.token(state,refs[key]);
+      if(state && typeof state==="object")this.chatVersions.set(state,refs[key]);
+      this.dirtyChats.delete(id);
     }
     this.chatRefs=refs;
     return refs;
   }
   async loadChat(id){
-    const ref=this.chatRefs[firebaseSafeKey(id)];
-    if(ref && !Object.hasOwn(workspace.assistantChats,id)){
-      const chat=await this.read(ref);
-      if(this.current() && ref===this.chatRefs[firebaseSafeKey(id)])workspace.assistantChats[id]=chat;
+    const project=data;
+    const key=firebaseSafeKey(id);
+    const ref=this.chatRefs[key];
+    if(!this.current() || project?.id!==id || !ref || Object.hasOwn(workspace.assistantChats,id))return;
+    const raw=await this.read(ref);
+    if(!this.current() || data!==project || ref!==this.chatRefs[key]){
+      if(!this.pending.has(ref) && data?.id!==id)this.values.delete(ref);
+      return;
+    }
+    if(!Object.hasOwn(workspace.assistantChats,id)){
+      const state=normalizeAssistantChatState(raw);
+      this.chatVersions.set(state,ref);
+      workspace.assistantChats[id]=state;
     }
   }
   pack(){
@@ -143,7 +221,7 @@ export class LibraryStore {
   project(row){
     const p={id:row.id,title:row.title,genre:row.genre||"",checklistStatus:row.checklistStatus,characterCount:row.characterCount||0,
       chapterIndex:(row.chapters||[]).map(({id,title})=>({id,title}))};
-    this.rows.set(p,{entry:row,loaded:new Set()});
+    this.rows.set(p,{entry:row,loaded:new Set(),dirty:new Set()});
     return p;
   }
   async hydrate(p,sections){
@@ -157,14 +235,21 @@ export class LibraryStore {
       }else{
         value=await this.read(state.entry.parts[section]);
         if(section==="maps" && value.cartographer){
-          state.atlasRefs=state.entry.worlds||[];
           value.cartographer.active=state.entry.activeWorld;
-          value.cartographer.worlds=state.atlasRefs.map(w=>({id:w.id,title:w.title,fableWorldRef:w.ref}));
+          value.cartographer.worlds=(state.entry.worlds||[]).map(w=>{
+            const stub={id:w.id,title:w.title,fableWorldRef:w.ref};
+            this.worldVersions.set(stub,w.ref);
+            return stub;
+          });
         }
       }
       if(!this.current()||state.loaded.has(section))return;
       Object.assign(p,value);
-      if(section==="overview")delete p.checklistStatus;
+      if(section==="overview"){
+        delete p.checklistStatus;
+        state.overview=overviewFields(p);
+      }
+      if(section==="maps")state.atlas=p.cartographer;
       if(section==="characters")delete p.characterCount;
       state.loaded.add(section);
     }));
@@ -173,13 +258,19 @@ export class LibraryStore {
     const i=workspace.projects.indexOf(p);
     if(i<0)return;
     workspace.projects[i]=this.project(this.packProject(p));
+    // Keep the immutable payload in pending until acknowledged. Restoring a
+    // not-yet-synced conversation uses this payload without a network read.
+    if(Object.hasOwn(workspace.assistantChats,p.id)){
+      this.packChats({[p.id]:workspace.assistantChats[p.id]},this.chatRefs);
+      delete workspace.assistantChats[p.id];
+    }
     // Unpublished revisions are durable drafts; previously read values can be fetched again.
     const keep=new Set(this.pending.keys());
     for(const project of workspace.projects){
       const state=this.rows.get(project);
       if(state?.loaded.size)for(const key of this.references({projects:[state.entry]}))keep.add(key);
     }
-    for(const key of Object.values(this.chatRefs))keep.add(key);
+    for(const id of Object.keys(workspace.assistantChats))keep.add(this.chatRefs[firebaseSafeKey(id)]);
     for(const key of this.values.keys())if(!keep.has(key))this.values.delete(key);
   }
   async full(p){
@@ -199,7 +290,10 @@ export class LibraryStore {
     workspace.activeProjectId=value.activeProjectId;
     for(const id of Object.keys(workspace.assistantChats)){
       const key=firebaseSafeKey(id);
-      if(value.assistantChats?.[key]!==this.chatRefs[key])delete workspace.assistantChats[id];
+      if(value.assistantChats?.[key]!==this.chatRefs[key]){
+        this.dirtyChats.delete(id);
+        delete workspace.assistantChats[id];
+      }
     }
     this.chatRefs={...value.assistantChats};
     setActiveProject(workspace.projects.find(p=>p.id===data?.id)||null);
@@ -370,6 +464,10 @@ export class LibraryStore {
     this.base=accepted;
     for(const [key] of uploaded)this.pending.delete(key);
     if(!sameWorkspaceValue(merged,current))this.apply(merged);
+    const openChat=data && this.chatRefs[firebaseSafeKey(data.id)];
+    for(const ref of Object.values(this.chatRefs)){
+      if(ref!==openChat && !this.pending.has(ref))this.values.delete(ref);
+    }
     const revision=this.editRevision;
     const synced=sameWorkspaceValue(merged,accepted);
     await this.draft(merged);

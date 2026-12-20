@@ -124,14 +124,23 @@ export function persistProjectSectionChange(projectId, section, value, delay = 2
   const normalized = libraryStore ? value : normalizeProjectSection(project, section, value);
   Object.assign(project, normalized);
   if (data?.id === projectId) Object.assign(data, normalized);
+  libraryStore?.markSectionChanged(project, section);
   return scheduleWorkspaceSave(delay);
 }
 
-export function save(delay = 250) {
+// Scope edits at the source, not by the page visible when a timer fires.
+export function sectionSaver(section) {
+  if (!Object.hasOwn(PROJECT_SECTIONS, section)) throw new RangeError(`Unknown section: ${section}`);
+  return delay => save(delay, section);
+}
+
+export function save(delay = 250, section) {
   if (authenticatedUser && !cloudWorkspaceLoaded) return;
   if (data) {
     const index = workspace.projects.findIndex(project => project.id === data.id);
     if (index >= 0) workspace.projects[index] = data;
+    if (section !== "chat" && section !== "catalog") libraryStore?.markSectionChanged(data, section);
+    if (!section || section === "chat") libraryStore?.markChatChanged(data.id);
   }
   scheduleWorkspaceSave(delay);
   setStatus(authenticatedUser ? "กำลังบันทึกในเครื่อง..." : "กำลังบันทึก…");

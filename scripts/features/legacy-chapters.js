@@ -1,5 +1,5 @@
 import { data } from "../app/session.js";
-import { save } from "../data/save.js";
+import { sectionSaver } from "../data/save.js";
 import {
   createSpellingDictionaryIndex,
   findChapterSpellingTokenMatch,
@@ -8,6 +8,8 @@ import {
 import { chapterFontFamilyOptions } from "./word/fonts.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
+
+const save = sectionSaver("chapters");
 
 // Preserved for legacy projects. The active editor is loaded separately.
 let refreshChapters;

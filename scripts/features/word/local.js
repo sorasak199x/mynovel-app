@@ -46,11 +46,11 @@ function chapterFileHeader(record) {
   return { ...metadata, hasBlob: blob instanceof Blob };
 }
 
-// Archives created before ownership was recorded remain available for migration.
 export function matchesWordArchiveOwner(file, ownerUid) {
-  return file?.ownerUid === undefined || file.ownerUid === ownerUid;
+  return !file || file.ownerUid === ownerUid;
 }
 
+// Only the explicit recovery flow requests headers whose owner is undefined.
 export async function listLocalChapterWordArchiveFiles(novelId, ownerUid) {
   const database = await openChapterWordArchiveDatabase();
   const transaction = database.transaction("headers", "readonly");
@@ -61,7 +61,7 @@ export async function listLocalChapterWordArchiveFiles(novelId, ownerUid) {
     request.onerror = () => reject(request.error || new Error("อ่านคลังไฟล์ Word ไม่สำเร็จ"));
   });
   await done;
-  return files.filter(file => matchesWordArchiveOwner(file, ownerUid)).sort(
+  return files.filter(file => ownerUid === undefined ? file.ownerUid == null : matchesWordArchiveOwner(file, ownerUid)).sort(
     (left, right) => right.createdAt - left.createdAt || left.name.localeCompare(right.name, "th")
   );
 }
@@ -96,7 +96,7 @@ export async function updateLocalChapterWordArchiveFile(id, update) {
   return result;
 }
 
-export async function deleteLocalChapterWordArchiveFile(id, novelId, ownerUid) {
+export async function deleteLocalChapterWordArchiveFile(id, novelId, ownerUid, expected) {
   const database = await openChapterWordArchiveDatabase();
   const transaction = database.transaction(["files", "headers"], "readwrite");
   const done = chapterWordArchiveTransactionDone(transaction);
@@ -105,8 +105,54 @@ export async function deleteLocalChapterWordArchiveFile(id, novelId, ownerUid) {
   request.onsuccess = () => {
     const file = request.result;
     if (file?.novelId !== novelId || !matchesWordArchiveOwner(file, ownerUid)) return;
+    if (expected && file.archiveRevision !== expected.archiveRevision) {
+      // Opening the file may have populated a clean cache after the list
+      // rendered. Only remove that cache if it is the displayed cloud version.
+      if (file.cloudPendingSync || !file.driveFileId || file.driveFileId !== expected.driveFileId ||
+          file.wordRevision !== expected.wordRevision || file.updatedAt !== expected.updatedAt) return;
+    }
     files.delete(id);
     transaction.objectStore("headers").delete(id);
   };
   await done;
+}
+
+// Move a pending or legacy blob to its own independent ID in one transaction.
+// The old key is freed only if it still represents the exact same draft.
+export async function separateLocalChapterWordFile(source, copy, assertSession, legacy = false) {
+  const db = await openChapterWordArchiveDatabase();
+  assertSession();
+  const transaction = db.transaction(["files", "headers"], "readwrite");
+  const done = chapterWordArchiveTransactionDone(transaction);
+  const files = transaction.objectStore("files");
+  const headers = transaction.objectStore("headers");
+  const request = files.get(source.id);
+  let result, failure;
+  request.onsuccess = () => {
+    try {
+      assertSession();
+      const previous = request.result;
+      const same = previous && previous.novelId === source.novelId &&
+        previous.ownerUid === source.ownerUid && previous.archiveRevision === source.archiveRevision;
+      if (legacy && (!same || previous.ownerUid != null)) return;
+      const blob = legacy ? previous.blob : source.blob;
+      if (!(blob instanceof Blob)) throw new Error("ไม่พบต้นฉบับในเครื่อง");
+      result = { ...copy, blob, size: blob.size };
+      files.add(result);
+      headers.add(chapterFileHeader(result));
+      if (same) {
+        files.delete(source.id);
+        headers.delete(source.id);
+      }
+    } catch (error) {
+      failure = error;
+      transaction.abort();
+    }
+  };
+  try {
+    await done;
+  } catch (error) {
+    throw failure || error;
+  }
+  return result;
 }

@@ -21,21 +21,24 @@ function chapterWordSplitParagraphAtPageBoundary(state, paragraph, page) {
     (span, index) => index > 0 && Array.from(span.getClientRects()).some(rect => rect.bottom > contentBottom + 1)
   );
   if (splitSpanIndex < 1) return null;
-  const lineCount = (start, end) => {
-    const tops = [];
+  const hasTwoLines = (start, end) => {
+    let top;
     for (let index = start; index < end; index++) {
-      Array.from(spans[index].getClientRects()).forEach(rect => {
-        if (rect.height > 0 && !tops.some(top => Math.abs(top - rect.top) < 1)) tops.push(rect.top);
-      });
+      for (const rect of spans[index].getClientRects()) {
+        if (rect.height <= 0) continue;
+        if (top === undefined) top = rect.top;
+        else if (Math.abs(top - rect.top) >= 1) return true;
+      }
     }
-    return tops.length;
+    return false;
   };
   let adjustedSplitSpanIndex = splitSpanIndex;
-  while (adjustedSplitSpanIndex > 1 && lineCount(adjustedSplitSpanIndex, spans.length) < 2) {
+  while (adjustedSplitSpanIndex > 1 && !hasTwoLines(adjustedSplitSpanIndex, spans.length)) {
     adjustedSplitSpanIndex--;
   }
-  if (lineCount(adjustedSplitSpanIndex, spans.length) < 2) return null;
-  if (paragraph.previousElementSibling && lineCount(0, adjustedSplitSpanIndex) < 2) return null;
+  // A paragraph already occupying a whole page cannot move to a fresh page.
+  if (paragraph.previousElementSibling &&
+      (!hasTwoLines(adjustedSplitSpanIndex, spans.length) || !hasTwoLines(0, adjustedSplitSpanIndex))) return null;
   const splitSpan = spans[adjustedSplitSpanIndex];
   const range = document.createRange();
   range.setStartBefore(splitSpan);
@@ -60,14 +63,9 @@ function chapterWordMergePageParagraphFragments(page) {
   let block = page.firstElementChild;
   while (block) {
     const next = block.nextElementSibling;
-    const paragraphId = block.dataset.docxLayoutParagraphId;
-    if (
-      paragraphId &&
-      next &&
-      next.tagName === block.tagName &&
-      next.dataset.docxLayoutParagraphId === paragraphId
-    ) {
+    if (sameParagraph(block, next)) {
       while (next.firstChild) block.append(next.firstChild);
+      block.classList.toggle("chapter-word-page-fragment-start", next.classList.contains("chapter-word-page-fragment-start"));
       next.remove();
       continue;
     }
@@ -75,81 +73,196 @@ function chapterWordMergePageParagraphFragments(page) {
   }
 }
 
-function chapterWordNormalizeParagraphFragments(pagesRoot) {
-  const blocks = Array.from(pagesRoot.children)
-    .filter(page => page.matches(".chapter-word-preview-page"))
-    .flatMap(page => Array.from(page.children));
-  blocks.forEach((block, index) => {
-    const paragraphId = block.dataset.docxLayoutParagraphId;
-    if (!paragraphId) return;
-    const previous = blocks[index - 1];
-    const next = blocks[index + 1];
-    const hasPrevious =
-      previous?.tagName === block.tagName && previous.dataset.docxLayoutParagraphId === paragraphId;
-    const hasNext = next?.tagName === block.tagName && next.dataset.docxLayoutParagraphId === paragraphId;
-    block.classList.toggle("chapter-word-page-fragment-continuation", hasPrevious);
-    block.classList.toggle("chapter-word-page-fragment-start", hasNext);
-    if (!hasPrevious && !hasNext) delete block.dataset.docxLayoutParagraphId;
-  });
+function sameParagraph(block, other) {
+  const id = block?.dataset.docxLayoutParagraphId;
+  return id && other?.tagName === block.tagName && other.dataset.docxLayoutParagraphId === id;
+}
+
+function normalizeFragments(page) {
+  for (const block of page.children) {
+    if (!block.dataset.docxLayoutParagraphId) continue;
+    const previous = block.previousElementSibling || page.previousElementSibling?.lastElementChild;
+    const next = block.nextElementSibling || page.nextElementSibling?.firstElementChild;
+    const continued = Boolean(sameParagraph(block, previous));
+    const continues = Boolean(sameParagraph(block, next));
+    block.classList.toggle("chapter-word-page-fragment-continuation", continued);
+    block.classList.toggle("chapter-word-page-fragment-start", continues);
+    if (!continued && !continues) delete block.dataset.docxLayoutParagraphId;
+  }
+}
+
+// The paragraph wrapper may change when a paragraph splits, but its editable
+// runs are moved, never cloned. Compare the actual first run of the next page.
+function pageBoundary(page) {
+  const block = page?.firstElementChild;
+  if (!block) return [];
+  const runs = block.querySelectorAll(".chapter-word-edit-run");
+  return [runs[0] || block, runs[runs.length - 1], block.nextElementSibling];
+}
+
+function nextNonemptyPage(page) {
+  let next = page.nextElementSibling;
+  while (next && !next.firstChild) {
+    next.remove();
+    next = page.nextElementSibling;
+  }
+  return next;
+}
+
+// Resolve just one boundary, leaving the rest of the document in the DOM.
+// Pull candidates from the front of the next page until the first one that
+// does not fit. Keep the same two-line split policy as initial pagination.
+function reflowBoundary(state, page) {
+  let next = nextNonemptyPage(page);
+  const boundary = pageBoundary(next);
+  while (!chapterWordPageContentOverflows(page) && next) {
+    const block = next.firstChild;
+    page.append(block);
+    if (block.dataset && sameParagraph(block, block.previousElementSibling)) chapterWordMergePageParagraphFragments(page);
+    if (!next.firstChild && !chapterWordPageContentOverflows(page)) next = nextNonemptyPage(page);
+  }
+  const overflow = [];
+  while (chapterWordPageContentOverflows(page)) {
+    const block = page.lastElementChild;
+    // Whole blocks that start on the next page need no run measurements.
+    const continuation = block.getBoundingClientRect().top < chapterWordPageContentBottom(page)
+      ? chapterWordSplitParagraphAtPageBoundary(state, block, page)
+      : null;
+    if (continuation) overflow.push(continuation);
+    else if (block.previousElementSibling) {
+      overflow.push(block);
+      block.remove();
+    } else break; // Oversized unsplittable table or image.
+  }
+  if (overflow.length) {
+    if (!next) {
+      next = page.cloneNode(false);
+      page.after(next);
+    }
+    for (const block of overflow) next.prepend(block);
+    chapterWordMergePageParagraphFragments(next);
+  }
+  if (next && !next.firstChild) next = nextNonemptyPage(page);
+  normalizeFragments(page);
+  if (!next) return null;
+  normalizeFragments(next);
+  const after = pageBoundary(next);
+  return after.length !== boundary.length || after.some((node, index) => node !== boundary[index]) ? next : null;
+}
+
+// Save the live text nodes and offsets during page moves. A document-wide
+// text index is only needed for operations which replace the runs themselves.
+function capturePageSelection(root) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !root.contains(selection.anchorNode) || !root.contains(selection.focusNode))
+    return null;
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  const selectAll = anchorNode === root && focusNode === root &&
+    Math.min(anchorOffset, focusOffset) === 0 && Math.max(anchorOffset, focusOffset) === root.childNodes.length;
+  return { anchorNode, anchorOffset, focusNode, focusOffset, selectAll };
+}
+
+function restorePageSelection(state, saved) {
+  if (!saved) return;
+  if (saved.selectAll) return chapterWordRestorePreviewSelection(state, saved);
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = saved;
+  if (!state.page.contains(anchorNode) || !state.page.contains(focusNode)) return;
+  const selection = window.getSelection();
+  if (selection.anchorNode === anchorNode && selection.anchorOffset === anchorOffset &&
+      selection.focusNode === focusNode && selection.focusOffset === focusOffset) return;
+  const clamp = (node, offset) => Math.min(offset, node.nodeType === Node.TEXT_NODE ? node.length : node.childNodes.length);
+  selection.setBaseAndExtent(anchorNode, clamp(anchorNode, anchorOffset), focusNode, clamp(focusNode, focusOffset));
+  state.savedSelection = selection.getRangeAt(0).cloneRange();
+}
+
+const layoutJobs = new WeakMap();
+const FRAME_BUDGET_MS = 8;
+
+export function chapterWordLayoutPending(state) {
+  return layoutJobs.has(state);
+}
+
+function runLayout(state, job) {
+  const { root, pending } = job;
+  if (layoutJobs.get(state) !== job) return;
+  job.frame = 0;
+  if (state.composing) return;
+  // Narrow-screen pages use height:auto. Joining them based on their current
+  // bottom would collapse the entire document into one page at each deletion.
+  if (
+    state.page !== root || !root.isConnected || state.isCurrentProject?.() === false ||
+    !root.getClientRects().length ||
+    (root.closest(".chapter-word-preview-stage") && window.matchMedia("(max-width: 600px)").matches)
+  ) {
+    layoutJobs.delete(state);
+    return;
+  }
+  const saved = capturePageSelection(root);
+  const deadline = performance.now() + FRAME_BUDGET_MS;
+  do {
+    const page = pending.values().next().value;
+    pending.delete(page);
+    if (page.parentElement !== root) continue;
+    const moved = reflowBoundary(state, page);
+    if (moved) pending.add(moved);
+  } while (pending.size && performance.now() < deadline);
+  restorePageSelection(state, saved);
+  if (pending.size) job.frame = requestAnimationFrame(() => runLayout(state, job));
+  else layoutJobs.delete(state);
 }
 
 export function chapterWordReflowPages(state, changedRun = null, allowPullForward = false) {
-  const pagesRoot = state?.page;
-  if (!pagesRoot) return;
-  let pages = Array.from(pagesRoot.children).filter(page => page.matches(".chapter-word-preview-page"));
-  if (!pages.length) return;
-  const changedPage = changedRun?.closest(".chapter-word-preview-page");
-  const changedPageIndex = changedPage ? pages.indexOf(changedPage) : -1;
-  const startIndex = changedPageIndex >= 0 ? Math.max(0, changedPageIndex - (allowPullForward ? 1 : 0)) : 0;
-  const startPage = pages[startIndex];
-  if (!allowPullForward && !chapterWordPageContentOverflows(startPage)) return;
-  const savedSelection = chapterWordCapturePreviewSelection(state);
-  for (let index = startIndex + 1; index < pages.length; index++) {
-    while (pages[index].firstChild) startPage.append(pages[index].firstChild);
+  const root = state?.page;
+  if (!root?.firstElementChild) return;
+  const changed = changedRun?.closest(".chapter-word-preview-page");
+  const previous = layoutJobs.get(state);
+  if (!previous && changed && !allowPullForward && !chapterWordPageContentOverflows(changed)) return;
+  if (previous?.frame) cancelAnimationFrame(previous.frame);
+  // A new edit gets priority, but outstanding work further down the document
+  // still needs to finish even if the new edit's page boundary is unchanged.
+  const pending = new Set();
+  if (changed?.parentElement === root) {
+    if (allowPullForward && changed.previousElementSibling) pending.add(changed.previousElementSibling);
+    pending.add(changed);
+    if (previous?.root === root) for (const page of previous.pending) pending.add(page);
+  } else {
+    for (const page of root.children) pending.add(page);
   }
-  chapterWordMergePageParagraphFragments(startPage);
-  const pendingBlocks = Array.from(startPage.childNodes);
-  startPage.replaceChildren();
-  const ensurePage = index => {
-    if (pages[index]) return pages[index];
-    const page = startPage.cloneNode(false);
-    page.replaceChildren();
-    pagesRoot.append(page);
-    pages.push(page);
-    return page;
-  };
-  let nextBlockIndex = 0;
-  const pendingContinuations = [];
-  let pageIndex = startIndex;
-  while (nextBlockIndex < pendingBlocks.length || pendingContinuations.length) {
-    const block = pendingContinuations.length ? pendingContinuations.pop() : pendingBlocks[nextBlockIndex++];
-    const page = ensurePage(pageIndex);
+  const job = { root, pending, frame: 0 };
+  layoutJobs.set(state, job);
+  runLayout(state, job);
+}
+
+// Initial layout uses detached blocks. Yield complete pages so the renderer
+// can give the browser time to paint and check whether the editor is stale.
+export function* chapterWordPaginateBlocks(state, blocks) {
+  const root = state.page;
+  let page = root.firstElementChild;
+  const pending = [];
+  let index = 0;
+  while (index < blocks.length || pending.length) {
+    const block = pending.length ? pending.pop() : blocks[index++];
     page.append(block);
-    let advancePage = false;
-    while (chapterWordPageContentOverflows(page) && page.childNodes.length) {
-      const lastBlock = page.lastChild;
-      const continuation = chapterWordSplitParagraphAtPageBoundary(state, lastBlock, page);
-      if (continuation) {
-        pendingContinuations.push(continuation);
-        advancePage = true;
-        continue;
-      }
-      if (page.childNodes.length === 1) {
-        advancePage = true;
+    if (!chapterWordPageContentOverflows(page)) continue;
+    while (chapterWordPageContentOverflows(page)) {
+      const last = page.lastElementChild;
+      const continuation = chapterWordSplitParagraphAtPageBoundary(state, last, page);
+      if (continuation) pending.push(continuation);
+      else {
+        if (last.previousElementSibling) {
+          last.remove();
+          pending.push(last);
+        }
         break;
       }
-      page.removeChild(lastBlock);
-      pendingContinuations.push(lastBlock);
-      advancePage = true;
-      break;
     }
-    if (advancePage) pageIndex++;
+    if (pending.length || index < blocks.length) {
+      yield page;
+      page = page.cloneNode(false);
+      root.append(page);
+    }
   }
-  while (pages.length > startIndex + 1 && !pages[pages.length - 1].childNodes.length) {
-    pages.pop().remove();
-  }
-  chapterWordNormalizeParagraphFragments(pagesRoot);
-  chapterWordRestorePreviewSelection(state, savedSelection);
+  for (const item of root.children) normalizeFragments(item);
 }
 
 export function chapterWordSelectionOffset(span, node, offset) {
