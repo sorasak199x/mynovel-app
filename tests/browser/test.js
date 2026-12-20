@@ -66,6 +66,55 @@ async function page(id) {
   await active(id);
   if (id === "assistant") await until("history ready", () => !$("#assistant-page-form button").disabled);
 }
+const episodeField = key => `#treatment-list [data-treatment-episode-key="${key}"]`;
+const episodeRow = "#treatment-outline .treatment-episode";
+function openOutline() {
+  if (w.innerWidth <= 900 && $("#treatment-browse").getAttribute("aria-expanded") !== "true") {
+    click("#treatment-browse");
+  }
+  check($("#treatment-search").getClientRects().length, "episode search is visible");
+}
+async function checkTreatmentEditor() {
+  openOutline();
+  input("#treatment-search", "ตอนหนึ่ง");
+  once("#add-treatment-episode", episodeRow);
+  check(!$("#treatment-search").value, "adding an episode clears the filter");
+  check(count(episodeRow) === 2, "no repeated listeners");
+  for (const key of ["title", "details", "notes"]) check(count(episodeField(key)) === 1, "one active " + key);
+  check($(episodeField("details")).getClientRects().length, "episode editor is visible");
+  const title = $(episodeField("title"));
+  title.focus();
+  input(episodeField("title"), "ตอนสอง");
+  check(w.document.activeElement === title, "typing keeps focus in the title");
+  for (const direction of [-1, 1]) {
+    click("#treatment-more");
+    click(`[data-move-treatment-episode][data-direction="${direction}"]`);
+    const rows = w.document.querySelectorAll(episodeRow);
+    check(rows[direction === -1 ? 0 : 1].getAttribute("aria-current") === "true", "outline selection moved");
+    check($(episodeField("title")).value === "ตอนสอง", "selected episode follows reorder");
+  }
+  openOutline();
+  const visibleRows = () => [...w.document.querySelectorAll(episodeRow)].filter(row => row.getClientRects().length);
+  for (const query of ["ตอนหนึ่ง", "ประตูหิน", "เบาะแส"]) {
+    input("#treatment-search", query);
+    await until("search by " + query, () => {
+      const rows = visibleRows();
+      return rows.length === 1 && rows[0].textContent.includes("ตอนหนึ่ง");
+    });
+    input("#treatment-search", "");
+    await until("all episodes", () => visibleRows().length === 2);
+  }
+  click(episodeRow);
+  if (w.innerWidth <= 900) check(!$("#treatment-search").getClientRects().length, "mobile outline closes");
+  check($(episodeField("details")).value === "เปิดประตูหิน", "switch back to the first episode");
+  click("#treatment-read");
+  check(count(".treatment-reading-entry") === 2, "read both episodes");
+  check($(".treatment-reading-entry").textContent.includes("เปิดประตูหิน"), "read the first episode");
+  click("#treatment-write");
+  check($(episodeField("title")).value === "ตอนหนึ่ง", "return to the selected episode");
+  check($("#treatment").scrollWidth <= $("#treatment").clientWidth + 1, "treatment fits the viewport");
+  log("OK episode outline, search, reorder, single editor and continuous reading");
+}
 function fixtureDocx(body = "<w:p><w:r><w:t>บททดสอบ</w:t></w:r></w:p>") {
   const enc = new TextEncoder();
   const path = enc.encode("word/document.xml");
@@ -166,12 +215,32 @@ async function run() {
   check($("#worldbuilding-entry-count").textContent.startsWith("1 "), "one section");
   log("OK worldbuilding");
   await page("treatment");
-  once("#add-treatment-episode", ".treatment-episode");
-  input('[data-treatment-episode-key="title"]', "ตอนหนึ่ง");
+  check(!$("#treatment-empty").hidden, "start with a blank treatment");
+  once("#treatment-start", ".treatment-episode");
+  input(episodeField("title"), "ตอนหนึ่ง");
+  input(episodeField("details"), "เปิดประตูหิน");
+  if (!$("#treatment-notes").open) click("#treatment-notes summary");
+  input(episodeField("notes"), "เก็บเบาะแสไว้เฉลย");
   await page("timeline");
   once("#add-event", ".timeline-item");
   input('.timeline-item [data-event-key="details"]', "เดินทาง");
-  log("OK treatment and timeline");
+  await page("treatment");
+  click("#episode-links-toggle");
+  input("#event-query", "เดินทาง");
+  click("#event-options button");
+  click("#episode-links-toggle");
+  check($("[data-open-link]").textContent.includes("เดินทาง"), "linked event label");
+  click("[data-open-link]");
+  await active("timeline");
+  check(count(".timeline-item") === 1, "link does not duplicate an event");
+  await page("treatment");
+  click("#episode-links-toggle");
+  click("[data-unlink]");
+  click("#cancel-delete-confirm");
+  click("[data-unlink]");
+  click("#accept-delete-confirm");
+  check(!$("#episode-links [data-open-link]") && $(episodeField("timeSpan")), "unlink restores manual time");
+  log("OK treatment and timeline link, jump, cancel and unlink");
   await page("vocabulary");
   input("#spelling-correct-word", "อนุญาต");
   submit("#spelling-dictionary-form");
@@ -278,8 +347,7 @@ async function run() {
   log("OK map iframe, edit, undo and redo");
   await page("overview");
   await page("treatment");
-  once("#add-treatment-episode", ".treatment-episode");
-  check(count(".treatment-episode") === 2, "no repeated listeners");
+  await checkTreatmentEditor();
   await page("timeline");
   once("#add-event", ".timeline-item");
   check(count(".timeline-item") === 2, "no duplicate timeline entries");
@@ -324,6 +392,10 @@ async function run() {
   await active("overview");
   await page("treatment");
   check(count(".treatment-episode") === 2, "cloud treatment");
+  openOutline();
+  click(episodeRow);
+  check($(episodeField("title")).value === "ตอนหนึ่ง", "cloud episode order");
+  check($(episodeField("notes")).value === "เก็บเบาะแสไว้เฉลย", "cloud episode notes");
   await page("character-info");
   check($('[data-character-field="name"]').value === "วายุ", "cloud character");
   await page("chapters");

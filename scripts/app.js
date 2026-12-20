@@ -25,7 +25,8 @@ const characters = lazyView(
 );
 const story = lazyView(
   () => import("./features/story.js"),
-  (feature, page) => page === "timeline" ? feature.renderTimeline() : feature.renderTreatment()
+  (feature, page) => page === "timeline" ? feature.renderTimeline() : feature.renderTreatment(),
+  feature => feature.leaveTreatment()
 );
 
 configureSaveFeedback(setSaveStatus, reportCloudError);

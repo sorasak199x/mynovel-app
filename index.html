@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="styles/writing.css">
   <link rel="stylesheet" href="styles/advisor-base.css">
   <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/treatment.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
 </head>
@@ -211,14 +212,34 @@
         </section>
         <section class="page" id="maps"><span id="map-opening" role="status">กำลังเตรียมแผนที่…</span><iframe id="cartographer-frame" allowfullscreen title="หอแผนที่โลกแฟนตาซี" data-opening ></iframe></section>
         <section class="page" id="treatment">
-          <div class="page-heading">
-            <div><div class="eyebrow">EPISODE TREATMENT</div><h1>ทรีตเมนต์</h1><p class="subtitle">วางแผนรายตอนด้วยลำดับ ชื่อตอน รายละเอียด และเหตุการณ์ที่เชื่อมโยง</p></div>
-            <button type="button" class="button primary" id="add-treatment-episode">＋ เพิ่มตอนในทรีตเมนต์</button>
+          <header class="treatment-toolbar">
+            <h1>ทรีตเมนต์</h1>
+            <button type="button" id="treatment-browse" aria-expanded="false" aria-controls="treatment-outline"><span data-story-icon="list"></span>สารบัญ</button>
+            <div class="treatment-modes" role="group" aria-label="มุมมองทรีตเมนต์">
+              <button type="button" id="treatment-write" aria-pressed="true"><span data-story-icon="pen"></span>เขียนรายตอน</button>
+              <button type="button" id="treatment-read" aria-pressed="false"><span data-story-icon="book"></span>อ่านต่อเนื่อง</button>
+            </div>
+            <button type="button" id="add-treatment-episode"><span data-story-icon="plus"></span>เพิ่มตอน</button>
+          </header>
+          <div id="treatment-workspace" hidden>
+            <nav id="treatment-outline" aria-label="สารบัญตอน">
+              <div class="treatment-outline-head">
+                <h2>สารบัญตอน</h2><span id="treatment-count"></span>
+              </div>
+              <label class="treatment-search">
+                <span data-story-icon="search"></span>
+                <input id="treatment-search" type="search" placeholder="ค้นหาตอนหรือเนื้อหา" aria-label="ค้นหาตอนหรือเนื้อหา" autocomplete="off">
+              </label>
+              <div id="treatment-rows"></div>
+              <div id="treatment-no-match" hidden>ไม่พบตอนที่ค้นหา<button type="button" id="treatment-clear">ล้างการค้นหา</button></div>
+            </nav>
+            <div id="treatment-list"></div>
           </div>
-          <div class="treatment-list" id="treatment-list"></div>
-          <div class="empty-note" id="treatment-empty">ยังไม่มีตอนในทรีตเมนต์ กด “เพิ่มตอนในทรีตเมนต์” เพื่อเริ่มวางโครงเรื่อง</div>
-          <div class="treatment-actions"><span class="treatment-count" id="treatment-count">0 ตอน</span></div>
-          <button type="button" class="button primary quick-add-floating" id="add-treatment-episode-floating">＋ เพิ่มตอนในทรีตเมนต์</button>
+          <div id="treatment-empty" hidden>
+            <h2>เริ่มวางโครงเรื่องตอนแรก</h2>
+            <p>ตั้งชื่อตอน ร่างเหตุการณ์สำคัญ แล้วค่อยเชื่อมกับไทม์ไลน์</p>
+            <button type="button" id="treatment-start"><span data-story-icon="plus"></span>สร้างตอนแรก</button>
+          </div>
         </section>
         <section class="page" id="timeline">
           <div class="page-heading">

@@ -5,7 +5,6 @@ const CUSTOM_SELECT_CLASSES = [
   "group-filter",
   "timeline-select",
   "checkin-project-select",
-  "treatment-link-select",
   "character-custom-select",
   "first-appearance-select",
 ];

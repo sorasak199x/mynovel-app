@@ -113,8 +113,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .timeline-item-actions { grid-column:3; grid-row:1; flex-direction:row; align-items:flex-start; gap:4px; }
   .timeline-item-actions .icon-button { flex:1; min-width:0; padding:4px 3px; font-size:10px; }
   .timeline-card { grid-column:2/4; grid-row:2; }
-  .treatment-episode-heading { grid-template-columns:36px minmax(0,1fr); }
-  .treatment-episode-controls { grid-column:1/-1; justify-self:end; }
   .card { padding:17px; }
   .character-toolbar { align-items:flex-start; flex-direction:column; }
 }
