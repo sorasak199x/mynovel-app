@@ -134,8 +134,9 @@ export function profile(project, person, chapters, labels) {
     <div class="cast-body">
       <div class="cast-meta">
         <label><span>${icon("person")}บทบาท</span><input data-character-field="role" maxlength="40" placeholder="ระบุบทบาท" value="${html(person.role)}"></label>
-        <label><span>${icon("tag")}เพศ</span><input data-character-field="sex" maxlength="50" placeholder="เลือกหรือพิมพ์" list="cast-sex-list" autocomplete="off" value="${html(person.sex)}"></label>
-        <datalist id="cast-sex-list"><option value="ชาย"></option><option value="หญิง"></option></datalist>
+        <label><span>${icon("tag")}เพศ</span><input id="cast-sex" data-character-field="sex" maxlength="50" placeholder="เลือกหรือพิมพ์" autocomplete="off" value="${html(person.sex)}">
+          <select id="cast-sex-list" data-editable="cast-sex" aria-label="เลือกเพศ"><option>ชาย</option><option>หญิง</option></select>
+        </label>
         ${firstAppearance(person, chapters)}
       </div>
       <label class="cast-bio"><span>${icon("feather")}ประวัติตัวละคร</span>

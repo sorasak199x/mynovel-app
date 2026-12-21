@@ -151,6 +151,15 @@ async function checkSavedRelationship() {
 async function checkCharacterGraph() {
   await page("characters");
   check(count(graphNode) === 2 && !count(graphEdge), "both characters available before linking");
+  click("#add-character");
+  await until("existing group option", () => $("#character-group-options-custom-options [data-option-index='1']"));
+  click("#character-group-options-custom-trigger");
+  check($("#character-group-options-custom-trigger .ui-arrow-icon"), "standard group arrow");
+  click("#character-group-options-custom-options [data-option-index='1']");
+  check($("#character-group").value === "ชาวบ้าน", "reuse group name");
+  input("#character-group", "กลุ่มใหม่");
+  check($("#character-group").value === "กลุ่มใหม่", "manual group name");
+  click("#close-dialog");
   beginRelationship();
   input("#edge-label", "ฉบับร่าง");
   click("#cancel-edge-dialog");
@@ -161,6 +170,14 @@ async function checkCharacterGraph() {
   input("#edge-details", relation.details);
   submit("#edge-form");
   check(!$("#edge-dialog").open, "relationship submitted");
+  check($("#graph-lines .graph-edge-flow")?.getAttribute("d") === $("#graph-lines .graph-edge").getAttribute("d"), "flow follows path");
+  await until("group options", () => $("#group-filter-custom-options [data-option-index='1']"));
+  click("#group-filter-custom-trigger");
+  click("#group-filter-custom-options [data-option-index='1']");
+  check(count(graphNode) === 2 && count(graphNode + ".outside-group") === 1, "other groups fade in place");
+  check(count(graphEdge + ".outside-group") === 1, "cross-group link stays on the board");
+  click("#group-legend [aria-pressed=true]");
+  check(!count("#graph-world .outside-group"), "restore all groups");
   await checkSavedRelationship();
   check($("#characters").scrollWidth <= $("#characters").clientWidth + 1, "character graph fits viewport");
   click(graphNode);
@@ -240,6 +257,11 @@ async function checkTimelineEditor() {
     check(points[direction === -1 ? 0 : 1].textContent.includes("ข้ามสะพาน"), "rail follows event order");
     check($(eventField("title")).value === "ข้ามสะพาน", "reordering keeps the same event selected");
   }
+  await until("era options after reordering", () => $("#timeline-eras-custom-options button"));
+  click("#timeline-eras-custom-trigger");
+  click("#timeline-eras-custom-options button");
+  check($(eventField("era")).value === firstEvent.era, "era menu updates the active event");
+  input(eventField("era"), "");
   if (w.innerWidth <= 900 && $("#timeline-browse").getAttribute("aria-expanded") !== "true") {
     click("#timeline-browse");
   }

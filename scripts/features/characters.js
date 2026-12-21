@@ -5,7 +5,7 @@ import { initProfiles, leaveProfiles, openProfiles } from "./cast.js";
 import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
-import { clearStage, renderStage, fit, selectNode } from "./diagram-stage.js";
+import { clearStage, renderStage, fit, selectNode, highlightGroup } from "./diagram-stage.js";
 import { diagramIcon, personPanel, relationshipRows, resultRow, tint, title } from "./diagram-view.js";
 
 
@@ -133,18 +133,30 @@ function renderCharacters(refit = false) {
   $("#group-legend").innerHTML = names.map(key =>
     `<button type="button" data-group="${escapeHTML(key)}" aria-pressed="${filter.value===key}">
       <i style="background:${groups.get(key)}"></i>${escapeHTML(key)}</button>`).join("");
-  visible = data.characters.filter(p => !filter.value || p.group === filter.value);
-  const allowed = new Set(visible.map(p => p.id));
-  edges = map.edges.filter(e => allowed.has(e.from) && allowed.has(e.to));
-  $("#character-count").textContent = `${visible.length} ตัวละคร · ${edges.length} ความสัมพันธ์`;
+  edges = map.edges.filter(e => people.has(e.from) && people.has(e.to));
   setConnecting(false);
-  connect.disabled = visible.length < 2;
+  connect.disabled = people.size < 2;
   connect.title = connect.disabled ? "ต้องมีอย่างน้อยสองตัวละครในมุมมองนี้" : "เลือกต้นทางและปลายทาง";
-  if (!visible.length) setExpanded(false);
-  renderStage(people,map,visible,edges,save,refit);
+  if (!people.size) setExpanded(false);
+  renderStage(people,map,data.characters,edges,save,refit);
+  applyGroup();
   setView(!list.hidden);
-  if (allowed.has(selectedId)) inspect(selectedId);
+  if (people.has(selectedId)) inspect(selectedId);
   else inspect(null);
+}
+
+function groupEdges() {
+  return filter.value ? edges.filter(e =>
+    people.get(e.from).group === filter.value && people.get(e.to).group === filter.value
+  ) : edges;
+}
+
+function applyGroup() {
+  visible = data.characters.filter(p => !filter.value || p.group === filter.value);
+  highlightGroup(new Set(visible.map(p => p.id)));
+  $("#group-legend").querySelectorAll("button").forEach(button =>
+    button.setAttribute("aria-pressed",String(button.dataset.group === filter.value)));
+  $("#character-count").textContent = `${visible.length} ตัวละคร · ${groupEdges().length} ความสัมพันธ์`;
 }
 
 function inspect(id,center = false) {
@@ -178,7 +190,7 @@ function clearSearch() {
 function updateSearch() {
   const query = search.value.trim().toLocaleLowerCase();
   results.hidden = !query || !list.hidden;
-  if (!list.hidden) list.innerHTML = relationshipRows(edges,people,query);
+  if (!list.hidden) list.innerHTML = relationshipRows(groupEdges(),people,query);
   else if (query) {
     const hits = visible.filter(p => [p.name,p.role,p.group].some(text => text?.toLocaleLowerCase().includes(query)));
     results.innerHTML = hits.map(resultRow).join("") || "<p>ไม่พบตัวละครในกลุ่มนี้</p>";
@@ -295,9 +307,11 @@ workspace.addEventListener("click",event => {
 });
 
 filter.addEventListener("change",() => {
-  selectedId = null;
+  setConnecting(false);
+  inspect(null);
   clearSearch();
-  renderCharacters(true);
+  applyGroup();
+  updateSearch();
 });
 diagramSelect.addEventListener("change",() => {
   maps.set(data,diagramSelect.value);
@@ -455,6 +469,8 @@ function openCharacter(id = "", profileMode = false) {
   $("#character-name").value = person?.name || "";
   $("#character-role").value = person?.role || "";
   $("#character-group").value = person?.group || "";
+  const groups = [...new Set(data.characters.map(item => item.group).filter(Boolean))].sort((a,b) => a.localeCompare(b,"th"));
+  $("#character-group-options").replaceChildren(new Option("ไม่ระบุกลุ่ม",""), ...groups.map(group => new Option(group,group)));
   renderCharacterColorPicker(selectedColor);
   characterColorPicker.dataset.originalColor = selectedColor;
   $("#delete-character").style.display = person && !profileMode ? "inline-block" : "none";

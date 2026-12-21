@@ -25,6 +25,15 @@
 .custom-select-option:disabled { opacity:.45; cursor:not-allowed; }
 .custom-select-option-empty { padding:9px 10px; color:var(--muted); font-size:11px; }
 .custom-select-control[hidden] { display:none !important; }
+.editable-select input { padding-right:34px!important; }
+:is(#timeline,#character-info,#character-dialog) .editable-select .custom-select-trigger {
+  position:absolute; right:0; top:0; bottom:0; width:32px; height:100%; min-height:0;
+  padding:0; justify-content:center; color:var(--muted); background:none; border:0;
+}
+.editable-select .custom-select-trigger-label { display:none; }
+.editable-select.open input { border-color:var(--accent); box-shadow:0 1px var(--accent); }
+#character-dialog .editable-select .custom-select-menu { max-height:134px; }
+#timeline .editable-select .custom-select-menu { min-width:100%; }
 .custom-select-timeline-select { min-width:190px; }
 .custom-select-checkin-project-select { min-width:190px; width:auto; }
 .field textarea { resize:vertical; min-height:105px; }

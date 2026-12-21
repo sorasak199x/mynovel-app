@@ -185,7 +185,7 @@
 .cast-relation summary small { color:var(--ink); }
 .cast-relation summary .cast-badge { width:35px; }
 .cast-relation .ui-arrow-icon { color:var(--dim); }
-.cast-relation[open] .ui-arrow-icon { --ui-arrow-turn:180deg; }
+.cast-relation[open] > summary .ui-arrow-icon { --ui-arrow-open-turn:180deg; }
 .cast-relation-info { border-top:1px solid var(--line); padding:11px; display:grid; gap:7px; font-size:13px; overflow-wrap:anywhere; }
 .cast-relation-info p { white-space:pre-wrap; }
 .cast-relation-info button { justify-content:start; text-align:left; color:var(--ink); min-height:32px; }

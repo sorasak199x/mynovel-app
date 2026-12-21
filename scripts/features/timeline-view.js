@@ -106,7 +106,8 @@ export function eventEditor(events, index, episodes) {
   const eras = new Set(events.map(item => item.era?.trim()).filter(Boolean));
   const meta = (key, label, image, example) => `<label>
     <span>${icon(image)}${label}</span>
-    <input ${field(key)} aria-label="${label}" value="${html(event[key])}" placeholder="${example}" autocomplete="off" ${key === "era" ? 'list="timeline-eras"' : ""}>
+    <input ${field(key)} aria-label="${label}" value="${html(event[key])}" placeholder="${example}" autocomplete="off" ${key === "era" ? 'id="timeline-era-input"' : ""}>
+    ${key === "era" && eras.size ? `<select id="timeline-eras" data-editable="timeline-era-input" aria-label="เลือกช่วงเวลา">${[...eras].map(era => `<option>${html(era)}</option>`).join("")}</select>` : ""}
   </label>`;
   return `<article class="timeline-item" data-timeline-event-id="${html(event.id)}">
     <header class="chronicle-cover">
@@ -121,7 +122,6 @@ export function eventEditor(events, index, episodes) {
         ${meta("era","ช่วงเวลา","layers","เช่น ยุคก่อนสงคราม")}
         ${meta("cast","ตัวละครที่เกี่ยวข้อง","cast","ระบุชื่อตัวละคร")}
       </div>
-      <datalist id="timeline-eras">${[...eras].map(era => `<option value="${html(era)}"></option>`).join("")}</datalist>
       <label class="chronicle-prose">
         <span>${icon("feather")}รายละเอียดเหตุการณ์</span>
         <textarea rows="4" ${field("details")} placeholder="เกิดอะไรขึ้น ใครอยู่ในเหตุการณ์ และสิ่งนี้ส่งผลอย่างไรต่อเรื่อง…"></textarea>

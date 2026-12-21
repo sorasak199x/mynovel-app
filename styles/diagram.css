@@ -64,7 +64,9 @@
   background:var(--panel); box-shadow:0 12px 25px #0004; border:1px solid var(--line); max-height:min(48dvh,370px); overflow:auto;
 }
 #diagram-menu { width:max-content; max-width:100%; right:0; }
-#diagram-help summary { cursor:pointer; border-radius:8px; padding:9px 12px; }
+#diagram-help summary { cursor:pointer; border-radius:8px; padding:9px 12px; list-style:none; display:flex; gap:9px; align-items:center; }
+#diagram-help summary::-webkit-details-marker { display:none; }
+#diagram-help[open] summary .ui-arrow-icon { --ui-arrow-open-turn:180deg; }
 #diagram-help summary:hover { background:var(--wash); }
 #diagram-help p { padding:5px 10px; color:var(--dim); max-width:min(246px,70vw); line-height:1.65; }
 #diagram-results { right:0; width:max(100%,236px); }
@@ -92,6 +94,20 @@
 #graph-lines { position:absolute; inset:0; overflow:visible; pointer-events:none; }
 #graph-lines [data-edge-group] { outline:none; }
 .graph-edge { fill:none; stroke:var(--wire); stroke-width:1.9; pointer-events:none; }
+.graph-edge-flow {
+  fill:none; pointer-events:none; stroke:color-mix(in srgb,var(--accent) 68%,#fff);
+  stroke-width:4; stroke-linecap:round; stroke-dasharray:12 988;
+  filter:drop-shadow(0 0 4px var(--accent)); animation:diagram-flow 2.4s linear infinite;
+}
+@keyframes diagram-flow { to { stroke-dashoffset:-1000; } }
+#graph-world.compact .graph-edge-flow { stroke-width:8; }
+#graph-lines g,#graph-world .graph-node { transition:opacity .2s ease; }
+#graph-world .outside-group:not(:hover,:focus-visible,.linked,[aria-pressed=true]) { opacity:.22; }
+#graph-world .outside-group:not(.linked) .graph-edge-flow { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  #graph-world .graph-edge-flow { display:none; animation:none; }
+  #graph-lines g,#graph-world .graph-node { transition:none; }
+}
 .graph-edge-hit { fill:none; stroke:transparent; stroke-width:20; pointer-events:stroke; cursor:pointer; }
 .diagram-label { display:flex; align-items:center; justify-content:center; height:100%; pointer-events:none; }
 .diagram-label span {

@@ -1,4 +1,4 @@
-import { escapeHTML } from "../ui/dom.js";
+import { arrowIcon, escapeHTML } from "../ui/dom.js";
 import { icon } from "./treatment-art.js";
 
 const paths = {
@@ -7,12 +7,11 @@ const paths = {
   grid:"M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
   map:"M12 7v5M5 17v-5h14v5M9 2h6v5H9zM2 17h6v5H2zM16 17h6v5h-6z",
   tag:"M3 3h8l10 10-8 8L3 11ZM7 7h.6",
-  next:"M4 12h16m-6-6 6 6-6 6",
-  back:"M20 12H4m6 6-6-6 6-6",
   palette:"M12 3a9 9 0 1 0 0 18c2 0 2-2 1-4s0-3 2-3h3c5 0 4-11-6-11ZM7 10h1m3-3h1m4 2h1m-9 6h1",
 };
 
 export function castIcon(name) {
+  if (name === "next" || name === "back") return arrowIcon(name === "next" ? "right" : "left");
   return Object.hasOwn(paths, name)
     ? `<svg class="story-icon" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
     : icon(name);

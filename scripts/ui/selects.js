@@ -47,6 +47,27 @@ export function refreshCustomSelect(select) {
       .map(className => `custom-select-${className}`)
       .join(" ")}`;
     select.before(control);
+    const input = select.dataset.editable
+      ? control.parentElement?.querySelector(`input#${CSS.escape(select.dataset.editable)}`)
+      : null;
+    if (input) {
+      control.classList.add("editable-select");
+      control.append(input);
+      input.addEventListener("input", () => closeCustomSelect(control));
+      input.addEventListener("keydown", event => {
+        if (event.key === "ArrowDown" && !event.isComposing) {
+          event.preventDefault();
+          if (!control.classList.contains("open")) trigger.click();
+          (menu.querySelector('[aria-selected="true"]') || menu.querySelector("button"))?.focus();
+        }
+      });
+      control.addEventListener("focusout", event => {
+        if (!control.contains(event.relatedTarget)) closeCustomSelect(control);
+      });
+      control.addEventListener("mousedown", event => {
+        if (event.target.closest(".custom-select-option")) event.preventDefault();
+      });
+    }
     control.append(select);
     select.classList.add("custom-select-native");
     const trigger = document.createElement("button");
@@ -85,13 +106,24 @@ export function refreshCustomSelect(select) {
         closeCustomSelect(control);
         syncCustomSelect(select);
         select.dispatchEvent(new Event("change", { bubbles: true }));
+        if (input) {
+          input.value = option.value;
+          input.dispatchEvent(new Event("input", { bubbles:true }));
+          input.focus();
+          return;
+        }
         trigger.focus();
         return;
       }
+      if (event.target === input) closeCustomSelect(control);
       if (!event.target.closest(".custom-select-trigger")) return;
       const opening = !control.classList.contains("open");
       document.querySelectorAll(".custom-select-control.open").forEach(closeCustomSelect);
       if (opening) {
+        if (input) {
+          select.value = input.value.trim();
+          syncCustomSelect(select);
+        }
         control.classList.add("open");
         menu.classList.add("open");
         trigger.setAttribute("aria-expanded", "true");

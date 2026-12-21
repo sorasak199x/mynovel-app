@@ -182,11 +182,11 @@
                   <button type="button" id="edit-diagram"><i data-symbol="pen"></i>แก้ไขแผนผัง</button>
                   <button type="button" id="reflow-diagram"><i data-symbol="network"></i>จัดตำแหน่งอัตโนมัติ</button>
                   <details id="diagram-help">
-                    <summary>วิธีใช้แผนผัง</summary>
+                    <summary><i data-symbol="down"></i>วิธีใช้แผนผัง</summary>
                     <p>เลือกตัวละครเพื่อดูประวัติและความสัมพันธ์ ลากการ์ดเพื่อย้ายตำแหน่ง</p>
                     <p>กด “เชื่อมตัวละคร” แล้วเลือกต้นทางและปลายทางตามลำดับ</p>
                     <p>เลือกเส้นหรือป้ายเพื่อแก้ไข ลากเส้นเพื่อดัดโค้ง</p>
-                    <p>ลากพื้นหลังเพื่อเลื่อน ใช้สองนิ้วหรือล้อเมาส์เพื่อซูม</p>
+                    <p>ลากพื้นหลังหรือกดลูกกลิ้งเมาส์ค้างแล้วลากเพื่อเลื่อน ใช้สองนิ้วหรือหมุนลูกกลิ้งเพื่อซูม</p>
                   </details>
                   <button type="button" id="delete-diagram"><i data-symbol="trash"></i>ลบแผนผัง</button>
                 </div>
@@ -533,7 +533,10 @@
       <div class="field"><label for="character-name">ชื่อตัวละคร</label><input id="character-name" required maxlength="50" placeholder="ชื่อตัวละคร"></div>
       <div class="two-fields">
         <div class="field"><label for="character-role">บทบาท</label><input id="character-role" maxlength="40" placeholder="เช่น ตัวเอก"></div>
-        <div class="field"><label for="character-group">กลุ่มตัวละคร</label><input id="character-group" maxlength="40" placeholder="เช่น กลุ่มนักเดินทาง, ครอบครัว"></div>
+        <div class="field"><label for="character-group">กลุ่มตัวละคร</label>
+          <input id="character-group" maxlength="40" autocomplete="off" placeholder="เลือกหรือพิมพ์กลุ่มใหม่">
+          <select id="character-group-options" data-editable="character-group" aria-label="เลือกกลุ่มตัวละคร"></select>
+        </div>
       </div>
       <div class="field"><label>สีประจำกลุ่ม · เลือกจาก 10 เฉดสี</label><div class="color-picker" id="character-color-picker" role="group" aria-label="เลือกสีประจำกลุ่ม"></div></div>
       <div class="dialog-actions"><button class="button delete-button" id="delete-character" type="button" style="display:none">ลบตัวละคร</button><div class="dialog-actions-right"><button type="submit" class="button primary" id="save-character-profile" hidden>สร้างตัวละคร</button><button class="button" id="open-character-record" type="submit" style="display:none">บันทึกและเปิดประวัติ</button></div></div>

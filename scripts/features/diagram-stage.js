@@ -136,6 +136,13 @@ export function selectNode(id,center = false) {
   if (resizeFocus) centerNode(id);
 }
 
+export function highlightGroup(ids) {
+  for (const [id,node] of nodes) node.classList.toggle("outside-group",!ids.has(id));
+  for (const {edge,group} of lines.values()) {
+    group.classList.toggle("outside-group",!ids.has(edge.from) || !ids.has(edge.to));
+  }
+}
+
 function repaint(action) {
   if (action.node) {
     const {x,y} = positions[action.id];
@@ -284,10 +291,17 @@ function influence({from,control,to},point) {
 }
 
 board.addEventListener("pointerdown",event => {
-  if (!world || event.button !== 0 || pointers.size >= 2) return;
+  const middle = event.button === 1;
+  if (!world || (!middle && event.button !== 0) || pointers.size >= 2) return;
+  if (middle) event.preventDefault();
   resizeFocus = null;
   suppressClick = false;
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if (middle) {
+    board.setPointerCapture(event.pointerId);
+    drag = {pointer:event.pointerId,start:pan,x:event.clientX,y:event.clientY,factor:1};
+    return;
+  }
   if (pointers.size === 2) {
     finish(false);
     suppressClick = true;
@@ -303,6 +317,10 @@ board.addEventListener("pointerdown",event => {
   const point = { x:(event.clientX-rect.left-pan.x)/zoom, y:(event.clientY-rect.top-pan.y)/zoom };
   drag = { pointer:event.pointerId, start:node ? positions[id] : line ? line.control : pan,
     x:event.clientX, y:event.clientY, node, id, line, factor:line ? influence(line,point) : 1 };
+});
+
+board.addEventListener("auxclick",event => {
+  if (event.button === 1) event.preventDefault();
 });
 
 window.addEventListener("pointermove",event => {
