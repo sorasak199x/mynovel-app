@@ -125,6 +125,50 @@ async function checkCharacterEditor() {
   check($("#character-info").scrollWidth <= $("#character-info").clientWidth + 1, "character profile fits viewport");
   log("OK character edits, multiline field, explicit creation, search and gallery selection");
 }
+const graphNode = "#character-board [data-character]";
+const graphEdge = "#graph-lines [data-edge-group]";
+const relation = { label: "ร่วมเดินทาง", details: "ธาราพาวายุไปตามเส้นทางในแผนที่จนถึงปากถ้ำ" };
+function beginRelationship() {
+  click("#connect-characters");
+  $(graphNode).click();
+  w.document.querySelectorAll(graphNode)[1].click();
+  check($("#edge-dialog").open && /วายุ\s*→\s*ธารา/.test($("#edge-direction").value), "source and target in order");
+}
+async function checkSavedRelationship() {
+  await until("one directed relationship", () => count(graphEdge) === 1 && $("#edge-arrow"));
+  click("#diagram-list-toggle");
+  const row = "#diagram-list [data-edit-edge]";
+  check(count(row) === 1 && $(row).getClientRects().length, "one visible relationship in list");
+  for (const value of Object.values(relation)) {
+    check($("#diagram-list").textContent.includes(value), "list shows " + value);
+  }
+  click(row);
+  check($("#edge-dialog").open, "open relationship from list");
+  check($("#edge-label").value === relation.label && $("#edge-details").value === relation.details, "saved relationship");
+  click("#cancel-edge-dialog");
+  click("#diagram-graph-toggle");
+}
+async function checkCharacterGraph() {
+  await page("characters");
+  check(count(graphNode) === 2 && !count(graphEdge), "both characters available before linking");
+  beginRelationship();
+  input("#edge-label", "ฉบับร่าง");
+  click("#cancel-edge-dialog");
+  check(!$("#edge-dialog").open && !count(graphEdge), "cancelling a new link leaves no relationship");
+  beginRelationship();
+  check(!$("#edge-label").value, "cancelled label cleared");
+  input("#edge-label", relation.label);
+  input("#edge-details", relation.details);
+  submit("#edge-form");
+  check(!$("#edge-dialog").open, "relationship submitted");
+  await checkSavedRelationship();
+  check($("#characters").scrollWidth <= $("#characters").clientWidth + 1, "character graph fits viewport");
+  click(graphNode);
+  click("#diagram-person [data-view-profile]");
+  await active("character-info");
+  checkSavedProfile();
+  log("OK character graph draft, directed relationship, list and profile navigation");
+}
 const episodeField = key => `#treatment-list [data-treatment-episode-key="${key}"]`;
 const episodeRow = "#treatment-outline .treatment-episode";
 function openOutline() {
@@ -300,9 +344,13 @@ async function run() {
   log("OK character graph, story, Word and legacy editor absent at startup");
   await page("characters");
   click("#add-character");
+  input("#character-name", "ตัวละครฉบับร่าง");
+  click("#close-dialog");
+  check(!count(graphNode), "closing the new character dialog discards the draft");
+  click("#add-character");
   input("#character-name", "วายุ");
   submit("#character-form");
-  click("#close-dialog");
+  check(!$("#character-dialog").open && count(graphNode) === 1, "one character saved from graph");
   await page("character-info");
   check(
     count("[data-character-record]") === 1 && $('[data-character-field="name"]').value === "วายุ",
@@ -310,6 +358,7 @@ async function run() {
   );
   log("OK character graph and record");
   await checkCharacterEditor();
+  await checkCharacterGraph();
   await page("worldbuilding");
   click("#add-worldbuilding-section");
   input("[data-worldbuilding-section-title]", "แดนจำลอง");
@@ -502,6 +551,9 @@ async function run() {
   check($('[data-character-field="name"]').value === "วายุ", "cloud character");
   check(count(castRow) === 2, "character list restored after sign-in");
   checkSavedProfile();
+  await page("characters");
+  await checkSavedRelationship();
+  log("OK character relationship restored after sign-in");
   await page("chapters");
   await until("Word local cache", () => $("[data-open-chapter-word-file]"));
   check($("[data-open-chapter-word-file]").textContent === "ต้นฉบับ.docx", "local name persisted");

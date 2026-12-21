@@ -1,8 +1,6 @@
 import { arrowIcon } from "./dom.js";
 
 const CUSTOM_SELECT_CLASSES = [
-  "map-select",
-  "group-filter",
   "timeline-select",
   "checkin-project-select",
 ];

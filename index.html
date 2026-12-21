@@ -55,6 +55,7 @@
   <link rel="stylesheet" href="styles/treatment.css">
   <link rel="stylesheet" href="styles/timeline.css">
   <link rel="stylesheet" href="styles/character-info.css">
+  <link rel="stylesheet" href="styles/diagram.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
 </head>
@@ -159,26 +160,61 @@
           </div>
         </section>
         <section class="page" id="characters">
-          <div class="page-heading">
-            <div><div class="eyebrow">CAST & CONNECTIONS</div><h1>แผนผังตัวละคร</h1><p class="subtitle">มองเห็นตัวละครและสายสัมพันธ์ในเรื่องของคุณ</p></div>
-          </div>
-          <div class="character-toolbar">
-            <div class="map-actions">
-              <select class="map-select" id="diagram-select" aria-label="เลือกแผนผัง"></select>
-              <button type="button" class="icon-button" id="edit-diagram" aria-label="แก้ไขชื่อหรือรายละเอียดแผนผัง" title="แก้ไขชื่อหรือรายละเอียดแผนผัง"><svg class="pencil-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.04a1.003 1.003 0 0 0 0-1.42l-2.5-2.5a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 2-1.66z"></path></svg></button>
-              <button class="button primary" id="add-diagram">＋ แผนผังใหม่</button>
-              <button class="button delete-button" id="delete-diagram">ลบแผนผัง</button>
-              <button class="button primary" id="add-character">＋ เพิ่มตัวละคร</button>
-              <button class="button connect-mode" id="connect-characters"><svg class="ui-arrow-icon ui-arrow-icon--up-right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg> ความสัมพันธ์</button>
+          <header class="diagram-heading">
+            <h1>แผนผังตัวละคร</h1>
+            <div class="diagram-tabs" role="group" aria-label="มุมมองความสัมพันธ์">
+              <button type="button" id="diagram-graph-toggle" aria-pressed="true"><i data-symbol="network"></i>แผนผัง</button>
+              <button type="button" id="diagram-list-toggle" aria-pressed="false"><i data-symbol="list"></i>รายการ</button>
             </div>
-            <div style="display:flex;align-items:center;gap:12px"><select class="group-filter" id="group-filter" aria-label="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option></select><span style="font-size:11px;color:var(--muted)" id="character-count"></span></div>
-          </div>
-          <div class="map-details" id="diagram-details"></div>
-          <div class="group-legend" id="group-legend"></div>
-          <div class="board" id="character-board"></div>
-          <p style="font-size:11px;color:var(--muted);margin:12px 2px">ลากตัวละครเพื่อจัดตำแหน่ง · กด “ความสัมพันธ์” แล้วเลือกต้นทางและปลายทาง · ลากจากจุดใดก็ได้บนเส้นเพื่อดัดโค้ง (คลิกเพื่อแก้รายละเอียด) · ลากพื้นหลังเพื่อเลื่อนและใช้ล้อเมาส์/ปุ่มเพื่อซูม</p>
-          <div class="character-add-more">
-            <button type="button" class="button primary" id="add-character-bottom">＋ เพิ่มตัวละคร</button>
+            <button type="button" id="add-character"><i data-symbol="plus"></i>เพิ่มตัวละคร</button>
+          </header>
+          <div id="diagram-workspace">
+            <div class="diagram-tools">
+              <div class="diagram-switch">
+                <i data-symbol="layers"></i>
+                <div class="diagram-name">
+                  <select id="diagram-select" aria-label="เลือกแผนผัง"></select>
+                  <span id="diagram-details"></span>
+                </div>
+                <button type="button" id="diagram-options" aria-expanded="false" aria-controls="diagram-menu" title="จัดการแผนผัง" aria-label="จัดการแผนผัง"><i data-symbol="more"></i></button>
+                <div id="diagram-menu" class="diagram-popup" hidden>
+                  <button type="button" id="add-diagram"><i data-symbol="plus"></i>สร้างแผนผังใหม่</button>
+                  <button type="button" id="edit-diagram"><i data-symbol="pen"></i>แก้ไขแผนผัง</button>
+                  <button type="button" id="reflow-diagram"><i data-symbol="network"></i>จัดตำแหน่งอัตโนมัติ</button>
+                  <details id="diagram-help">
+                    <summary>วิธีใช้แผนผัง</summary>
+                    <p>เลือกตัวละครเพื่อดูประวัติและความสัมพันธ์ ลากการ์ดเพื่อย้ายตำแหน่ง</p>
+                    <p>กด “เชื่อมตัวละคร” แล้วเลือกต้นทางและปลายทางตามลำดับ</p>
+                    <p>เลือกเส้นหรือป้ายเพื่อแก้ไข ลากเส้นเพื่อดัดโค้ง</p>
+                    <p>ลากพื้นหลังเพื่อเลื่อน ใช้สองนิ้วหรือล้อเมาส์เพื่อซูม</p>
+                  </details>
+                  <button type="button" id="delete-diagram"><i data-symbol="trash"></i>ลบแผนผัง</button>
+                </div>
+              </div>
+              <div class="diagram-query">
+                <label><i data-symbol="search"></i><input id="diagram-search" type="search" placeholder="ค้นหาตัวละคร" aria-label="ค้นหาตัวละคร" autocomplete="off" aria-controls="diagram-results"></label>
+                <div class="diagram-popup" id="diagram-results" hidden></div>
+              </div>
+              <div class="diagram-filter"><select id="group-filter" aria-label="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option></select></div>
+              <button type="button" id="connect-characters" aria-pressed="false"><i data-symbol="link"></i>เชื่อมตัวละคร</button>
+            </div>
+            <div id="diagram-prompt" hidden><span role="status"></span><button type="button" id="cancel-connect">ยกเลิก</button></div>
+            <div id="diagram-content">
+              <div id="character-board" aria-label="พื้นที่แผนผังตัวละคร"></div>
+              <div id="diagram-list" hidden></div>
+              <aside id="diagram-person" aria-label="ตัวละครที่เลือก" hidden></aside>
+            </div>
+            <footer class="diagram-footer">
+              <span id="character-count"></span>
+              <div id="group-legend" aria-label="เลือกกลุ่มตัวละคร"></div>
+              <div id="diagram-zoom">
+                <button type="button" id="zoom-out" aria-label="ซูมออก" title="ซูมออก"><i data-symbol="minus"></i></button>
+                <span id="zoom-level"></span>
+                <button type="button" id="zoom-in" aria-label="ซูมเข้า" title="ซูมเข้า"><i data-symbol="plus"></i></button>
+                <button type="button" id="zoom-reset" aria-label="แสดงทั้งแผนผัง" title="แสดงทั้งแผนผัง"><i data-symbol="fit"></i></button>
+                <button type="button" id="diagram-expand" aria-pressed="false" aria-label="ขยายพื้นที่แผนผัง" title="ขยายพื้นที่แผนผัง"><i data-symbol="expand"></i></button>
+              </div>
+            </footer>
           </div>
         </section>
         <section class="page" id="character-info">
@@ -500,7 +536,7 @@
         <div class="field"><label for="character-group">กลุ่มตัวละคร</label><input id="character-group" maxlength="40" placeholder="เช่น กลุ่มนักเดินทาง, ครอบครัว"></div>
       </div>
       <div class="field"><label>สีประจำกลุ่ม · เลือกจาก 10 เฉดสี</label><div class="color-picker" id="character-color-picker" role="group" aria-label="เลือกสีประจำกลุ่ม"></div></div>
-      <div class="dialog-actions"><button class="button delete-button" id="delete-character" type="button" style="display:none">ลบตัวละคร</button><div class="dialog-actions-right"><button class="button" id="open-character-record" type="button" style="display:none">ดูข้อมูลตัวละคร</button><button type="submit" class="button primary" id="save-character-profile" hidden>สร้างตัวละคร</button></div></div>
+      <div class="dialog-actions"><button class="button delete-button" id="delete-character" type="button" style="display:none">ลบตัวละคร</button><div class="dialog-actions-right"><button type="submit" class="button primary" id="save-character-profile" hidden>สร้างตัวละคร</button><button class="button" id="open-character-record" type="submit" style="display:none">บันทึกและเปิดประวัติ</button></div></div>
     </form>
   </dialog>
   <dialog id="character-field-dialog" aria-labelledby="character-field-dialog-title">
@@ -559,6 +595,7 @@
     <form id="edge-form" class="dialog-inner">
       <div class="dialog-heading"><h2>รายละเอียดความสัมพันธ์</h2><button class="close-button" type="button" id="close-edge-dialog" aria-label="ปิด">×</button></div>
       <div class="field"><label for="edge-direction">ทิศทางความสัมพันธ์</label><input id="edge-direction" readonly></div>
+      <div class="field"><label for="edge-label">ชื่อความสัมพันธ์บนเส้น</label><input id="edge-label" maxlength="80" placeholder="เช่น พี่น้อง เพื่อนสนิท คู่ปรับ"></div>
       <div class="field"><label for="edge-details">รายละเอียด</label><textarea id="edge-details" maxlength="500" placeholder="อธิบายลักษณะ ความเป็นมา หรือเงื่อนไขของความสัมพันธ์"></textarea></div>
       <div class="dialog-actions"><button class="button delete-button" id="delete-edge" type="button">ลบความสัมพันธ์</button><div class="dialog-actions-right"><button class="button" id="cancel-edge-dialog" type="button">ยกเลิก</button><button class="button primary" type="submit">บันทึก</button></div></div>
     </form>

@@ -5,390 +5,91 @@ import { initProfiles, leaveProfiles, openProfiles } from "./cast.js";
 import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
+import { clearStage, renderStage, fit, selectNode } from "./diagram-stage.js";
+import { diagramIcon, personPanel, relationshipRows, resultRow, tint, title } from "./diagram-view.js";
+
 
 const save = sectionSaver("characters");
-
-let activeMapId = null;
-let graphZoom = 0.72;
-let graphPan = { x: 0, y: 0 };
+const page = $("#characters");
+const workspace = $("#diagram-workspace");
+const board = $("#character-board");
+const list = $("#diagram-list");
+const panel = $("#diagram-person");
+const filter = $("#group-filter");
+const search = $("#diagram-search");
+const results = $("#diagram-results");
+const connect = $("#connect-characters");
+const diagramSelect = $("#diagram-select");
+const maps = new WeakMap();
 let pendingCharacterFocusId = null;
 let pendingCharacterRecordFocusId = null;
-let graphPositions = {};
-let graphDrag = null;
-let graphEdgeDrag = null;
-let graphEdgeDrawFrame = 0;
-let graphPanDrag = null;
-const graphTouchPointers = new Map();
-let graphPinch = null;
-let ignoreNextGraphClick = false;
+let selectedId = null;
 let connectFromId = null;
-let editingEdgeId = null;
+let edgeDraft;
+let people = new Map();
+let visible = [];
+let edges = [];
+page.querySelectorAll("[data-symbol]").forEach(node => node.outerHTML = diagramIcon(node.dataset.symbol));
 
-export function openCharacterPage(page) {
-  if (page === "characters") {
-    if (pendingCharacterFocusId) $("#group-filter").value = "";
-    renderCharacters();
-    fitGraphToBoard();
-    if (pendingCharacterFocusId) centerCharacterNode(pendingCharacterFocusId);
-  }
-  if (page === "character-info") {
+function currentCharacterMap() {
+  return data?.characterMaps.find(map => map.id === maps.get(data)) || data?.characterMaps[0];
+}
+
+export function openCharacterPage(name) {
+  if (name === "character-info") {
     openProfiles(pendingCharacterRecordFocusId);
     pendingCharacterRecordFocusId = null;
+    return;
+  }
+  if (!data.characterMaps.length) data.characterMaps.push(makeCharacterMap());
+  renderCharacters(true);
+  if (pendingCharacterFocusId) inspect(pendingCharacterFocusId,true);
+  pendingCharacterFocusId = null;
+  const nav = $("#project-nav");
+  const tab = nav.querySelector('[data-page="characters"]');
+  if (tab && nav.scrollWidth > nav.clientWidth) {
+    nav.scrollLeft += tab.getBoundingClientRect().left - nav.getBoundingClientRect().left
+      - (nav.clientWidth - tab.offsetWidth) / 2;
   }
 }
 
 export function leaveCharacterPage() {
   leaveProfiles();
-  [characterDialog, edgeDialog, diagramDialog].forEach(dialog => {
+  [characterDialog,edgeDialog,diagramDialog].forEach(dialog => {
     if (dialog.open) dialog.close();
   });
-  if (graphEdgeDrawFrame) cancelAnimationFrame(graphEdgeDrawFrame);
-  graphEdgeDrawFrame = 0;
-  graphTouchPointers.clear();
-  graphDrag = graphEdgeDrag = graphPanDrag = graphPinch = connectFromId = null;
-  ignoreNextGraphClick = false;
-  $("#connect-characters").classList.remove("active");
-  $("#character-board").replaceChildren();
-  graphPositions = {};
+  clearStage();
+  people.clear();
+  visible = [];
+  edges = [];
+  edgeDraft = selectedId = null;
+  setConnecting(false);
+  setExpanded(false);
+  showMenu(false);
+  clearSearch();
+  panel.hidden = true;
+  for (const node of [panel,list,filter,results,diagramSelect,$("#diagram-details"),$("#group-legend"),$("#character-count")]) {
+    node.replaceChildren();
+  }
+  list.hidden = true;
+  board.hidden = false;
 }
 
-const addCharacter = () => openCharacter();
-$("#add-character-bottom").addEventListener("click", addCharacter);
+function viewProfile(id) {
+  pendingCharacterRecordFocusId = id;
+  showPage("character-info");
+}
 
 initProfiles({
   edit: id => openCharacter(id, true),
   remove: deleteCharacterById,
   prune: pruneCharacterFieldDefinitions,
   graph(id, mapId) {
-    if (mapId) activeMapId = mapId;
+    if (mapId) maps.set(data,mapId);
     pendingCharacterFocusId = id;
     showPage("characters");
   },
 });
-
-function nodeCard(person, index, extraClass = "") {
-  const color = person.color || colorFor(index);
-  return `<button type="button" class="${extraClass}" data-character="${escapeHTML(person.id)}" style="--node-color:${escapeHTML(color)}">
-        <span class="node-top"><span class="node-avatar" style="background:${escapeHTML(color)}">${escapeHTML((person.name || "?").slice(0, 1))}</span><span class="node-name">${escapeHTML(person.name)}</span></span>
-        <span class="node-role">${escapeHTML(person.role || "ยังไม่ระบุบทบาท")}</span>
-        ${person.group ? `<span class="node-group">${escapeHTML(person.group)}</span>` : ""}
-      </button>`;
-}
-
-function currentCharacterMap() {
-  return data?.characterMaps.find(map => map.id === activeMapId) || data?.characterMaps[0] || null;
-}
-
-function graphLayout() {
-  const width = 1080,
-    height = 700,
-    result = {},
-    people = data.characters;
-  const levels = [];
-  const visited = new Set();
-  const placeBranch = (person, depth) => {
-    if (visited.has(person.id)) return;
-    visited.add(person.id);
-    (levels[depth] ||= []).push(person);
-    data.characters
-      .filter(child => currentCharacterMap().edges.some(edge => edge.from === person.id && edge.to === child.id))
-      .forEach(child => placeBranch(child, depth + 1));
-  };
-  const map = currentCharacterMap();
-  const targets = new Set(map.edges.map(edge => edge.to));
-  const roots = people.filter(person => !targets.has(person.id));
-  (roots.length ? roots : people).forEach(root => placeBranch(root, 0));
-  people.filter(person => !visited.has(person.id)).forEach(person => placeBranch(person, 0));
-  levels.forEach((level, depth) =>
-    level.forEach((person, index) => {
-      const saved = map.positions[person.id];
-      result[person.id] =
-        saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
-          ? { x: (saved.x / 100) * width, y: (saved.y / 100) * height }
-          : { x: (width * (index + 1)) / (level.length + 1), y: 105 + depth * 145 };
-    })
-  );
-  return result;
-}
-
-function visibleCharacters() {
-  const group = $("#group-filter").value;
-  return data.characters.filter(person => !group || person.group === group);
-}
-
-function graphEdgeControl(edge, from, to) {
-  if (edge.curve && Number.isFinite(edge.curve.x) && Number.isFinite(edge.curve.y)) {
-    return { x: (edge.curve.x / 100) * 1080, y: (edge.curve.y / 100) * 700 };
-  }
-  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-}
-
-function graphClientPoint(event) {
-  const svg = $("#graph-lines");
-  const matrix = svg?.getScreenCTM();
-  if (!svg || !matrix) return null;
-  const point = svg.createSVGPoint();
-  point.x = event.clientX;
-  point.y = event.clientY;
-  const local = point.matrixTransform(matrix.inverse());
-  return { x: local.x, y: local.y };
-}
-
-function graphVisibleBounds(paddingX = 0, paddingY = 0) {
-  const board = $("#character-board");
-  const width = board?.clientWidth || 0,
-    height = board?.clientHeight || 0;
-  return {
-    minX: (paddingX - graphPan.x) / graphZoom,
-    maxX: (width - paddingX - graphPan.x) / graphZoom,
-    minY: (paddingY - graphPan.y) / graphZoom,
-    maxY: (height - paddingY - graphPan.y) / graphZoom,
-  };
-}
-
-function graphEdgeCurveInfluence(from, control, to, point) {
-  let closestT = 0.5;
-  let closestDistance = Infinity;
-  for (let index = 0; index <= 100; index++) {
-    const t = index / 100,
-      complement = 1 - t;
-    const x = complement * complement * from.x + 2 * complement * t * control.x + t * t * to.x;
-    const y = complement * complement * from.y + 2 * complement * t * control.y + t * t * to.y;
-    const distance = (x - point.x) ** 2 + (y - point.y) ** 2;
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestT = t;
-    }
-  }
-  return 2 * Math.max(0.05, Math.min(0.95, closestT)) * (1 - Math.max(0.05, Math.min(0.95, closestT)));
-}
-
-function scheduleGraphEdgeDraw() {
-  if (graphEdgeDrawFrame) return;
-  graphEdgeDrawFrame = requestAnimationFrame(() => {
-    graphEdgeDrawFrame = 0;
-    drawGraphEdges(visibleCharacters());
-  });
-}
-
-function drawGraphEdges(visible) {
-  if (graphEdgeDrawFrame) {
-    cancelAnimationFrame(graphEdgeDrawFrame);
-    graphEdgeDrawFrame = 0;
-  }
-  const map = currentCharacterMap();
-  if (!map) return;
-  const allowed = new Set(visible.map(person => person.id));
-  const lines = map.edges
-    .filter(
-      edge =>
-        allowed.has(edge.from) && allowed.has(edge.to) && graphPositions[edge.from] && graphPositions[edge.to]
-    )
-    .map((edge, index) => {
-      const from = graphPositions[edge.from],
-        to = graphPositions[edge.to];
-      const dx = to.x - from.x,
-        dy = to.y - from.y,
-        length = Math.hypot(dx, dy) || 1;
-      const ux = dx / length,
-        uy = dy / length;
-      const sourceOffset = Math.min(
-        82 / Math.max(Math.abs(ux), 0.0001),
-        40 / Math.max(Math.abs(uy), 0.0001),
-        length * 0.35
-      );
-      const targetOffset = Math.min(
-        82 / Math.max(Math.abs(ux), 0.0001),
-        40 / Math.max(Math.abs(uy), 0.0001),
-        length * 0.35
-      );
-      const x1 = from.x + ux * sourceOffset,
-        y1 = from.y + uy * sourceOffset;
-      const x2 = to.x - ux * targetOffset,
-        y2 = to.y - uy * targetOffset;
-      const control = graphEdgeControl(edge, { x: x1, y: y1 }, { x: x2, y: y2 });
-      const hasDetails = Boolean(edge.details?.trim());
-      const fullDescription = edge.details.trim();
-      const curvePath = `M ${x1} ${y1} Q ${control.x} ${control.y} ${x2} ${y2}`;
-      const labelId = `graph-edge-label-${index}`;
-      const midpointAngle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
-      const tangentLength = Math.hypot(x2 - x1, y2 - y1) || 1;
-      let normalX = -(y2 - y1) / tangentLength;
-      let normalY = (x2 - x1) / tangentLength;
-      if (normalY > 0) {
-        normalX = -normalX;
-        normalY = -normalY;
-      }
-      const labelOffset = 18;
-      const labelStart = { x: x1 + normalX * labelOffset, y: y1 + normalY * labelOffset };
-      const labelControl = { x: control.x + normalX * labelOffset, y: control.y + normalY * labelOffset };
-      const labelEnd = { x: x2 + normalX * labelOffset, y: y2 + normalY * labelOffset };
-      const labelPath =
-        midpointAngle > 90 || midpointAngle < -90
-          ? `M ${labelEnd.x} ${labelEnd.y} Q ${labelControl.x} ${labelControl.y} ${labelStart.x} ${labelStart.y}`
-          : `M ${labelStart.x} ${labelStart.y} Q ${labelControl.x} ${labelControl.y} ${labelEnd.x} ${labelEnd.y}`;
-      return `<g data-edge-group="${escapeHTML(edge.id)}">
-          <path class="graph-edge" d="${curvePath}" marker-end="url(#edge-arrow)" />
-          <path class="graph-edge-flow" pathLength="1000" d="${curvePath}" />
-          <path class="graph-edge-hit" data-edge-id="${escapeHTML(edge.id)}" d="${curvePath}" />
-          ${
-            hasDetails
-              ? `<g class="graph-edge-annotation" aria-label="${escapeHTML(fullDescription)}">
-            <path id="${labelId}" d="${labelPath}" fill="none" />
-            <text><textPath href="#${labelId}" startOffset="50%">${escapeHTML(fullDescription)}</textPath></text>
-          </g>`
-              : ""
-          }
-        </g>`;
-    })
-    .join("");
-  const svg = $("#graph-lines");
-  if (svg) {
-    svg.replaceChildren();
-    if (lines) svg.insertAdjacentHTML("beforeend", lines);
-  }
-}
-
-function updateGraphTransform() {
-  const world = $("#graph-world");
-  if (world) world.style.transform = `translate(${graphPan.x}px,${graphPan.y}px) scale(${graphZoom})`;
-  const label = $("#zoom-level");
-  if (label) label.textContent = `${Math.round(graphZoom * 100)}%`;
-}
-
-function fitGraphToBoard() {
-  const board = $("#character-board");
-  const map = currentCharacterMap();
-  const visible = visibleCharacters();
-  if (!board || !map || !visible.length) return;
-  const visibleIds = new Set(visible.map(person => person.id));
-  const points = [];
-  visible.forEach(person => {
-    const position = graphPositions[person.id];
-    if (position)
-      points.push({ x: position.x - 82, y: position.y - 40 }, { x: position.x + 82, y: position.y + 40 });
-  });
-  map.edges.forEach(edge => {
-    if (!visibleIds.has(edge.from) || !visibleIds.has(edge.to)) return;
-    const from = graphPositions[edge.from],
-      to = graphPositions[edge.to];
-    if (!from || !to) return;
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    const ux = (to.x - from.x) / length,
-      uy = (to.y - from.y) / length;
-    const offset = Math.min(
-      82 / Math.max(Math.abs(ux), 0.0001),
-      40 / Math.max(Math.abs(uy), 0.0001),
-      length * 0.35
-    );
-    const edgeFrom = { x: from.x + ux * offset, y: from.y + uy * offset };
-    const edgeTo = { x: to.x - ux * offset, y: to.y - uy * offset };
-    const control = graphEdgeControl(edge, edgeFrom, edgeTo);
-    for (let index = 0; index <= 20; index++) {
-      const t = index / 20,
-        complement = 1 - t;
-      points.push({
-        x: complement * complement * edgeFrom.x + 2 * complement * t * control.x + t * t * edgeTo.x,
-        y: complement * complement * edgeFrom.y + 2 * complement * t * control.y + t * t * edgeTo.y,
-      });
-    }
-  });
-  if (!points.length) return;
-  const padding = 30;
-  const minX = Math.min(...points.map(point => point.x)) - padding;
-  const maxX = Math.max(...points.map(point => point.x)) + padding;
-  const minY = Math.min(...points.map(point => point.y)) - padding;
-  const maxY = Math.max(...points.map(point => point.y)) + padding;
-  const boardWidth = board.clientWidth,
-    boardHeight = board.clientHeight;
-  graphZoom = Math.min(2.2, (boardWidth - 24) / (maxX - minX), (boardHeight - 24) / (maxY - minY));
-  graphPan = {
-    x: (boardWidth - (minX + maxX) * graphZoom) / 2,
-    y: (boardHeight - (minY + maxY) * graphZoom) / 2,
-  };
-  updateGraphTransform();
-}
-
-function renderCharacters() {
-  if (!data) return;
-  if (!data.characterMaps.length) data.characterMaps.push(makeCharacterMap());
-  if (!data.characterMaps.some(map => map.id === activeMapId)) activeMapId = data.characterMaps[0].id;
-  const map = currentCharacterMap();
-  $("#diagram-select").innerHTML = data.characterMaps
-    .map(
-      (item, index) =>
-        `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name || `แผนผัง ${index + 1}`)}</option>`
-    )
-    .join("");
-  $("#diagram-select").value = map.id;
-  $("#diagram-details").textContent = map.description || "ยังไม่มีรายละเอียดแผนผัง";
-  $("#edit-diagram").disabled = !map;
-  $("#delete-diagram").disabled = data.characterMaps.length <= 1;
-  const groups = [...new Set(data.characters.map(person => person.group).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "th")
-  );
-  const filter = $("#group-filter"),
-    selectedGroup = filter.value;
-  filter.innerHTML = `<option value="">ทุกกลุ่ม</option>${groups.map(group => `<option value="${escapeHTML(group)}">${escapeHTML(group)}</option>`).join("")}`;
-  filter.value = groups.includes(selectedGroup) ? selectedGroup : "";
-  $("#group-legend").innerHTML = groups
-    .map(group => {
-      const person = data.characters.find(item => item.group === group);
-      return `<span class="group-chip"><span class="group-swatch" style="background:${escapeHTML(person.color || "#c4d2a0")}"></span>${escapeHTML(group)}</span>`;
-    })
-    .join("");
-  const visible = visibleCharacters();
-  graphPositions = graphLayout();
-  $("#character-count").textContent =
-    `${visible.length} / ${data.characters.length} ตัวละคร · ${map.edges.length} ความสัมพันธ์`;
-  $("#character-board").innerHTML = `<div class="graph-world" id="graph-world">
-        <svg class="graph-lines" id="graph-lines" viewBox="0 0 1080 700" aria-label="เส้นความสัมพันธ์">
-          <defs><marker id="edge-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,4 L0,8 z" fill="#a4b18f"></path></marker></defs>
-        </svg>
-        ${visible
-          .map(person => {
-            const position = graphPositions[person.id];
-            return `<div class="graph-node" data-graph-node="${escapeHTML(person.id)}" style="left:${(position.x / 1080) * 100}%;top:${(position.y / 700) * 100}%">${nodeCard(person, data.characters.indexOf(person), "tree-node")}</div>`;
-          })
-          .join("")}
-      </div>
-      <div class="zoom-controls"><button type="button" id="zoom-out" aria-label="ซูมออก">−</button><span class="zoom-level" id="zoom-level"></span><button type="button" id="zoom-in" aria-label="ซูมเข้า">＋</button><button type="button" id="zoom-reset">พอดี</button></div>
-      <div class="graph-hint">ลากเส้นเพื่อดัดโค้ง · ลากพื้นหลังเพื่อเลื่อน</div>`;
-  updateGraphTransform();
-  drawGraphEdges(visible);
-}
-
-
-function centerCharacterNode(characterId) {
-  const target = [...$("#character-board").querySelectorAll("[data-graph-node]")].find(
-    node => node.dataset.graphNode === characterId
-  );
-  const board = $("#character-board");
-  if (!target) {
-    pendingCharacterFocusId = null;
-    return;
-  }
-  const position = graphPositions[characterId];
-  if (!position) {
-    pendingCharacterFocusId = null;
-    return;
-  }
-  const boardTop = board.getBoundingClientRect().top + window.scrollY;
-  window.scrollTo({
-    top: Math.max(0, boardTop - (window.innerHeight - board.clientHeight) / 2),
-    behavior: "auto",
-  });
-  const boardRect = board.getBoundingClientRect();
-  graphZoom = 1.5;
-  graphPan.x = window.innerWidth / 2 - boardRect.left - position.x * graphZoom;
-  graphPan.y = window.innerHeight / 2 - boardRect.top - position.y * graphZoom;
-  updateGraphTransform();
-  target.classList.add("is-map-target");
-  const centeredBoardTop = window.scrollY + boardRect.top - (window.innerHeight - boardRect.height) / 2;
-  window.scrollTo({ top: Math.max(0, centeredBoardTop), behavior: "smooth" });
-  window.setTimeout(() => target.classList.remove("is-map-target"), 2200);
-  pendingCharacterFocusId = null;
-}
 
 function pruneCharacterFieldDefinitions() {
   if (!data) return;
@@ -405,395 +106,219 @@ function deleteCharacterById(id) {
     delete map.positions[id];
   });
   save();
-  if ($("#characters").classList.contains("active")) renderCharacters();
+  if ($("#characters").classList.contains("active")) renderCharacters(true);
 }
 
-$("#group-filter").addEventListener("change", () => {
-  renderCharacters();
-  fitGraphToBoard();
+
+function renderCharacters(refit = false) {
+  const map = currentCharacterMap();
+  const group = filter.value;
+  people = new Map(data.characters.map(person => [person.id,person]));
+  const groups = new Map();
+  for (const person of people.values()) {
+    if (person.group && !groups.has(person.group)) groups.set(person.group,tint(person));
+  }
+  const names = [...groups.keys()].sort((a,b) => a.localeCompare(b,"th"));
+  diagramSelect.innerHTML = data.characterMaps.map((item,i) =>
+    `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name || "แผนผัง "+(i+1))}</option>`).join("");
+  diagramSelect.value = map.id;
+  $("#diagram-details").textContent = map.description || "";
+  $("#diagram-details").title = map.description || "";
+  $("#delete-diagram").disabled = data.characterMaps.length < 2;
+  $("#reflow-diagram").disabled = !people.size;
+  filter.innerHTML = '<option value="">ทุกกลุ่ม</option>' + names.map(value =>
+    `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join("");
+  filter.value = groups.has(group) ? group : "";
+  filter.disabled = !groups.size;
+  $("#group-legend").innerHTML = names.map(key =>
+    `<button type="button" data-group="${escapeHTML(key)}" aria-pressed="${filter.value===key}">
+      <i style="background:${groups.get(key)}"></i>${escapeHTML(key)}</button>`).join("");
+  visible = data.characters.filter(p => !filter.value || p.group === filter.value);
+  const allowed = new Set(visible.map(p => p.id));
+  edges = map.edges.filter(e => allowed.has(e.from) && allowed.has(e.to));
+  $("#character-count").textContent = `${visible.length} ตัวละคร · ${edges.length} ความสัมพันธ์`;
+  setConnecting(false);
+  connect.disabled = visible.length < 2;
+  connect.title = connect.disabled ? "ต้องมีอย่างน้อยสองตัวละครในมุมมองนี้" : "เลือกต้นทางและปลายทาง";
+  if (!visible.length) setExpanded(false);
+  renderStage(people,map,visible,edges,save,refit);
+  setView(!list.hidden);
+  if (allowed.has(selectedId)) inspect(selectedId);
+  else inspect(null);
+}
+
+function inspect(id,center = false) {
+  const person = people.get(id);
+  panel.hidden = !person;
+  selectedId = person?.id || null;
+  panel.innerHTML = person ? personPanel(person,edges,people) : "";
+  if (person) panel.querySelector("[data-start-link]").hidden = connect.disabled;
+  panel.scrollTop = 0;
+  selectNode(selectedId,center);
+}
+
+function showMenu(open) {
+  $("#diagram-menu").hidden = !open;
+  if (!open) $("#diagram-help").open = false;
+  $("#diagram-options").setAttribute("aria-expanded",String(open));
+}
+$("#diagram-options").addEventListener("click",() => showMenu($("#diagram-menu").hidden));
+document.addEventListener("click",event => {
+  if (!page.classList.contains("active")) return;
+  if (!event.target.closest("#diagram-options,#diagram-help")) showMenu(false);
+  if (!event.target.closest(".diagram-query")) results.hidden = true;
 });
 
-$("#diagram-select").addEventListener("change", event => {
-  activeMapId = event.target.value;
-  connectFromId = null;
-  $("#connect-characters").classList.remove("active");
-  renderCharacters();
-  fitGraphToBoard();
+function clearSearch() {
+  search.value = "";
+  results.hidden = true;
+  results.replaceChildren();
+}
+
+function updateSearch() {
+  const query = search.value.trim().toLocaleLowerCase();
+  results.hidden = !query || !list.hidden;
+  if (!list.hidden) list.innerHTML = relationshipRows(edges,people,query);
+  else if (query) {
+    const hits = visible.filter(p => [p.name,p.role,p.group].some(text => text?.toLocaleLowerCase().includes(query)));
+    results.innerHTML = hits.map(resultRow).join("") || "<p>ไม่พบตัวละครในกลุ่มนี้</p>";
+  }
+}
+search.addEventListener("input",updateSearch);
+search.addEventListener("focus",updateSearch);
+search.addEventListener("keydown",e => {
+  if (e.isComposing || results.hidden) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    results.querySelector("button")?.focus();
+  }
+  if (e.key === "Enter") results.querySelector("button")?.click();
 });
 
-$("#character-board").addEventListener("pointerdown", event => {
-  if (event.pointerType === "touch" && data) {
-    graphTouchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (graphPinch) return;
-    if (graphTouchPointers.size === 2) {
-      event.preventDefault();
-      if (graphEdgeDrag) {
-        const edge = currentCharacterMap()?.edges.find(item => item.id === graphEdgeDrag.id);
-        if (edge) edge.curve = graphEdgeDrag.originalCurve;
-        drawGraphEdges(visibleCharacters());
-      }
-      if (graphDrag) {
-        [...$("#character-board").querySelectorAll("[data-graph-node]")]
-          .find(item => item.dataset.graphNode === graphDrag.id)
-          ?.classList.remove("dragging");
-      }
-      graphEdgeDrag = null;
-      graphDrag = null;
-      graphPanDrag = null;
-      const [first, second] = [...graphTouchPointers.values()];
-      const rect = $("#character-board").getBoundingClientRect();
-      const centerX = (first.x + second.x) / 2 - rect.left;
-      const centerY = (first.y + second.y) / 2 - rect.top;
-      graphPinch = {
-        pointerIds: [...graphTouchPointers.keys()],
-        startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
-        startZoom: graphZoom,
-        worldX: (centerX - graphPan.x) / graphZoom,
-        worldY: (centerY - graphPan.y) / graphZoom,
-      };
-      return;
-    }
-  }
-  const node = event.target.closest("[data-graph-node]");
-  if (!data || connectFromId) return;
-  const edgePath = event.target.closest(".graph-edge-hit");
-  if (edgePath) {
-    const map = currentCharacterMap();
-    const edge = map?.edges.find(item => item.id === edgePath.dataset.edgeId);
-    const point = graphClientPoint(event);
-    if (!edge || !point) return;
-    const endpoints = [graphPositions[edge.from], graphPositions[edge.to]];
-    if (endpoints.some(item => !item)) return;
-    const length = Math.hypot(endpoints[1].x - endpoints[0].x, endpoints[1].y - endpoints[0].y) || 1;
-    const ux = (endpoints[1].x - endpoints[0].x) / length;
-    const uy = (endpoints[1].y - endpoints[0].y) / length;
-    const offset = Math.min(
-      82 / Math.max(Math.abs(ux), 0.0001),
-      40 / Math.max(Math.abs(uy), 0.0001),
-      length * 0.35
-    );
-    const from = { x: endpoints[0].x + ux * offset, y: endpoints[0].y + uy * offset };
-    const to = { x: endpoints[1].x - ux * offset, y: endpoints[1].y - uy * offset };
-    const control = graphEdgeControl(edge, from, to);
-    const influence = graphEdgeCurveInfluence(from, control, to, point);
-    event.preventDefault();
-    graphEdgeDrag = {
-      id: edge.id,
-      mode: "edge",
-      startX: event.clientX,
-      startY: event.clientY,
-      pointerX: point.x,
-      pointerY: point.y,
-      x: control.x,
-      y: control.y,
-      influence,
-      originalCurve: edge.curve ? { ...edge.curve } : null,
-      moved: false,
-    };
-    return;
-  }
-  if (!node) {
-    if (event.target.closest("[data-edge-id]")) return;
-    event.preventDefault();
-    graphPanDrag = { x: event.clientX, y: event.clientY, panX: graphPan.x, panY: graphPan.y, moved: false };
-    return;
-  }
-  const point = graphPositions[node.dataset.graphNode];
-  graphDrag = {
-    id: node.dataset.graphNode,
-    startX: event.clientX,
-    startY: event.clientY,
-    x: point.x,
-    y: point.y,
-    moved: false,
-  };
-});
+function setView(showList) {
+  list.hidden = !showList;
+  board.hidden = showList;
+  $("#diagram-zoom").hidden = showList || !visible.length;
+  $("#diagram-list-toggle").setAttribute("aria-pressed",String(showList));
+  $("#diagram-graph-toggle").setAttribute("aria-pressed",String(!showList));
+  const placeholder = showList ? "ค้นหาความสัมพันธ์" : "ค้นหาตัวละคร";
+  search.placeholder = placeholder;
+  search.setAttribute("aria-label",placeholder);
+  updateSearch();
+  if (!showList) list.replaceChildren();
+}
 
-window.addEventListener("pointermove", event => {
-  if (graphPinch && graphPinch.pointerIds.includes(event.pointerId)) {
-    graphTouchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const [firstId, secondId] = graphPinch.pointerIds;
-    const first = graphTouchPointers.get(firstId),
-      second = graphTouchPointers.get(secondId);
-    if (!first || !second) return;
-    const rect = $("#character-board").getBoundingClientRect();
-    const centerX = (first.x + second.x) / 2 - rect.left;
-    const centerY = (first.y + second.y) / 2 - rect.top;
-    graphZoom = Math.max(
-      0.35,
-      Math.min(
-        2.2,
-        (graphPinch.startZoom * Math.hypot(second.x - first.x, second.y - first.y)) / graphPinch.startDistance
-      )
-    );
-    graphPan = { x: centerX - graphPinch.worldX * graphZoom, y: centerY - graphPinch.worldY * graphZoom };
-    event.preventDefault();
-    updateGraphTransform();
-    return;
-  }
-  if (graphTouchPointers.has(event.pointerId))
-    graphTouchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (graphEdgeDrag) {
-    if (
-      !graphEdgeDrag.moved &&
-      Math.hypot(event.clientX - graphEdgeDrag.startX, event.clientY - graphEdgeDrag.startY) < 3
-    )
-      return;
-    if (!data) {
-      graphEdgeDrag = null;
-      return;
-    }
-    graphEdgeDrag.moved = true;
-    event.preventDefault();
-    const point = graphClientPoint(event);
-    if (!point) return;
-    const bounds = graphVisibleBounds(8, 8);
-    const x = Math.max(
-      bounds.minX,
-      Math.min(bounds.maxX, graphEdgeDrag.x + (point.x - graphEdgeDrag.pointerX) / graphEdgeDrag.influence)
-    );
-    const y = Math.max(
-      bounds.minY,
-      Math.min(bounds.maxY, graphEdgeDrag.y + (point.y - graphEdgeDrag.pointerY) / graphEdgeDrag.influence)
-    );
-    const edge = currentCharacterMap()?.edges.find(item => item.id === graphEdgeDrag.id);
-    if (edge) edge.curve = { x: (x / 1080) * 100, y: (y / 700) * 100 };
-    scheduleGraphEdgeDraw();
-    return;
-  }
-  if (graphPanDrag) {
-    if (graphPanDrag.pointerId !== undefined && graphPanDrag.pointerId !== event.pointerId) return;
-    const dx = event.clientX - graphPanDrag.x,
-      dy = event.clientY - graphPanDrag.y;
-    graphPanDrag.moved ||= Math.hypot(dx, dy) > 3;
-    if (graphPanDrag.moved) event.preventDefault();
-    graphPan = { x: graphPanDrag.panX + dx, y: graphPanDrag.panY + dy };
-    updateGraphTransform();
-    return;
-  }
-  if (!graphDrag) return;
-  if (!graphDrag.moved && Math.hypot(event.clientX - graphDrag.startX, event.clientY - graphDrag.startY) < 4)
-    return;
-  if (!data) {
-    graphDrag = null;
-    return;
-  }
-  if (!graphDrag.moved) {
-    graphDrag.moved = true;
-  }
-  event.preventDefault();
-  const draggedNode = [...$("#character-board").querySelectorAll("[data-graph-node]")].find(
-    item => item.dataset.graphNode === graphDrag.id
-  );
-  if (!draggedNode) return;
-  const bounds = graphVisibleBounds(
-    (draggedNode.offsetWidth * graphZoom) / 2,
-    (draggedNode.offsetHeight * graphZoom) / 2
-  );
-  const x = Math.max(
-    bounds.minX,
-    Math.min(bounds.maxX, graphDrag.x + (event.clientX - graphDrag.startX) / graphZoom)
-  );
-  const y = Math.max(
-    bounds.minY,
-    Math.min(bounds.maxY, graphDrag.y + (event.clientY - graphDrag.startY) / graphZoom)
-  );
-  graphPositions[graphDrag.id] = { x, y };
-  draggedNode.style.left = `${(x / 1080) * 100}%`;
-  draggedNode.style.top = `${(y / 700) * 100}%`;
-  draggedNode.classList.add("dragging");
-  scheduleGraphEdgeDraw();
-});
+function switchView(showList) {
+  clearSearch();
+  setConnecting(false);
+  inspect(null);
+  if (showList) setExpanded(false);
+  setView(showList);
+  fit();
+}
+$("#diagram-graph-toggle").addEventListener("click",() => switchView(false));
+$("#diagram-list-toggle").addEventListener("click",() => switchView(true));
 
-window.addEventListener("pointerup", event => {
-  graphTouchPointers.delete(event.pointerId);
-  if (graphPinch && graphPinch.pointerIds.includes(event.pointerId)) {
-    const pinchPointerIds = graphPinch.pointerIds;
-    graphPinch = null;
-    graphPanDrag = null;
-    const remainingId = pinchPointerIds.find(pointerId => graphTouchPointers.has(pointerId));
-    if (remainingId) {
-      const point = graphTouchPointers.get(remainingId);
-      graphPanDrag = {
-        x: point.x,
-        y: point.y,
-        panX: graphPan.x,
-        panY: graphPan.y,
-        moved: false,
-        pointerId: remainingId,
-      };
-    }
-    ignoreNextGraphClick = true;
-    window.setTimeout(() => {
-      ignoreNextGraphClick = false;
-    }, 100);
-    return;
-  }
-  if (graphEdgeDrag) {
-    const drag = graphEdgeDrag;
-    graphEdgeDrag = null;
-    if (drag.moved && data) {
-      ignoreNextGraphClick = true;
-      window.setTimeout(() => {
-        ignoreNextGraphClick = false;
-      }, 100);
-      save();
-    }
-    return;
-  }
-  graphPanDrag = null;
-  if (!graphDrag) return;
-  const drag = graphDrag;
-  graphDrag = null;
-  const draggedNode = [...$("#character-board").querySelectorAll("[data-graph-node]")].find(
-    item => item.dataset.graphNode === drag.id
-  );
-  draggedNode?.classList.remove("dragging");
-  if (drag.moved && data) {
-    ignoreNextGraphClick = true;
-    window.setTimeout(() => {
-      ignoreNextGraphClick = false;
-    }, 100);
-    const position = graphPositions[drag.id];
-    const map = currentCharacterMap();
-    if (map && position) map.positions[drag.id] = { x: (position.x / 1080) * 100, y: (position.y / 700) * 100 };
-    save();
-  }
-  if (drag.moved)
-    window.setTimeout(() => {
-      graphDrag = null;
-    }, 0);
-});
+function setExpanded(open) {
+  workspace.classList.toggle("expanded",open);
+  const button = $("#diagram-expand");
+  button.setAttribute("aria-pressed",String(open));
+  button.title = open ? "ย่อพื้นที่แผนผัง" : "ขยายพื้นที่แผนผัง";
+  button.setAttribute("aria-label",button.title);
+  button.innerHTML = diagramIcon(open ? "collapse" : "expand");
+}
+$("#diagram-expand").addEventListener("click",() => setExpanded(!workspace.classList.contains("expanded")));
 
-window.addEventListener("pointercancel", event => {
-  graphTouchPointers.delete(event.pointerId);
-  if (graphPinch && graphPinch.pointerIds.includes(event.pointerId)) {
-    graphPinch = null;
-    graphPanDrag = null;
-    graphDrag = null;
-    graphEdgeDrag = null;
-    ignoreNextGraphClick = true;
-    window.setTimeout(() => {
-      ignoreNextGraphClick = false;
-    }, 100);
-    return;
-  }
-  if (graphEdgeDrag) {
-    const drag = graphEdgeDrag;
-    graphEdgeDrag = null;
-    const edge = currentCharacterMap()?.edges.find(item => item.id === drag.id);
-    if (edge) edge.curve = drag.originalCurve;
-    drawGraphEdges(visibleCharacters());
-    return;
-  }
-  graphPanDrag = null;
-  if (!graphDrag) return;
-  const node = [...$("#character-board").querySelectorAll("[data-graph-node]")].find(
-    item => item.dataset.graphNode === graphDrag.id
-  );
-  node?.classList.remove("dragging");
-  graphDrag = null;
+function setConnecting(active,source = null) {
+  connectFromId = source;
+  connect.setAttribute("aria-pressed",String(active));
+  $("#diagram-prompt").hidden = !active;
+  $("#diagram-prompt span").textContent = source
+    ? `จาก ${title(people.get(source))} · เลือกปลายทาง` : "เลือกตัวละครต้นทาง";
+  if (active) {
+    inspect(null);
+    selectNode(source);
+  } else if (!selectedId) selectNode(null);
+}
+connect.addEventListener("click",() => {
+  const active = $("#diagram-prompt").hidden;
+  if (!list.hidden) switchView(false);
+  setConnecting(active);
 });
-
-$("#character-board").addEventListener("click", event => {
-  if (ignoreNextGraphClick) return;
-  const edge = event.target.closest("[data-edge-id]");
-  if (edge) {
-    openEdge(edge.dataset.edgeId);
-    return;
+$("#cancel-connect").addEventListener("click",() => setConnecting(false));
+function choose(id,center = false) {
+  clearSearch();
+  if ($("#diagram-prompt").hidden) {
+    inspect(id===selectedId && !center ? null : id,center);
+  } else if (!connectFromId) {
+    setConnecting(true,id);
+  } else if (id === connectFromId) {
+    setConnecting(true);
+  } else {
+    const from = connectFromId;
+    setConnecting(false);
+    const match = edges.find(e => e.from===from && e.to===id);
+    openEdge(match || {from,to:id,label:"",details:""});
   }
+}
+
+document.addEventListener("keydown",event => {
+  if (event.key!=="Escape" || !page.classList.contains("active") || document.querySelector("dialog[open]")) return;
+  if (!results.hidden) clearSearch();
+  else if (!$("#diagram-menu").hidden) showMenu(false);
+  else if (!$("#diagram-prompt").hidden) setConnecting(false);
+  else if (selectedId) inspect(null);
+  else if (workspace.classList.contains("expanded")) setExpanded(false);
+});
+board.addEventListener("click",event => {
   const node = event.target.closest("[data-character]");
-  if (!node || !data) return;
-  const id = node.dataset.character;
-  if ($("#connect-characters").classList.contains("active")) {
-    if (!connectFromId) {
-      connectFromId = id;
-      node.closest("[data-graph-node]")?.classList.add("connect-selected");
-      $("#character-count").textContent = "เลือกตัวละครปลายทางเพื่อกำหนดทิศทางลูกศร";
-      return;
-    }
-    if (connectFromId === id) {
-      connectFromId = null;
-      $("#connect-characters").classList.remove("active");
-      $("#character-count").textContent =
-        `${visibleCharacters().length} / ${data.characters.length} ตัวละคร · เลือกต้นทางและปลายทาง`;
-      renderCharacters();
-      return;
-    }
-    const map = currentCharacterMap();
-    const existing = map.edges.find(edge => edge.from === connectFromId && edge.to === id);
-    if (existing) {
-      connectFromId = null;
-      $("#connect-characters").classList.remove("active");
-      $("#character-board")
-        .querySelectorAll(".connect-selected")
-        .forEach(item => item.classList.remove("connect-selected"));
-      openEdge(existing.id);
-      return;
-    }
-    const edge = {
-      id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      from: connectFromId,
-      to: id,
-      label: "",
-      details: "",
-    };
-    map.edges.push(edge);
-    connectFromId = null;
-    $("#connect-characters").classList.remove("active");
-    save();
-    renderCharacters();
-    openEdge(edge.id);
-    return;
+  const edge = event.target.closest("[data-edge-group]");
+  if (node) choose(node.dataset.character);
+  else if (event.target.closest("#add-character-bottom")) openCharacter();
+  else if (edge && $("#diagram-prompt").hidden) openEdge(edges.find(e => e.id===edge.dataset.edgeGroup));
+  else if (selectedId) inspect(null);
+});
+workspace.addEventListener("click",event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const action = button.dataset;
+  if (action.findPerson) choose(action.findPerson,true);
+  if (action.editEdge) openEdge(edges.find(e => e.id===action.editEdge));
+  if (action.viewProfile != null) viewProfile(selectedId);
+  if (action.editPerson != null) openCharacter(selectedId);
+  if (action.startLink != null && !connect.disabled) setConnecting(true,selectedId);
+  if (button.id==="diagram-dismiss") inspect(null);
+  if (action.group) {
+    filter.value = filter.value===action.group ? "" : action.group;
+    filter.dispatchEvent(new Event("change"));
   }
-  openCharacter(id);
 });
 
-$("#character-board").addEventListener(
-  "wheel",
-  event => {
-    event.preventDefault();
-    const rect = $("#character-board").getBoundingClientRect();
-    const px = event.clientX - rect.left,
-      py = event.clientY - rect.top;
-    const next = Math.max(0.35, Math.min(2.2, graphZoom * (event.deltaY < 0 ? 1.12 : 0.89)));
-    const ratio = next / graphZoom;
-    graphPan = { x: px - (px - graphPan.x) * ratio, y: py - (py - graphPan.y) * ratio };
-    graphZoom = next;
-    updateGraphTransform();
-  },
-  { passive: false }
-);
-
-function setZoom(next, anchor = null) {
-  const bounded = Math.max(0.35, Math.min(2.2, next));
-  if (anchor) {
-    const ratio = bounded / graphZoom;
-    graphPan = { x: anchor.x - (anchor.x - graphPan.x) * ratio, y: anchor.y - (anchor.y - graphPan.y) * ratio };
-  }
-  graphZoom = bounded;
-  updateGraphTransform();
-}
-
-$("#character-board").addEventListener("click", event => {
-  if (event.target.closest("#zoom-in")) setZoom(graphZoom * 1.2);
-  if (event.target.closest("#zoom-out")) setZoom(graphZoom / 1.2);
-  if (event.target.closest("#zoom-reset")) fitGraphToBoard();
+filter.addEventListener("change",() => {
+  selectedId = null;
+  clearSearch();
+  renderCharacters(true);
+});
+diagramSelect.addEventListener("change",() => {
+  maps.set(data,diagramSelect.value);
+  selectedId = null;
+  clearSearch();
+  renderCharacters(true);
 });
 
-window.addEventListener("resize", () => {
-  if ($("#characters").classList.contains("active")) fitGraphToBoard();
-});
-
-$("#connect-characters").addEventListener("click", () => {
-  $("#connect-characters").classList.toggle("active");
-  connectFromId = null;
-  $("#character-board")
-    .querySelectorAll(".connect-selected")
-    .forEach(node => node.classList.remove("connect-selected"));
-  $("#character-count").textContent = $("#connect-characters").classList.contains("active")
-    ? "เลือกตัวละครต้นทาง แล้วเลือกตัวละครปลายทางเพื่อสร้างลูกศร"
-    : `${visibleCharacters().length} / ${data.characters.length} ตัวละคร · ${currentCharacterMap().edges.length} ความสัมพันธ์`;
+$("#reflow-diagram").addEventListener("click",() => {
+  const map = currentCharacterMap();
+  requestDeleteConfirmation(
+    "จัดตำแหน่งตัวละครทั้งหมดในแผนผังนี้ใหม่ รวมถึงตัวละครที่ซ่อนอยู่ และคืนแนวเส้นอัตโนมัติ ข้อความความสัมพันธ์จะยังอยู่ครบ",
+    () => {
+      if (map !== currentCharacterMap()) return;
+      map.positions = {};
+      map.edges.forEach(edge => edge.curve = null);
+      filter.value = "";
+      save();
+      renderCharacters(true);
+    }, "จัดตำแหน่งใหม่ทั้งแผนผัง?", "จัดใหม่"
+  );
 });
 
 $("#add-diagram").addEventListener("click", () => openDiagram());
@@ -808,9 +333,9 @@ $("#delete-diagram").addEventListener("click", () => {
     `ลบแผนผัง “${map.name || "แผนผังไม่มีชื่อ"}” และความสัมพันธ์ในแผนผังนี้หรือไม่? ตัวละครจะยังอยู่ในนิยาย`,
     () => {
       data.characterMaps = data.characterMaps.filter(item => item.id !== map.id);
-      activeMapId = data.characterMaps[0].id;
+      maps.set(data,data.characterMaps[0].id);
       save();
-      renderCharacters();
+      renderCharacters(true);
     },
     "ลบแผนผัง?",
     "ลบแผนผัง"
@@ -843,59 +368,63 @@ $("#diagram-form").addEventListener("submit", event => {
   } else {
     const map = makeCharacterMap($("#diagram-name").value.trim(), $("#diagram-description").value.trim());
     data.characterMaps.push(map);
-    activeMapId = map.id;
-    graphZoom = 0.72;
-    graphPan = { x: 0, y: 0 };
+    maps.set(data,map.id);
+    filter.value = "";
+    selectedId = null;
   }
   save();
   diagramDialog.close();
-  renderCharacters();
-  fitGraphToBoard();
+  renderCharacters(true);
 });
 
 const edgeDialog = $("#edge-dialog");
 
-function openEdge(id) {
-  const edge = currentCharacterMap()?.edges.find(item => item.id === id);
+function openEdge(edge) {
   if (!edge) return;
-  editingEdgeId = edge.id;
-  const from = data.characters.find(person => person.id === edge.from)?.name || "ตัวละคร";
-  const to = data.characters.find(person => person.id === edge.to)?.name || "ตัวละคร";
-  $("#edge-direction").value = `${from}  →  ${to}`;
+  edgeDraft = {map:currentCharacterMap(),edge};
+  $("#edge-direction").value = `${title(people.get(edge.from))}  →  ${title(people.get(edge.to))}`;
+  $("#edge-label").value = edge.label || "";
   $("#edge-details").value = edge.details || "";
+  $("#delete-edge").hidden = !edge.id;
   edgeDialog.showModal();
+  $("#edge-label").focus();
 }
 
-$("#close-edge-dialog").addEventListener("click", () => edgeDialog.close());
-
-$("#cancel-edge-dialog").addEventListener("click", () => edgeDialog.close());
-
-$("#edge-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const edge = currentCharacterMap()?.edges.find(item => item.id === editingEdgeId);
-  if (!edge) return;
-  edge.details = $("#edge-details").value.trim();
-  save();
-  edgeDialog.close();
-  renderCharacters();
+$("#close-edge-dialog").addEventListener("click",() => edgeDialog.close());
+$("#cancel-edge-dialog").addEventListener("click",() => edgeDialog.close());
+edgeDialog.addEventListener("close",() => {
+  if (!edgeDialog.open) edgeDraft = null;
 });
 
-$("#delete-edge").addEventListener("click", () => {
-  const map = currentCharacterMap();
-  const edge = map?.edges.find(item => item.id === editingEdgeId);
-  if (!map || !edge) return;
-  const from = data.characters.find(person => person.id === edge.from)?.name || "ตัวละคร";
-  const to = data.characters.find(person => person.id === edge.to)?.name || "ตัวละคร";
+$("#edge-form").addEventListener("submit",event => {
+  event.preventDefault();
+  if (!edgeDraft || edgeDraft.map!==currentCharacterMap()) return;
+  const {map,edge} = edgeDraft;
+  const added = !edge.id;
+  edge.label = $("#edge-label").value.trim();
+  edge.details = $("#edge-details").value.trim();
+  if (added) {
+    edge.id = `edge-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+    map.edges.push(edge);
+  }
+  save();
+  edgeDialog.close();
+  renderCharacters(added);
+});
+
+$("#delete-edge").addEventListener("click",() => {
+  if (!edgeDraft || !edgeDraft.edge.id) return;
+  const {map,edge} = edgeDraft;
   requestDeleteConfirmation(
-    `ลบความสัมพันธ์ “${from} → ${to}”${edge.label ? ` (${edge.label})` : ""} หรือไม่?`,
+    `ลบความสัมพันธ์ “${$("#edge-direction").value}”${edge.label ? " ("+edge.label+")" : ""} หรือไม่?`,
     () => {
-      map.edges = map.edges.filter(item => item.id !== edge.id);
+      if (map !== currentCharacterMap()) return;
+      map.edges = map.edges.filter(item => item !== edge);
       save();
       edgeDialog.close();
-      renderCharacters();
+      renderCharacters(true);
     },
-    "ลบความสัมพันธ์?",
-    "ลบความสัมพันธ์"
+    "ลบความสัมพันธ์?", "ลบความสัมพันธ์"
   );
 });
 
@@ -915,7 +444,6 @@ characterColorPicker.addEventListener("click", event => {
   const choice = event.target.closest("[data-color]");
   if (!choice) return;
   renderCharacterColorPicker(choice.dataset.color);
-  if ($("#save-character-profile").hidden) saveCharacterRecord();
 });
 
 function openCharacter(id = "", profileMode = false) {
@@ -931,23 +459,15 @@ function openCharacter(id = "", profileMode = false) {
   characterColorPicker.dataset.originalColor = selectedColor;
   $("#delete-character").style.display = person && !profileMode ? "inline-block" : "none";
   $("#open-character-record").style.display = person && !profileMode ? "inline-block" : "none";
-  $("#save-character-profile").hidden = !profileMode;
+  $("#save-character-profile").hidden = false;
   $("#save-character-profile").textContent = person ? "บันทึก" : "สร้างตัวละคร";
   characterDialog.showModal();
   $("#character-name").focus();
 }
 
-$("#add-character").addEventListener("click", addCharacter);
+$("#add-character").addEventListener("click", () => openCharacter());
 
 $("#close-dialog").addEventListener("click", () => characterDialog.close());
-
-$("#open-character-record").addEventListener("click", () => {
-  const person = saveCharacterRecord();
-  if (!person) return;
-  characterDialog.close();
-  pendingCharacterRecordFocusId = person.id;
-  showPage("character-info");
-});
 
 function saveCharacterRecord() {
   if (!data) return null;
@@ -957,7 +477,7 @@ function saveCharacterRecord() {
   if (!name) return null;
   const group = $("#character-group").value.trim();
   const selectedColor =
-    characterColorPicker.querySelector('[aria-pressed="true"]')?.dataset.color || colorFor(data.characters.length);
+    characterColorPicker.querySelector('[aria-pressed="true"]')?.dataset.color || characterColorPicker.dataset.originalColor;
   const existingGroupMember = data.characters.find(item => item.group === group && item.id !== id);
   const changedGroupColor = selectedColor !== characterColorPicker.dataset.originalColor;
   const groupColor =
@@ -978,38 +498,32 @@ function saveCharacterRecord() {
   else {
     $("#character-id").value = person.id;
     data.characters.push(person);
-    $("#delete-character").style.display = "inline-block";
-    $("#open-character-record").style.display = "inline-block";
   }
   if (group)
     data.characters.forEach(item => {
       if (item.group === group) item.color = person.color;
     });
   save();
-  if ($("#characters").classList.contains("active")) renderCharacters();
   return person;
 }
 
-$("#character-form").addEventListener("input", event => {
-  const profileMode = !$("#save-character-profile").hidden;
-  if (profileMode) {
-    $("#character-name").setCustomValidity("");
-    return;
-  }
-  if (event.target.matches("#character-name,#character-role,#character-group")) saveCharacterRecord();
-});
+$("#character-name").addEventListener("input", event => event.target.setCustomValidity(""));
 
 $("#character-form").addEventListener("submit", event => {
   event.preventDefault();
   const person = saveCharacterRecord();
-  if ($("#save-character-profile").hidden) return;
   if (!person) {
     $("#character-name").setCustomValidity("กรุณาระบุชื่อตัวละคร");
     $("#character-name").reportValidity();
     return;
   }
   characterDialog.close();
-  openProfiles(person.id);
+  if (!page.classList.contains("active")) return openProfiles(person.id);
+  if (event.submitter?.id === "open-character-record") return viewProfile(person.id);
+  if (filter.value !== person.group) filter.value = "";
+  switchView(false);
+  renderCharacters(true);
+  inspect(person.id);
 });
 
 $("#delete-character").addEventListener("click", () => {

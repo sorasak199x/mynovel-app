@@ -101,7 +101,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   h1 { font-size:24px; }
   .two-fields { grid-template-columns:1fr; gap:0; }
   .card { padding:17px; }
-  .character-toolbar { align-items:flex-start; flex-direction:column; }
 }
 @media (max-width: 600px) {
   .app { display:block; min-height:100dvh; }
@@ -139,7 +138,7 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .crumb { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .save-state { flex:none; font-size:10px; }
   .content { width:100%; min-width:0; padding:20px 12px calc(34px + env(safe-area-inset-bottom)); }
-  .page-heading,.heading-actions,.map-actions,.character-toolbar,.worldbuilding-toolbar { min-width:0; width:100%; }
+  .page-heading,.heading-actions,.worldbuilding-toolbar { min-width:0; width:100%; }
   .heading-actions .button { flex:1 1 auto; }
   .overview-grid,.calendar-layout,.chapter-layout,.map-workspace { grid-template-columns:minmax(0,1fr); }
   .phrase-tools-row { grid-template-columns:minmax(0,1fr); }
@@ -150,10 +149,9 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
   .worldbuilding-toolbar { flex-wrap:wrap; }
   .worldbuilding-search-wrap { flex:1 1 190px; min-width:0; }
   .worldbuilding-search { width:100%; }
-  .map-toolbar,.map-editor-toolbar,.character-toolbar,.map-actions { max-width:100%; }
+  .map-toolbar,.map-editor-toolbar { max-width:100%; }
   .map-sidebar { grid-template-columns:minmax(0,1fr); }
   .map-canvas-wrap { min-height:260px; }
-  .board { height:62dvh; min-height:430px; max-height:720px; }
   .checklist-row { grid-template-columns:20px minmax(0,1fr) auto 28px; gap:6px; padding:8px 7px; }
   .checklist-title { overflow-wrap:anywhere; }
   .meter-caption { gap:8px; }
