@@ -7,13 +7,13 @@
   <g transform="translate(0 64)">
     <path d="M2 23Q6 19 10 23T18 23T26 23L30 24M2 28Q6 24 10 28T18 28T26 28L30 29M5 18Q11 12 14 3V17ZM18 6 26 16 18 17Z"/>
   </g>
-  <g transform="translate(16 112)">
-    <path transform="rotate(0)" d="M0 0V-14M-4-11 0-7 4-11"/>
-    <path transform="rotate(60)" d="M0 0V-14M-4-11 0-7 4-11"/>
-    <path transform="rotate(120)" d="M0 0V-14M-4-11 0-7 4-11"/>
-    <path transform="rotate(180)" d="M0 0V-14M-4-11 0-7 4-11"/>
-    <path transform="rotate(240)" d="M0 0V-14M-4-11 0-7 4-11"/>
-    <path transform="rotate(300)" d="M0 0V-14M-4-11 0-7 4-11"/>
+  <g transform="translate(16 112)" stroke-width="2.4">
+    <path transform="rotate(0)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
+    <path transform="rotate(60)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
+    <path transform="rotate(120)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
+    <path transform="rotate(180)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
+    <path transform="rotate(240)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
+    <path transform="rotate(300)" d="M0 0V-14M-4.5-11 0-6.5 4.5-11"/>
   </g>
   <g transform="translate(0 128) rotate(32 16 16)">
     <path d="M14 10Q0 8 4 20Q6 24 14 14ZM18 10Q32 8 28 20Q26 24 18 14ZM16 8 11 3M16 8 21 3M16 10V16"/>

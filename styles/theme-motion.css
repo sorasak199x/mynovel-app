@@ -23,7 +23,7 @@
 }
 .theme-fx i { opacity:0; }
 .theme-fx .fx-rain {
-  width:1px; height:calc(var(--size) * 2.1); border-radius:2px;
+  width:calc(1.2px + var(--size) * .13); height:calc(var(--size) * 3.4); border-radius:100% 100% 3px 3px;
   background:linear-gradient(transparent,#ecffea); animation-name:pine-rain;
 }
 @keyframes pine-rain {
@@ -31,7 +31,7 @@
   19%,75% { opacity:.68; }
   100% { opacity:0; transform:translate(calc(5cqw - 16cqh),102cqh) rotate(9deg); }
 }
-.theme-sky .fx-rain { height:calc(var(--size) * 3); }
+.theme-sky .fx-rain { height:calc(var(--size) * 4.5); }
 .theme-fx .fx-ripple {
   width:calc(var(--size) * 3.8); height:calc(var(--size) * .8);
   background:none; border:1px solid #ebffce; border-radius:50%; animation-name:rain-rings;
@@ -71,11 +71,12 @@
 }
 
 .theme-fx .fx-gull {
-  width:calc(var(--size) * 2.8); height:var(--size); background:none; animation-name:sea-breeze;
+  width:calc(10px + var(--size) * 4); height:calc(3px + var(--size) * 1.45);
+  background:none; animation-name:sea-breeze;
 }
 .fx-gull::before,.fx-gull::after {
   content:""; position:absolute; left:0; top:0; width:54%; height:90%; border-radius:50%;
-  border-top:2px solid #335d68; transform:rotate(var(--wing,24deg)); transform-origin:right center;
+  border-top:calc(1.6px + var(--size) * .14) solid #335d68; transform:rotate(var(--wing,24deg)); transform-origin:right center;
   animation:gull-wing 1.85s ease-in-out alternate infinite;
 }
 .fx-gull::after { left:46%; transform-origin:left center; --wing:-24deg; }
@@ -98,15 +99,14 @@
   88% { opacity:.12; transform:translate(5cqw,2cqh) scaleX(.57); }
 }
 
-.theme-fx .fx-snow {
-  width:calc(var(--size) * .79); height:calc(var(--size) * .79); border-radius:50%;
-  background:#fff; box-shadow:0 0 2px #8caacb8c; animation-name:soft-snow;
-}
-.theme-sky .fx-snow { background:#9bb8d3; }
-.theme-fx .fx-snow:nth-child(5n) {
-  width:calc(var(--size) * 1.6); height:calc(var(--size) * 1.6);
+.theme-fx .fx-snow, .theme-burst[data-effect=paper] i {
   mask:url("../assets/themes/marks.svg") center 60% / 100% 600% no-repeat;
 }
+.theme-fx .fx-snow {
+  width:calc(6px + var(--size) * 2); height:auto; aspect-ratio:1;
+  background:#fff; animation-name:soft-snow;
+}
+.theme-sky .fx-snow { background:#729cc3; }
 @keyframes soft-snow {
   0% { transform:translateY(-100%) rotate(0deg); opacity:0; }
   12%,85% { opacity:.97; }
@@ -128,7 +128,7 @@
 }
 .theme-fx .fx-petal {
   background:linear-gradient(35deg,#d97596,#fbd2de 76%); border-radius:100% 0 80% 10%;
-  height:calc(var(--size) * 1.48); animation-name:blossom;
+  width:calc(var(--size) * 1.6); height:calc(var(--size) * 2.36); animation-name:blossom;
 }
 .theme-weather .fx-petal:nth-child(odd) { background:linear-gradient(40deg,#ffced1,#fff4de); }
 @keyframes blossom {
@@ -146,15 +146,16 @@ span.theme-burst {
   width:100px; height:100px; transform:translate(-50%,-50%);
 }
 .theme-burst i {
-  left:46px; top:46px; animation:button-petal .5s cubic-bezier(.14,.75,.36,1) both;
+  left:calc(50% - var(--size) / 2); top:calc(50% - var(--size) / 2);
+  animation:button-petal .5s cubic-bezier(.14,.75,.36,1) both;
   border-radius:100% 0 90% 0; background:var(--mote); box-shadow:0 0 3px #17202a44;
 }
 .theme-burst[data-effect=midnight] i { border-radius:0; clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%); }
-.theme-burst[data-effect=original] i { border-radius:50% 50% 0 50%; box-shadow:0 0 4px #b1e5db87; }
-.theme-burst[data-effect=paper] i { width:13px; height:13px; background:#7297c0; mask:url("../assets/themes/marks.svg") center 60% / 100% 600% no-repeat; }
+.theme-burst[data-effect=original] i { --size:12px; border-radius:50% 50% 0 50%; box-shadow:0 0 4px #b1e5db87; }
+.theme-burst[data-effect=paper] i { --size:20px; border-radius:0; background:#5987b0; }
 .theme-burst[data-effect=amber] i { border:1px solid #358781; border-radius:50%; background:#d9f8fc; }
 .theme-burst[data-effect=ink] i { border-radius:50%; box-shadow:0 0 7px #e2f770; }
-.theme-burst[data-effect=sakura] i { border-radius:50% 50% 0 50%; background:#dc83a1; }
+.theme-burst[data-effect=sakura] i { --size:13px; border-radius:50% 50% 0 50%; background:#dc83a1; }
 .theme-burst::before {
   content:""; position:absolute; width:34px; height:34px; left:32px; top:32px;
   border:1px solid var(--mote); border-radius:50%; animation:button-wave .36s ease-out both;
