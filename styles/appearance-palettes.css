@@ -63,12 +63,3 @@
 
 :root[data-theme] .auth-gate { background: var(--bg); }
 :root[data-theme] #appearance-dialog { color: var(--text); }
-:root[data-theme] .map-interface { background: var(--bg); color: var(--text); }
-:root[data-theme] .map-interface :is(header, nav, #palette, aside, .bar, dialog) {
-  background: var(--panel); color: var(--text); border-color: var(--line);
-}
-:root[data-theme] .map-interface :is(button, input, select, textarea) {
-  color: var(--text); background: var(--panel-soft); border-color: var(--line);
-}
-:root[data-theme] .map-interface button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-:root[data-theme] .map-interface legend { color: var(--accent); }

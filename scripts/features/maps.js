@@ -34,7 +34,7 @@ export async function openCartographer() {
       if (data && $("#maps").classList.contains("active")) openCartographer();
     };
     frame.onload = frame.cartographerReady;
-    frame.src = "pages/cartographer.html?v=modules-2";
+    frame.src = "pages/cartographer.html?v=studio-1";
     return;
   }
   const editor = frame.contentWindow;

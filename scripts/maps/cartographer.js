@@ -21,6 +21,8 @@ import {
   sampleBrush,
   stamp,
 } from "./cartographer-brushes.js";
+import { drawMarkers, nearestPin, placeList, setupControls, thumbnail, iconSvg } from "./atlas-ui.js";
+import { refreshCustomSelect } from "../ui/selects.js";
 import { W, H, TILE_SIZE, createMapRenderer } from "./cartographer-scene.js";
 
 // The parent calls window.loadCartographer after the iframe load event.
@@ -46,6 +48,7 @@ const {
   queueMapDraw,
 });
 
+setupControls();
 const symbols = [
   ["🏰", "นครหลวง"],
   ["🏘️", "หมู่บ้าน"],
@@ -135,6 +138,7 @@ function world(title, preset) {
     title,
     preset,
     continental: true,
+    terrainVersion: 2,
     seed: Math.floor(Math.random() * 1000000),
     paint: {},
     pins: [],
@@ -150,13 +154,24 @@ let beachSide = 1;
 let assetKind = forestKinds[0],
   assetVariant = 0;
 
-let oceanTile,
+let oceanTile, mutedOcean,
   toolbarFrame = null;
 
 function requestImage(image) {
   if (image.getAttribute("src")) return;
   image.onload = () => {
-    if (image === ocean) oceanTile = ctx.createPattern(ocean, "repeat");
+    if (image === markerArt) refreshPanel();
+    if (image === ocean) {
+      oceanTile = ctx.createPattern(ocean, "repeat");
+      const tile = document.createElement("canvas");
+      tile.width = ocean.naturalWidth;
+      tile.height = ocean.naturalHeight;
+      const g = tile.getContext("2d");
+      g.drawImage(ocean, 0, 0);
+      g.fillStyle = "rgba(14, 60, 71, .73)";
+      g.fillRect(0, 0, tile.width, tile.height);
+      mutedOcean = ctx.createPattern(tile, "repeat");
+    }
     if (!base) return;
     if (image !== ocean && image !== markerArt) {
       for (const scene of [base.scene, base.routes, gesture?.preview?.scene]) {
@@ -192,6 +207,10 @@ function requestImage(image) {
   image.src = imagePaths.get(image);
 }
 
+function oceanPattern() {
+  return base.terrainVersion === 2 ? mutedOcean : oceanTile;
+}
+
 function updateExportButton() {
   $("png").disabled =
     !base.ready ||
@@ -201,10 +220,10 @@ function updateExportButton() {
 }
 
 let terrainWorker, terrainPending, terrainFallback;
-function calculateTerrain(preset, seed, continental) {
+function calculateTerrain(preset, seed, continental, terrainVersion) {
   return new Promise((resolve, reject) => {
     if (!terrainWorker) {
-      terrainWorker = new Worker("../scripts/maps/cartographer-terrain.js?v=continents");
+      terrainWorker = new Worker("../scripts/maps/cartographer-terrain.js?v=coasts-2");
       terrainWorker.onmessage = event => terrainPending?.resolve(event.data);
       terrainWorker.onerror = () => {
         terrainWorker?.terminate();
@@ -213,25 +232,25 @@ function calculateTerrain(preset, seed, continental) {
       };
     }
     terrainPending = { resolve, reject };
-    terrainWorker.postMessage({ preset, seed, continental });
+    terrainWorker.postMessage({ preset, seed, continental, terrainVersion });
   }).catch(async () => {
     terrainFallback ??= new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "../scripts/maps/cartographer-terrain.js?v=continents";
+      script.src = "../scripts/maps/cartographer-terrain.js?v=coasts-2";
       script.onload = () => resolve(terrainGenerator);
       script.onerror = reject;
       document.head.append(script);
     });
     const generate = await terrainFallback;
-    return generate({ preset, seed, continental });
+    return generate({ preset, seed, continental, terrainVersion });
   });
 }
 function rebuild() {
   overviewImage = null;
   zoomImage = null;
   displayCamera = null;
-  const { preset, seed, continental = false } = current();
-  if (base?.preset === preset && base.seed === seed && base.continental === continental) {
+  const { preset, seed, continental = false, terrainVersion = 1 } = current();
+  if (base?.preset === preset && base.seed === seed && base.continental === continental && base.terrainVersion === terrainVersion) {
     base.scene = releaseScene(base.scene);
     base.routes = releaseScene(base.routes);
     base.build = null;
@@ -246,10 +265,10 @@ function rebuild() {
   }
   releaseScene(base?.scene);
   releaseScene(base?.routes);
-  const next = { preset, seed, continental, marks: [], loading: true, ready: preset === "water" };
+  const next = { preset, seed, continental, terrainVersion, marks: [], loading: true, ready: preset === "water" };
   base = next;
   if (next.ready) return;
-  calculateTerrain(preset, seed, continental)
+  calculateTerrain(preset, seed, continental, terrainVersion)
     .then(result => {
       if (base !== next || !result) return;
       const { pixels, width, height, marks } = result;
@@ -408,12 +427,12 @@ function resizeMap() {
     clampMapPan();
     if (previous) {
       const now = cameraFrame();
-      ctx.fillStyle = oceanTile || "#079bb7";
+      ctx.fillStyle = oceanPattern() || "#079bb7";
       ctx.fillRect(0, 0, w, h);
       if (overviewImage) ctx.drawImage(overviewImage.layer, ...projectedImage(overviewImage, now));
       ctx.drawImage(previous.layer, ...projectedImage(previous, now));
       displayCamera = now;
-      positionGrid();
+      positionOverlays();
     }
     queueMapDraw();
   }
@@ -532,13 +551,33 @@ function draw(g = ctx, screen = true, view, dirty) {
   if (liveErase && !indexedErase) drawMask(g, gesture.stroke.points, gesture.stroke.width);
   if (screen) {
     g.globalCompositeOperation = "destination-over";
-    g.fillStyle = oceanTile || "#079bb7";
+    g.fillStyle = oceanPattern() || "#079bb7";
     g.fillRect(view.left, view.top, view.width, view.height);
     g.globalCompositeOperation = "source-over";
+  } else drawExportPins(g);
+  g.restore();
+  if (screen) {
+    if (region) ctx.drawImage(frameBuffer, ...region, ...region);
+    else ctx.drawImage(frameBuffer, 0, 0);
+    if (
+      !gesture &&
+      zoom === 1 &&
+      !region &&
+      (!overviewImage ||
+        overviewImage.width !== canvas.width ||
+        overviewImage.height !== canvas.height)
+    )
+      saveOverview();
+    if (!region) positionOverlays();
+    presentEditor();
   }
+}
+
+// The PNG keeps world coordinates, independent of screen zoom and label visibility.
+function drawExportPins(g) {
   for (const p of current().pins) {
     g.fillStyle = "#213530";
-    g.strokeStyle = screen && selected === p.id ? "#fff3a4" : "#dec496";
+    g.strokeStyle = "#dec496";
     g.lineWidth = 3;
     g.beginPath();
     g.arc(p.x, p.y, 18, 0, Math.PI * 2);
@@ -554,24 +593,8 @@ function draw(g = ctx, screen = true, view, dirty) {
     g.fillStyle = "#fff3cf";
     g.fillText(p.name, p.x, p.y + 38);
   }
-  g.restore();
-  if (screen) {
-    if (region) ctx.drawImage(frameBuffer, ...region, ...region);
-    else ctx.drawImage(frameBuffer, 0, 0);
-    if (
-      !gesture &&
-      zoom === 1 &&
-      !region &&
-      (!overviewImage ||
-        overviewImage.width !== canvas.width ||
-        overviewImage.height !== canvas.height ||
-        overviewImage.selected !== selected)
-    )
-      saveOverview();
-    positionGrid();
-    presentEditor();
-  }
 }
+
 // Committed stroke and route points are immutable, so history shares their geometry.
 function snapshot(w = current()) {
   if (w.fableWorldRef) return { id: w.id, title: w.title, fableWorldRef: w.fableWorldRef };
@@ -691,23 +714,68 @@ function restore(from, to) {
   persist();
   refresh();
 }
-function options(el, list, value) {
-  el.replaceChildren(...list.map(([id, name]) => new Option(name, id, false, id === value)));
+function setPanel(open) {
+  $("panel").hidden = !open;
+  const toggle = $("toggle-panel");
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.title = open ? "ซ่อนแผงเครื่องมือ" : "แสดงแผงเครื่องมือ";
+  toggle.setAttribute("aria-label", toggle.title);
 }
+
+function locate(pin) {
+  if (!pin) return;
+  clearTimeout(zoomSettleTimer);
+  zoomSettleTimer = 0;
+  zoomImage = displayCamera = null;
+  zoom = Math.max(zoom, 2.5);
+  ox = overview.left + overview.width / 2 - pin.x * zoom;
+  oy = overview.top + overview.height / 2 - pin.y * zoom;
+  clampMapPan();
+  $("fit").textContent = Math.ceil(zoom * 100) + "%";
+  queueMapDraw();
+}
+
+function selectPlace(pin) {
+  selected = pin.id;
+  chooseMode("select");
+  locate(pin);
+}
+
+function showPlaces() {
+  const pins = current().pins;
+  $("count").textContent = pins.length;
+  $("places").replaceChildren(placeList(pins, symbols, $("search").value, selectPlace, () => chooseMode("pin")));
+}
+
+function refreshPanel() {
+  const pin = current().pins.find(p => p.id === selected);
+  if (!pin) selected = null;
+  const drawing = mode !== "select" && mode !== "pan";
+  const panel = drawing ? "drawing" : pin ? "details" : "directory";
+  for (const name of ["drawing", "details", "directory"]) $(name).hidden = name !== panel;
+  $("edit-pin").hidden = mode !== "pin" || !pin;
+  if (panel === "directory") showPlaces();
+  if (panel === "details") {
+    thumbnail($("portrait"), pin.icon);
+    $("kind").textContent = symbols[pin.icon][1];
+    for (const k of ["name", "faction", "level", "notes"]) {
+      if (document.activeElement !== $(k)) $(k).value = pin[k] || "";
+    }
+  }
+}
+
 function refresh() {
-  const w = current();
+  const w = current(), worlds = $("worlds");
   updateExportButton();
-  options(
-    $("worlds"),
-    atlas.map(w => [w.id, w.title]),
-    active
-  );
+  if (worlds.options.length !== atlas.length ||
+      atlas.some((entry, i) => worlds.options[i].value !== entry.id || worlds.options[i].textContent !== entry.title)) {
+    worlds.replaceChildren(...atlas.map(entry => new Option(entry.title, entry.id, false, entry.id === active)));
+  } else if (worlds.value !== active) {
+    worlds.value = active;
+    refreshCustomSelect(worlds);
+  }
   $("title").value = w.title;
-  let p = w.pins.find(p => p.id === selected);
-  if (!p) selected = null;
-  options($("places"), [["", "เลือกสถานที่"], ...w.pins.map(p => [p.id, p.name])], selected || "");
-  $("details").hidden = !p;
-  if (p) for (const k of ["name", "faction", "level", "notes"]) $(k).value = p[k] || "";
+  refreshPanel();
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
   $("fit").textContent = Math.ceil(zoom * 100) + "%";
@@ -721,7 +789,6 @@ function button(label, fn, pressed) {
   return b;
 }
 
-const brushScroll = new Map();
 let brushFlip = 0;
 function flipControls() {
   const group = document.createElement("span");
@@ -823,13 +890,9 @@ function biomePalette(pal, controls) {
     });
   }
   pal.append(choices);
-  choices.scrollLeft = brushScroll.get(selected) || 0;
-  choices.onscroll = () => {
-    if (choices.isConnected) brushScroll.set(selected, choices.scrollLeft);
-  };
   if (biomeAssets[assetKind].variants.length > 1) {
     const shuffle = button(
-      "⤨",
+      "สุ่ม",
       () => {
         assetVariant = assetVariant === -1 ? 0 : -1;
         toolbar();
@@ -853,7 +916,6 @@ const toolPaths = {
   select: "M5 3l13 9-7 1-3 7z",
   biome: "M14 5l4-3 3 3-9 10-3-3z M10 15c-5-3-6 3-7 5 5 1 9-1 7-5z",
   erase: "M3 14l10-11 8 7-10 11H9z M7 10l8 7 M11 21h10",
-  pin: "M12 22s8-8 8-14a8 8 0 00-16 0c0 6 8 14 8 14z M15 9a3 3 0 11-6 0 3 3 0 016 0z",
   road: "M4 18c0-7 15 0 15-8 0-4-8-1-8-6 M6 18a2 2 0 11-4 0 2 2 0 014 0z",
   river: "M6 2c10 7-8 11 2 20 M12 2c10 7-8 11 2 20",
   pan: "M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4",
@@ -862,40 +924,57 @@ function toolButton(id, name) {
   const b = button(
     "",
     () => {
-      mode = id;
-      toolbar();
+      chooseMode(id);
       $("tools").querySelector('[aria-pressed="true"]').focus();
     },
     mode === id
   );
+  b.dataset.mode = id;
   b.title = name;
   b.setAttribute("aria-label", name);
-  b.innerHTML =
-    '<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-    toolPaths[id] +
-    '"/></svg>';
+  b.innerHTML = iconSvg(id, toolPaths[id]);
+  const label = document.createElement("span");
+  label.textContent = name;
+  b.append(label);
   return b;
 }
+
+function chooseMode(id) {
+  if (gesture) return;
+  mode = id;
+  if (id !== "pan") setPanel(true);
+  toolbar();
+  refreshPanel();
+  $("panel").scrollTop = 0;
+  queueMapDraw();
+}
+
 function toolbar() {
   const tools = $("tools"),
+    controls = $("controls"),
     pal = $("palette");
-  tools.replaceChildren(...Object.entries(modes).map(([id, name]) => toolButton(id, name)));
+  if (!tools.childElementCount)
+    tools.append(...Object.entries(modes).map(([id, name]) => toolButton(id, name)));
+  for (const b of tools.children) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  document.body.dataset.mode = mode;
+  $("mode-name").textContent = modes[mode];
+  controls.replaceChildren();
   pal.replaceChildren();
-  $("hint").textContent = instructions[mode] + " · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";
+  $("hint").textContent = instructions[mode];
   if (mode === "biome") {
     requestImage(assetSheet(assetKind));
-    biomePalette(pal, tools);
+    biomePalette(pal, controls);
   }
   if (["erase", "road", "river"].includes(mode)) {
-    tools.append(sizeControl(mode, mode === "erase" ? "ขนาดพื้นที่ลบ" : "ขนาดแปรง"));
+    controls.append(sizeControl(mode, mode === "erase" ? "ขนาดพื้นที่ลบ" : "ขนาดแปรง"));
   }
   if (mode === "road" || mode === "river") {
-    tools.append(flipControls());
+    controls.append(flipControls());
     routePalette(pal, mode);
   }
-  if (mode === "pin") requestImage(markerArt);
-  if (mode === "pin")
-    symbols.forEach(([glyph, name], i) => {
+  if (mode === "pin") {
+    requestImage(markerArt);
+    symbols.forEach(([, name], i) => {
       const b = button(
           name,
           () => {
@@ -905,18 +984,22 @@ function toolbar() {
           icon === i
         ),
         pic = document.createElement("canvas");
-      pic.width = pic.height = 44;
-      if (stamp(pic.getContext("2d"), i, 22, 22, 44)) {
-        pic.style.cssText =
-          "display:inline-block;vertical-align:middle;width:38px;height:38px;aspect-ratio:1;background:none;margin-right:6px";
-        b.prepend(pic);
-      } else b.prepend(glyph + " ");
+      pic.width = pic.height = 88;
+      thumbnail(pic, i);
+      pic.setAttribute("aria-hidden", "true");
+      b.prepend(pic);
       pal.append(b);
     });
+  }
+  $("hint").title = $("hint").textContent + " · หมุนลูกกลิ้งเพื่อซูม · กดลูกกลิ้งค้างแล้วลากเพื่อเลื่อน";
 }
 function openWorld(id) {
   worldRequest++;
   $("deleteWorldDialog").close();
+  $("settings").close();
+  $("search").value = "";
+  $("status").textContent = "";
+  $("panel").scrollTop = 0;
   active = id;
   $("deleteWorld").disabled = false;
   selected = null;
@@ -1012,7 +1095,9 @@ function queueMapDraw(partial = false) {
     const dirty = fullFrame ? null : gesture?.dirty;
     fullFrame = false;
     if (gesture) gesture.dirty = null;
-    if (atlas && !previewZoom()) draw(ctx, true, undefined, dirty);
+    if (!atlas) return;
+    if (gesture?.pin && gesture.moved && !openingImages && !base.loading) positionOverlays();
+    else if (!previewZoom()) draw(ctx, true, undefined, dirty);
   });
 }
 function paint(x, y) {
@@ -1073,9 +1158,14 @@ canvas.onpointerdown = e => {
   gesture = { id: e.pointerId, before: snapshot(), last: [x, y], screen: coordinates(e) };
   const w = current();
   if (mode === "select") {
-    const p = [...w.pins].reverse().find(p => Math.hypot(x - p.x, y - p.y) < 25);
+    const p = nearestPin(w.pins, x, y, canvas, cameraFrame());
     selected = p?.id;
     gesture.pin = p;
+    if (p) {
+      $("panel").scrollTop = 0;
+      gesture.offset = [p.x - x, p.y - y];
+      gesture.start = [e.clientX, e.clientY];
+    }
   } else if (mode === "biome" || mode === "erase") paint(x, y);
   else if (mode === "pin") {
     let p = { id: uid(), x, y, icon, name: symbols[icon][1], notes: "", faction: "", level: "" };
@@ -1114,8 +1204,10 @@ canvas.onpointermove = e => {
   }
   const [x, y] = point(e);
   if (gesture.pin) {
-    gesture.pin.x = x;
-    gesture.pin.y = y;
+    if (!gesture.moved && Math.hypot(e.clientX - gesture.start[0], e.clientY - gesture.start[1]) < 3) return;
+    gesture.moved = true;
+    gesture.pin.x = x + gesture.offset[0];
+    gesture.pin.y = y + gesture.offset[1];
   } else if (gesture.line) {
     const events = e.getCoalescedEvents?.() || [];
     for (const sample of [...events, e]) {
@@ -1181,6 +1273,7 @@ function end(e) {
     base.scene = releaseScene(base.scene);
     base.routes = releaseScene(base.routes);
   }
+  if (completed.pin || (mode === "pin" && selected)) setPanel(true);
   const oldPin = completed.before.pins.find(pin => pin.id === completed.pin?.id);
   const moved = oldPin && (oldPin.x !== completed.pin.x || oldPin.y !== completed.pin.y);
   finish(
@@ -1216,8 +1309,8 @@ for (const k of ["title", "name", "faction", "level", "notes"])
     if (target) {
       const old = target[k];
       target[k] = $(k).value.trim() || (["name", "title"].includes(k) ? old : "");
+      $(k).value = target[k];
       finish(before, old !== target[k]);
-      refresh();
     }
   };
 $("remove").onclick = () => {
@@ -1241,17 +1334,28 @@ function undoMapShortcut(event) {
 document.addEventListener("keydown", undoMapShortcut);
 $("undo").onclick = () => restore(history, future);
 $("redo").onclick = () => restore(future, history);
-$("places").onchange = e => {
-  selected = e.target.value;
-  refresh();
+$("search").oninput = showPlaces;
+$("back").onclick = () => {
+  selected = null;
+  chooseMode("select");
+};
+$("add-pin").onclick = () => chooseMode("pin");
+$("done").onclick = $("edit-pin").onclick = () => chooseMode("select");
+$("toggle-panel").onclick = () => setPanel($("panel").hidden);
+$("locate").onclick = () => locate(current().pins.find(p => p.id === selected));
+$("manage").onclick = () => $("settings").showModal();
+$("labels").onclick = () => {
+  const button = $("labels");
+  button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+  positionOverlays();
 };
 $("worlds").onchange = async e => {
   const id = e.target.value;
   e.target.value = active;
-  if (await prepareWorld(id)) {
+  if (!gesture && (await prepareWorld(id))) {
     openWorld(id);
     persist(false);
-  }
+  } else refreshCustomSelect($("worlds"));
 };
 let zoomSettleTimer = 0,
   zoomImage = null,
@@ -1263,15 +1367,17 @@ function saveOverview() {
   layer.width = canvas.width;
   layer.height = canvas.height;
   layer.getContext("2d").drawImage(canvas, 0, 0, layer.width, layer.height);
-  overviewImage = { layer, camera: cameraFrame(), width: canvas.width, height: canvas.height, selected };
+  overviewImage = { layer, camera: cameraFrame(), width: canvas.width, height: canvas.height };
 }
-function positionGrid() {
+function positionOverlays() {
+  if (!atlas) return;
   const grid = $("map-grid");
-  if (grid.hidden || !atlas) return;
   const camera = cameraFrame(),
     sx = canvas.clientWidth / canvas.width,
     sy = canvas.clientHeight / canvas.height;
   if (!sx || !sy || !camera.scale) return;
+  drawMarkers($("markers"), canvas, camera, current().pins, selected, $("labels").getAttribute("aria-pressed") === "true");
+  if (grid.hidden) return;
   const step = 256 * camera.scale;
   grid.style.backgroundSize = step * sx + "px " + step * sy + "px";
   grid.style.backgroundPosition = camera.x * sx + "px " + camera.y * sy + "px";
@@ -1279,7 +1385,7 @@ function positionGrid() {
 function showGrid(visible) {
   $("map-grid").hidden = !visible;
   $("toggle-grid").setAttribute("aria-pressed", String(visible));
-  positionGrid();
+  positionOverlays();
 }
 $("toggle-grid").onclick = () => {
   const visible = $("map-grid").hidden;
@@ -1310,7 +1416,6 @@ function captureNavigationFrame() {
   const fit = overviewImage;
   if (
     fit &&
-    fit.selected === selected &&
     fit.width === canvas.width &&
     fit.height === canvas.height &&
     fit.camera.scale === displayCamera.scale &&
@@ -1330,7 +1435,7 @@ function previewZoom() {
   if (openingImages || !(gesture?.pan || (!gesture && zoomSettleTimer))) return false;
   const now = cameraFrame(),
     detail = projectedImage(zoomImage, now),
-    wide = projectedImage(overviewImage?.selected === selected ? overviewImage : null, now);
+    wide = projectedImage(overviewImage, now);
   const covers = r =>
     r && r[0] <= 0.01 && r[1] <= 0.01 && r[0] + r[2] >= canvas.width - 0.01 && r[1] + r[3] >= canvas.height - 0.01;
   if (!covers(detail)) {
@@ -1339,7 +1444,7 @@ function previewZoom() {
     if (!covers(wide)) {
       ctx.save();
       ctx.setTransform(now.scale, 0, 0, now.scale, now.x, now.y);
-      ctx.fillStyle = oceanTile || "#079bb7";
+      ctx.fillStyle = oceanPattern() || "#079bb7";
       ctx.fillRect(-now.x / now.scale, -now.y / now.scale, canvas.width / now.scale, canvas.height / now.scale);
       ctx.restore();
     }
@@ -1347,7 +1452,7 @@ function previewZoom() {
   }
   if (detail) ctx.drawImage(zoomImage.layer, ...detail);
   displayCamera = now;
-  positionGrid();
+  positionOverlays();
   // A recent edit may have invalidated the overview. Fill newly exposed tiles
   // from the scene in the same frame budget, keeping the moving image visible.
   return Boolean(wide || covers(detail));
@@ -1362,7 +1467,6 @@ function returnToOverview() {
     !gesture &&
     !openingImages &&
     image &&
-    image.selected === selected &&
     image.width === canvas.width &&
     image.height === canvas.height &&
     image.camera.scale === now.scale &&
@@ -1376,7 +1480,7 @@ function returnToOverview() {
     }
     ctx.drawImage(image.layer, 0, 0);
     displayCamera = now;
-    positionGrid();
+    positionOverlays();
   } else {
     overviewImage = null;
     queueMapDraw();
@@ -1431,7 +1535,8 @@ $("fullscreen").onclick = async () => {
 document.addEventListener("fullscreenchange", () => {
   const full = Boolean(document.fullscreenElement);
   $("fullscreen").setAttribute("aria-pressed", String(full));
-  $("fullscreen").textContent = full ? "ออกจากเต็มหน้าจอ" : "เต็มหน้าจอ";
+  $("fullscreen").title = full ? "ออกจากเต็มหน้าจอ" : "เต็มหน้าจอ";
+  $("fullscreen").setAttribute("aria-label", $("fullscreen").title);
 });
 $("plus").onclick = () => scale(zoom * 1.3);
 $("minus").onclick = () => scale(zoom / 1.3);
@@ -1489,7 +1594,7 @@ $("png").onclick = () => {
     filename = current().title + ".png";
   g.scale(factor, factor);
   g.translate(-bounds.left, -bounds.top);
-  g.fillStyle = oceanTile || "#143e54";
+  g.fillStyle = oceanPattern() || "#143e54";
   g.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
   draw(g, false, bounds);
   img.toBlob(blob => {

@@ -259,16 +259,9 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
 .theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
 
 /* Embedded cartographer */
-.app:has(#maps.active) .main {height:100dvh;display:flex;flex-direction:column}
-.app:has(#maps.active) .topbar {flex:none}
-.app:has(#maps.active) .content {flex:1;min-height:0;display:flex;flex-direction:column;padding-block:12px}
+.content:has(#maps.active) {display:flex;flex-direction:column}
 #maps.active {position:relative;display:flex;flex:1;min-height:0}
 #cartographer-frame {display:block;flex:1;width:100%;min-width:0;height:100%;border:0}
 #cartographer-frame[data-opening] {visibility:hidden}
 #map-opening {position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
 #map-opening[hidden] {display:none}
-@media(max-width:600px){
-  .app:has(#maps.active){display:flex;height:100dvh;flex-direction:column}
-  .app:has(#maps.active) .sidebar{flex:none}
-  .app:has(#maps.active) .main{height:auto;min-height:0}
-}

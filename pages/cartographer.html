@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>หอแผนที่</title>
-<link rel="stylesheet" href="../styles/cartographer.css">
+<link rel="stylesheet" href="../styles/base.css">
+<link rel="stylesheet" href="../styles/projects.css">
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
+<link rel="stylesheet" href="../styles/cartographer.css?v=studio-1">
 <script>
   (() => {
     const root = document.documentElement;
@@ -33,18 +35,100 @@
 <link rel="modulepreload" href="../scripts/maps/cartographer-scene.js">
 </head>
 <body class="map-interface">
-<header><h1>หอแผนที่</h1><div class="row"><select id="worlds" aria-label="แผนที่"></select><button id="create">＋ สร้างโลก</button><button id="deleteWorld" type="button" disabled>ลบแผนที่</button><button id="fullscreen" aria-pressed="false">เต็มหน้าจอ</button><button id="png">ส่งออก PNG</button></div></header>
-<main><article><nav id="tools" aria-label="เครื่องมือ"></nav><div id="map-stage" aria-busy="true"><canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas><div id="map-grid" aria-hidden="true" hidden></div></div><div class="bar"><span id="hint"></span><div><button type="button" id="toggle-grid" aria-controls="map-grid" aria-pressed="false">ตาราง</button> <button id="minus" aria-label="ซูมออก">−</button><button id="fit">100%</button><button id="plus" aria-label="ซูมเข้า">＋</button></div></div></article>
-<aside><div id="palette"></div><label>ชื่อแผนที่<input id="title" maxlength="80"></label><div class="row"><button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)">ย้อนกลับ</button><button id="redo">ทำซ้ำ</button></div><label>สถานที่บนแผนที่<select id="places"></select></label><fieldset id="details" hidden><legend>บันทึกสถานที่</legend><label>ชื่อสถานที่<input id="name" maxlength="80"></label><label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120"></label><label>ช่วงเลเวล<input id="level" maxlength="40"></label><label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000"></textarea></label><button id="remove">ลบสถานที่นี้</button></fieldset><p id="status" role="status"></p></aside></main>
-<dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><button value="ok">สร้าง</button><button type="button" id="cancel">ยกเลิก</button></form></dialog>
+<header>
+  <h1>แผนที่</h1>
+  <div class="switch">
+    <i data-icon="layers"></i>
+    <select id="worlds" aria-label="เลือกแผนที่"></select>
+    <button id="manage" title="แก้ไขชื่อหรือลบแผนที่" aria-label="แก้ไขชื่อหรือลบแผนที่"><i data-icon="pen"></i></button>
+  </div>
+  <div class="actions">
+    <button id="create"><i data-icon="plus"></i>สร้างโลก</button>
+    <button id="png" class="primary" aria-label="ส่งออก PNG" title="ส่งออก PNG" disabled><i data-icon="download"></i><span>ส่งออก PNG</span></button>
+  </div>
+</header>
+<main>
+  <div class="toolbar">
+    <div class="history">
+      <button id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="ย้อนกลับ (Ctrl+Z / ⌘Z)" aria-label="ย้อนกลับ" disabled><i data-icon="undo"></i></button>
+      <button id="redo" title="ทำซ้ำ" aria-label="ทำซ้ำ" disabled><i data-icon="redo"></i></button>
+    </div>
+    <nav id="tools" aria-label="เครื่องมือวาดแผนที่"></nav>
+    <button id="fullscreen" aria-pressed="false" title="เต็มหน้าจอ" aria-label="เต็มหน้าจอ"><i data-icon="expand"></i></button>
+    <button id="toggle-panel" aria-expanded="true" aria-controls="panel" title="ซ่อนแผงเครื่องมือ" aria-label="ซ่อนแผงเครื่องมือ"><i data-icon="panel"></i></button>
+  </div>
+  <article>
+    <div id="map-stage" aria-busy="true">
+      <canvas tabindex="0" id="paper" width="1280" height="800" aria-label="พื้นที่สร้างแผนที่"></canvas>
+      <div id="map-grid" aria-hidden="true" hidden></div>
+      <canvas id="markers" aria-hidden="true"></canvas>
+      <svg class="compass" viewBox="-48 -52 96 100" fill="none" stroke="currentColor" aria-hidden="true">
+        <circle r="32"/><circle r="28" stroke-dasharray="1 3"/>
+        <path d="M-18-18 0-6 18-18 6 0 18 18 0 6-18 18-6 0Z" fill="#143734"/>
+        <path d="M0-34 6-6 39 0 6 6 0 39-6 6-39 0-6-6Z" fill="#143734"/>
+        <path d="M0-34V0L-6-6ZM39 0H0L6-6ZM0 39V0L6 6ZM-39 0H0L-6 6Z" fill="currentColor"/>
+        <circle r="3" fill="#143734"/><path d="M-3-38v-9l6 9v-9" stroke-width="2"/>
+      </svg>
+    </div>
+    <div class="bar">
+      <button id="toggle-grid" title="ตาราง" aria-label="ตาราง" aria-controls="map-grid" aria-pressed="false"><i data-icon="grid"></i></button>
+      <button id="labels" aria-pressed="true" title="ชื่อสถานที่" aria-label="ชื่อสถานที่"><i data-icon="label"></i></button>
+      <span id="hint"></span>
+      <div class="zoom">
+        <button id="minus" aria-label="ซูมออก" title="ซูมออก"><i data-icon="minus"></i></button>
+        <button id="fit" aria-label="แสดงทั้งแผนที่" title="แสดงทั้งแผนที่">100%</button>
+        <button id="plus" aria-label="ซูมเข้า" title="ซูมเข้า"><i data-icon="plus"></i></button>
+      </div>
+    </div>
+  </article>
+  <aside id="panel" aria-label="สถานที่และเครื่องมือ">
+    <section id="drawing" hidden>
+      <div class="panel-heading"><h2 id="mode-name"></h2><button id="done" title="กลับไปเลือกสถานที่">เสร็จ</button></div>
+      <div id="controls"></div>
+      <div id="palette"></div>
+      <button type="button" id="edit-pin" hidden><i data-icon="pen"></i>แก้ไขสถานที่ที่เลือก</button>
+    </section>
+    <section id="directory">
+      <div class="panel-heading"><h2><i data-icon="pin"></i>สถานที่ <span id="count"></span></h2>
+        <button id="add-pin" title="วางสถานที่" aria-label="วางสถานที่"><i data-icon="plus"></i></button>
+      </div>
+      <label class="search"><i data-icon="search"></i><input id="search" type="search" autocomplete="off" aria-label="ค้นหาชื่อ ประเภท หรืออาณาจักร" title="ค้นหาชื่อ ประเภท หรืออาณาจักร" placeholder="ค้นหาสถานที่"></label>
+      <div id="places"></div>
+    </section>
+    <section id="details" hidden>
+      <div class="panel-heading">
+        <button id="back"><i data-icon="left"></i>สถานที่ทั้งหมด</button>
+        <button id="locate" title="ซูมไปยังสถานที่นี้" aria-label="ซูมไปยังสถานที่นี้"><i data-icon="locate"></i></button>
+      </div>
+      <div class="identity"><canvas id="portrait" width="120" height="120" aria-hidden="true"></canvas><h2 id="kind"></h2></div>
+      <label>ชื่อสถานที่<input id="name" maxlength="80"></label>
+      <label>ฝ่าย / อาณาจักร<input id="faction" maxlength="120" placeholder="ระบุฝ่ายหรืออาณาจักร"></label>
+      <label>ช่วงเลเวล<input id="level" maxlength="40" placeholder="เช่น 10–20"></label>
+      <label>ตำนาน เควสต์ และบอส<textarea id="notes" rows="5" maxlength="4000" placeholder="เขียนเรื่องราวของสถานที่นี้…"></textarea></label>
+      <button class="danger" id="remove"><i data-icon="trash"></i>ลบสถานที่นี้</button>
+    </section>
+  </aside>
+  <p id="status" role="status"></p>
+</main>
+<dialog id="settings">
+  <form method="dialog">
+    <h2>จัดการแผนที่</h2>
+    <label>ชื่อแผนที่<input id="title" maxlength="80" required></label>
+    <div class="actions">
+      <button class="danger" id="deleteWorld" type="button" disabled><i data-icon="trash"></i>ลบแผนที่</button>
+      <button class="primary">เสร็จ</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="newWorld"><form method="dialog"><h2>สร้างโลก</h2><label>ชื่อ<input id="newTitle" maxlength="80" required></label><label>ภูมิประเทศตั้งต้น<select id="preset"><option value="continent">ทวีปและเทือกเขา</option><option value="islands">หมู่เกาะ</option><option value="water">ทะเลเปล่า</option></select></label><div class="actions"><button type="button" id="cancel">ยกเลิก</button><button class="primary" value="ok">สร้างโลก</button></div></form></dialog>
 <dialog id="deleteWorldDialog">
   <form id="deleteWorldForm" method="dialog">
     <h2>ลบแผนที่โลก</h2>
     <p id="deleteWorldMessage"></p>
     <button id="cancelDeleteWorld" type="button" autofocus>ยกเลิก</button>
-    <button type="submit">ยืนยันลบ</button>
+    <button type="submit" class="danger">ยืนยันลบ</button>
   </form>
 </dialog>
-<script type="module" src="../scripts/maps/cartographer.js"></script>
+<script type="module" src="../scripts/maps/cartographer.js?v=studio-1"></script>
 </body>
 </html>
