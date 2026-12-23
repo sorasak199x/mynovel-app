@@ -395,6 +395,7 @@ function normalizeSpellingDictionary(savedDictionary) {
           return {
             id: typeof entry.id === "string" && entry.id ? entry.id : `spelling-legacy-${index}`,
             correct,
+            meaning: typeof entry.meaning === "string" ? entry.meaning : "",
           };
         })
         .filter(entry => {

@@ -66,7 +66,7 @@
 }
 #phrase-folders button[aria-pressed=true] small { color:inherit; }
 .lex-tools { gap:12px; }
-.lex-search,.lex-views,.lexicon .custom-select-trigger,#spelling-correct-word {
+.lex-search,.lex-views,.lexicon .custom-select-trigger,#spelling-correct-word,#spelling-meaning {
   height:44px; border:1px solid var(--edge); border-radius:10px; background:var(--panel);
   padding:0 14px; color:var(--text); font-size:14px;
 }
@@ -116,7 +116,11 @@
 .lexicon button.lex-more { display:flex; margin:17px auto; }
 .lex-notice:not(:empty) { position:fixed; z-index:80; bottom:28px; left:50%; transform:translateX(-50%); max-width:88vw;
   background:var(--accent); color:var(--accent-ink); padding:10px 20px; font-weight:550; border-radius:12px; box-shadow:0 6px 25px #1113; }
-#spelling-dictionary-form { padding:19px; display:grid; gap:12px; }
+#spelling-dictionary-form { padding:19px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.lex-meaning-field { display:grid; gap:6px; min-width:0; }
+.lex-meaning-field label { font-size:14px; font-weight:500; }
+.lex-meaning-field label span { color:var(--dim); font-size:12px; }
+#spelling-meaning { height:auto; width:100%; padding:10px 13px; line-height:1.7; resize:vertical; background:var(--bg); }
 #spelling-correct-word { width:100%; min-width:0; background:var(--bg); }
 #spelling-dictionary-form .lex-actions { gap:7px; }
 #spelling-dictionary-form button { flex:1; }
@@ -133,7 +137,11 @@
 #spelling-initials button { font-size:14px; min-width:34px; min-height:34px; flex:none; }
 #spelling-initials button:first-child { padding-inline:13px; }
 #spelling-dictionary-list { gap:10px 12px; }
-.lex-word { padding:14px 12px 14px 17px; gap:2px; }
+.lex-word {
+  display:grid; grid-template-columns:auto minmax(0,1fr) repeat(3,auto);
+  align-content:start; padding:14px 12px 14px 17px; gap:2px;
+}
+.lex-meaning { grid-column:1/-1; margin:6px 3px 2px; color:var(--dim); font-size:14px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
 .lex-word strong { min-width:0; flex:1; overflow-wrap:anywhere; font-size:17px; font-weight:500; padding-inline:12px 5px; }
 .lex-letter { width:36px; height:38px; flex:none; border-radius:10px; display:grid; place-items:center; font-size:18px; color:var(--accent); background:var(--wash); }
 :is(#phrase-category-dialog,#phrase-entry-dialog,#spelling-batch-dialog) {
@@ -162,7 +170,10 @@
   .lex-main { flex:1; }
   .lex-header { padding-bottom:13px; }
   #spelling-dictionary-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:0; }
-  #spelling-action { display:none; }
+  #spelling-action,.lex-meaning-field label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .lex-meaning-field { grid-column:1/-1; grid-row:2; }
+  #spelling-meaning { height:62px; padding-block:6px; background:var(--panel); font-size:16px; line-height:1.5; }
+  #spelling-dictionary-form .lex-actions { grid-column:2; grid-row:1; }
   #spelling-correct-word { background:var(--panel); }
   #spelling-dictionary-form-status { grid-column:1/-1; }
   #phrase-entry-list:not([data-layout=list]),#spelling-dictionary-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,298px),1fr)); }

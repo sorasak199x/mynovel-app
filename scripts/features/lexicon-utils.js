@@ -11,7 +11,9 @@ export function collectWords(text, entries) {
   const words = [];
   let repeated = 0, tooLong = 0;
   for (const line of text.split(/\r\n?|\n/)) {
-    const word = line.trim().normalize("NFC");
+    const separator = line.search(/[|\t]/);
+    const word = (separator < 0 ? line : line.slice(0, separator)).trim().normalize("NFC");
+    const meaning = separator < 0 ? "" : line.slice(separator + 1).trim();
     if (!word) continue;
     if (word.length > 80) {
       tooLong++;
@@ -21,7 +23,7 @@ export function collectWords(text, entries) {
     if (seen.has(key)) repeated++;
     else {
       seen.add(key);
-      words.push(word);
+      words.push({ correct: word, meaning });
     }
   }
   return { words, repeated, tooLong };

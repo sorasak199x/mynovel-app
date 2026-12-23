@@ -40,9 +40,10 @@ const dictionary = pagedList($("#spelling-dictionary-list"), $("#spelling-more")
   return `<article class="lex-word">
     <span class="lex-letter" aria-hidden="true">${initial}</span>
     <strong>${word}</strong>
-    <button data-copy title="คัดลอก" aria-label="คัดลอก ${word}">${lexIcon("copy")}</button>
+    <button data-copy title="คัดลอกคำศัพท์" aria-label="คัดลอก ${word}">${lexIcon("copy")}</button>
     <button data-edit-spelling-entry="${id}" title="แก้ไข" aria-label="แก้ไข ${word}">${lexIcon("edit")}</button>
     <button data-delete-spelling-entry="${id}" class="lex-danger" title="ลบ" aria-label="ลบ ${word}">${lexIcon("trash")}</button>
+    ${entry.meaning ? `<p class="lex-meaning">${escapeHTML(entry.meaning)}</p>` : ""}
   </article>`;
 });
 const collator = new Intl.Collator("th", { numeric: true, sensitivity: "variant" });
@@ -57,7 +58,8 @@ function sortWords() {
 
 function filterWords() {
   const query = searchKey($("#spelling-search").value);
-  const matches = words.filter(item => (!letter || item.initial === letter) && item.key.includes(query));
+  const matches = words.filter(item => (!letter || item.initial === letter) &&
+    (item.key.includes(query) || item.definition.includes(query)));
   $("#spelling-results-title").textContent = query ? "ผลการค้นหา" : letter ? "อักษร " + letter : "คำศัพท์ทั้งหมด";
   $("#spelling-results-count").textContent = matches.length + " คำ";
   dictionary.show(matches, words.length
@@ -67,7 +69,10 @@ function filterWords() {
 
 function showWords() {
   const entries = data.spellingDictionary.entries;
-  words = entries.map((entry, index) => ({ entry, index, initial: wordInitial(entry.correct), key: searchKey(entry.correct) }));
+  words = entries.map((entry, index) => ({
+    entry, index, initial: wordInitial(entry.correct),
+    key: searchKey(entry.correct), definition: searchKey(entry.meaning || ""),
+  }));
   $("#spelling-dictionary-count").textContent = entries.length + " คำ";
   const letters = [...new Set(words.map(item => item.initial))].sort(collator.compare);
   if (!letters.includes(letter)) letter = "";
@@ -247,7 +252,9 @@ function storeWords() {
 }
 
 function addWords(values) {
-  for (const correct of values) data.spellingDictionary.entries.push({ id: "spelling-" + crypto.randomUUID(), correct });
+  for (const { correct, meaning } of values) {
+    data.spellingDictionary.entries.push({ id: "spelling-" + crypto.randomUUID(), correct, meaning });
+  }
 }
 
 function resetFilter() {
@@ -272,8 +279,9 @@ wordForm.addEventListener("submit", event => {
     return;
   }
   const existing = data.spellingDictionary.entries.find(entry => entry.id === editingId);
-  if (existing) existing.correct = correct;
-  else addWords([correct]);
+  const meaning = $("#spelling-meaning").value.trim();
+  if (existing) Object.assign(existing, { correct, meaning });
+  else addWords([{ correct, meaning }]);
   resetSpellingDictionaryForm();
   resetFilter();
   storeWords();
@@ -298,6 +306,7 @@ $("#spelling-dictionary-list").addEventListener("click", event => {
   if (editSpellingEntry) {
     wordForm.dataset.entryId = entry.id;
     $("#spelling-correct-word").value = entry.correct;
+    $("#spelling-meaning").value = entry.meaning || "";
     $("#spelling-dictionary-form-status").textContent = "";
     $("#cancel-spelling-edit").hidden = false;
     $("#spelling-action").textContent = "แก้ไขคำศัพท์";

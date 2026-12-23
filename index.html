@@ -387,6 +387,10 @@
               <form id="spelling-dictionary-form">
                 <label for="spelling-correct-word" id="spelling-action">เพิ่มคำศัพท์</label>
                 <input id="spelling-correct-word" autocomplete="off" maxlength="80" required placeholder="พิมพ์คำที่สะกดถูกต้อง">
+                <div class="lex-meaning-field">
+                  <label for="spelling-meaning">ความหมาย <span>(ไม่บังคับ)</span></label>
+                  <textarea id="spelling-meaning" rows="4" placeholder="ความหมายหรือคำอธิบายในเรื่อง"></textarea>
+                </div>
                 <div class="lex-actions">
                   <button type="button" id="cancel-spelling-edit" class="lex-action" hidden>ยกเลิก</button>
                   <button type="submit" class="lex-action lex-primary" id="save-spelling-entry"><i data-lex-icon="plus"></i>เพิ่มคำศัพท์</button>
@@ -397,7 +401,7 @@
             </aside>
             <div class="lex-main">
               <div class="lex-tools">
-                <label class="lex-search"><i data-lex-icon="search"></i><input type="search" id="spelling-search" placeholder="ค้นหาคำศัพท์" aria-label="ค้นหาคำศัพท์" autocomplete="off"></label>
+                <label class="lex-search"><i data-lex-icon="search"></i><input type="search" id="spelling-search" placeholder="ค้นหาคำหรือความหมาย" aria-label="ค้นหาคำศัพท์หรือความหมาย" autocomplete="off"></label>
                 <select id="spelling-order" aria-label="เรียงคำศัพท์">
                   <option value="alpha">ก – ฮ</option><option value="reverse">ฮ – ก</option><option value="newest">เพิ่มล่าสุด</option>
                 </select>
@@ -661,7 +665,7 @@
   <dialog id="spelling-batch-dialog" aria-labelledby="spelling-batch-title">
     <form class="dialog-inner" id="spelling-batch-form">
       <div class="dialog-heading"><h2 id="spelling-batch-title">เพิ่มหลายคำ</h2><button type="button" class="close-button" data-close-batch aria-label="ปิด">×</button></div>
-      <div class="field"><label for="spelling-batch">วางคำศัพท์บรรทัดละหนึ่งคำ ระบบจะข้ามคำซ้ำ</label><textarea id="spelling-batch" rows="7" required placeholder="กาลเวลา&#10;ดวงดาว&#10;อาณาจักร"></textarea></div>
+      <div class="field"><label for="spelling-batch">บรรทัดละหนึ่งคำ ใส่ความหมายต่อท้ายด้วย | หรือวางจากตารางสองคอลัมน์ ระบบจะข้ามคำซ้ำ</label><textarea id="spelling-batch" rows="7" required placeholder="คิมหันต์ | ฤดูร้อน&#10;เมืองอรุณ | เมืองหลวงทางตะวันออก&#10;ดวงดาว"></textarea></div>
       <p id="spelling-batch-status" role="status"></p>
       <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" data-close-batch type="button">ยกเลิก</button><button class="button primary" id="save-batch" type="submit">เพิ่มคำศัพท์</button></div></div>
     </form>
