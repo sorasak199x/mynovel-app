@@ -17,7 +17,7 @@
   <script>
     // Set the saved palette before the first paint, including the browser toolbar.
     (() => {
-      const colors = { original: "#202321", midnight: "#10172a", amber: "#291c17", paper: "#faf9f5", ink: "#0c0c0c", sakura: "#fff5f6" };
+      const colors = { original: "#202321", midnight: "#242e42", amber: "#e7efea", paper: "#e9eff6", ink: "#141718", sakura: "#f7eff1" };
       const key = "fable.appearance.theme";
       const root = document.documentElement;
       let selected = "original";
@@ -88,6 +88,7 @@
       <div class="brand">
         <div class="brand-mark">f</div>
         <div class="brand-copy"><div class="brand-name">fable</div><div class="brand-note">your story, taking shape</div></div>
+        <span class="sidebar-scene" aria-hidden="true"></span>
       </div>
       <div class="workspace-label">พื้นที่ทำงาน</div>
       <nav class="nav" aria-label="เมนูพื้นที่ทำงาน">
@@ -733,32 +734,32 @@
         <label class="theme-option" data-skin="original">
           <input type="radio" name="appearance-theme" value="original">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>สวนมอส</strong><span>ป่าเขียวและเส้นโค้งใบไม้</span></span>
+          <span class="theme-caption"><strong>ฝนในป่าสน</strong><span>สายฝนและวงน้ำใต้เงาสน</span></span>
         </label>
         <label class="theme-option" data-skin="midnight">
           <input type="radio" name="appearance-theme" value="midnight">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>กลุ่มดาวและเส้นแสงสีเงิน</span></span>
+          <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>ดาวตกและแสงดาวระยิบระยับ</span></span>
         </label>
         <label class="theme-option" data-skin="amber">
           <input type="radio" name="appearance-theme" value="amber">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>แสงตะเกียง</strong><span>ไม้เข้มและกรอบทองเหลือง</span></span>
+          <span class="theme-caption"><strong>ลมทะเล</strong><span>นกนางนวลและคลื่นริมฝั่ง</span></span>
         </label>
         <label class="theme-option" data-skin="paper">
           <input type="radio" name="appearance-theme" value="paper">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>กระดาษขาว</strong><span>ภาพพิมพ์และเส้นบรรทัด</span></span>
+          <span class="theme-caption"><strong>หิมะตก</strong><span>หมู่บ้านกลางหิมะโปรย</span></span>
         </label>
         <label class="theme-option" data-skin="ink">
           <input type="radio" name="appearance-theme" value="ink">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>หมึกดำ</strong><span>ขาวดำและตารางเรขาคณิต</span></span>
+          <span class="theme-caption"><strong>คืนหิ่งห้อย</strong><span>หิ่งห้อยริมบึงใต้แสงจันทร์</span></span>
         </label>
         <label class="theme-option" data-skin="sakura">
           <input type="radio" name="appearance-theme" value="sakura">
           <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบดอกไม้และขอบมน</span></span>
+          <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบซากุระพลิ้วตามลม</span></span>
         </label>
       </fieldset>
       <footer>

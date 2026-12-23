@@ -16,7 +16,7 @@
   --tone:color-mix(in srgb,var(--person) 80%,var(--text));
   --bloom:color-mix(in srgb,var(--person) 16%,var(--panel));
 }
-:root:is([data-theme=paper],[data-theme=sakura]) #characters :is(.diagram-badge,.graph-node) {
+:root:is([data-theme=amber],[data-theme=paper],[data-theme=sakura]) #characters :is(.diagram-badge,.graph-node) {
   --tone:color-mix(in srgb,var(--person) 43%,#161722);
 }
 .diagram-heading,.diagram-tabs,.diagram-tools,.diagram-switch,.diagram-query label,.diagram-footer,

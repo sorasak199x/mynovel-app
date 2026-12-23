@@ -96,14 +96,19 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .writing-scene .subtitle { font-size:14px; line-height:1.7; margin:0; }
 .writing-scene .eyebrow { letter-spacing:.19em; font-size:11px; }
 :root .lex-sidebar .lex-art { background:var(--scene) center/cover no-repeat; }
+.sidebar-scene { display:none; }
 @media (min-width:801px) and (min-height:740px) {
   .app:not(:has(#library.active,#overview.active,.lexicon.active)) .brand {
     position:relative; margin-bottom:16px; padding-bottom:clamp(60px,8.6vh,90px);
   }
-  .app:not(:has(#library.active,#overview.active,.lexicon.active)) .brand::after {
-    content:""; position:absolute; inset:55px 0 0; border-radius:var(--radius);
-    background:var(--scene) center 47%/cover no-repeat;
+  .app:not(:has(#library.active,#overview.active,.lexicon.active)) .sidebar-scene {
+    display:block; position:absolute; overflow:hidden; inset:55px 0 0; border-radius:var(--radius);
+    background:var(--scene) center 23%/cover no-repeat;
   }
+}
+
+:root:is([data-theme="amber"],[data-theme="midnight"]) .writing-scene::before {
+  background-position:center,center 13%;
 }
 
 /* Each environment keeps its own edge treatments, navigation and rhythm. */
@@ -118,64 +123,54 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root:not([data-theme]) .app .eyebrow::before { content:""; display:inline-block; width:14px; height:9px; margin-right:9px; border-radius:80% 0; background:var(--accent); }
 
 :root[data-theme="midnight"] .brand-name { letter-spacing:.14em; font-variant:small-caps; }
-:root[data-theme="midnight"] .brand-mark { color:var(--accent); background:#233358; outline:1px solid var(--accent); outline-offset:-2px; }
+:root[data-theme="midnight"] .brand-mark { color:var(--accent); background:var(--panel-soft); outline:1px solid var(--accent); outline-offset:-2px; }
 :root[data-theme="midnight"] .sidebar .nav button.active {
-  background:linear-gradient(110deg,#304878,#233756); box-shadow:inset 0 0 0 1px #8bd4ff6b,0 0 18px #3f6ba633;
+  background:linear-gradient(110deg,#425676,#34455f); box-shadow:inset 0 0 0 1px #a6cbeb5e,0 0 18px #597ca025;
 }
-:root[data-theme="midnight"] .app .topbar { border-bottom:1px solid #50638d; background:linear-gradient(90deg,#11182e,#1b2344 55%,#10172a); }
-:root[data-theme="midnight"] :is(.writing-scene,.lex-phrase,.novel-card) { border-color:#546791; }
-:root[data-theme="midnight"] .writing-scene { --veil:#171f3e; }
-:root[data-theme="midnight"] .eyebrow::before { content:"✦  ✧  "; color:#ffe4aa; }
-:root[data-theme="midnight"] .app .novel-cover { border:1px solid #92b1d2; }
-:root[data-theme="midnight"] .app .novel-meta { border-top:1px dotted #758dbc; }
-:root[data-theme="midnight"] .app .save-dot { background:#a0eaff; box-shadow:0 0 9px #72dbff; }
-:root[data-theme="midnight"] :is(.lex-primary,.button.primary) { box-shadow:0 3px 18px #81bff42e; }
+:root[data-theme="midnight"] .app .topbar { background:linear-gradient(90deg,var(--sidebar),var(--panel) 55%,var(--bg)); }
+:root[data-theme="midnight"] .writing-scene { --veil:#28344c; }
+:root[data-theme="midnight"] .eyebrow::before { content:"✦  ✧  "; color:#ecd9b1; }
+:root[data-theme="midnight"] .app .novel-cover { border:1px solid #90a5bf; }
+:root[data-theme="midnight"] .app .novel-meta { border-top:1px dotted #778aa9; }
+:root[data-theme="midnight"] .app .save-dot { background:#b1d9ed; box-shadow:0 0 8px #88bdda; }
+:root[data-theme="midnight"] :is(.lex-primary,.button.primary) { box-shadow:0 3px 14px #a0c6ed21; }
 
-:root[data-theme="amber"] .brand-name { font:italic bold 24px/1.25 Georgia,serif; color:var(--accent); }
-:root[data-theme="amber"] .brand-mark { outline:1px solid var(--accent-ink); outline-offset:-4px; }
-:root[data-theme="amber"] .app :is(.sidebar,.topbar) { border-style:double; border-color:#8f603a; border-width:0 3px 0 0; }
-:root[data-theme="amber"] .app .topbar { border-width:0 0 3px; }
-:root[data-theme="amber"] .sidebar .nav button.active { outline:1px dashed #b98550; outline-offset:-4px; }
-:root[data-theme="amber"] .writing-scene { --veil:#352117; outline:1px solid #e9ac5e66; outline-offset:-7px; }
-:root[data-theme="amber"] .app .eyebrow::before { content:"◆  "; }
-:root[data-theme="amber"] .app :is(.novel-cover,.lex-letter) { border:1px solid #b08350; outline:1px solid #b0835088; outline-offset:-4px; }
-:root[data-theme="amber"] .app :is(.novel-meta,.lex-tip) { border-top:1px dashed #966236; }
-:root[data-theme="amber"] :is(.lex-primary,.button.primary) { box-shadow:inset 0 0 0 3px var(--accent),inset 0 0 0 4px #68401588; }
+:root[data-theme="amber"] .brand-name { font:italic 600 24px/1.3 Georgia,serif; color:var(--accent); }
+:root[data-theme="amber"] .sidebar .nav button.active { background:#c7ded6; color:#2b5c55; border-radius:7px 23px; }
+:root[data-theme="amber"] .writing-scene { --veil:#e2eee7; border-radius:8px 42px; }
+:root[data-theme="amber"] .eyebrow::before { content:"≈ "; font-size:18px; line-height:1; }
+:root[data-theme="amber"] .app .novel-meta { border-top:3px double var(--line); }
+:root[data-theme="amber"] .app .novel-cover { background:#d8eae2; }
+:root[data-theme="amber"] .app .save-dot { border-radius:50% 50% 50% 0; background:var(--accent); }
 
-:root[data-theme="paper"] .brand-name { font:700 25px/1.3 Georgia,serif; letter-spacing:-.04em; }
-:root[data-theme="paper"] .app .sidebar { border-right:1px solid #292a29; }
-:root[data-theme="paper"] .app .topbar { border-bottom:3px double var(--accent); }
-:root[data-theme="paper"] .app :is(.writing-scene,.novel-card,.card,.lex-phrase,.lex-word,.lex-sidebar) { border-color:#454742; }
-:root[data-theme="paper"] .writing-scene { --veil:#faf9f5; border-width:4px 0 1px; border-top-style:double; }
-:root[data-theme="paper"] .eyebrow { font:600 11px/1.6 "Courier New",monospace; border-bottom:1px solid; align-self:flex-start; }
-:root[data-theme="paper"] .app :is(.nav button.active,.calendar-day.selected) { background:var(--accent); color:var(--accent-ink); }
-:root[data-theme="paper"] .app .novel-cover { background:none; border:1px solid; }
-:root[data-theme="paper"] .app :is(.novel-meta,.lex-tip) { border-top:3px double var(--line); }
-:root[data-theme="paper"] .app .lex-tag { background:none; border:1px solid var(--line); }
-:root[data-theme="paper"] .app .nav-label { border-bottom:1px solid var(--line); margin-bottom:8px; }
+:root[data-theme="paper"] .brand-name { font:600 23px/1.35 Georgia,serif; letter-spacing:.08em; }
+:root[data-theme="paper"] .app .sidebar { background-image:linear-gradient(#eff5fb91,transparent 52%); }
+:root[data-theme="paper"] .app .topbar { background:var(--panel); }
+:root[data-theme="paper"] .writing-scene { --veil:#e5edf7; box-shadow:inset 0 2px #fafcffaa; }
+:root[data-theme="paper"] .eyebrow::before { content:"❄  "; font-size:16px; }
+:root[data-theme="paper"] .app .nav button.active { box-shadow:0 3px 9px #68799214; background:var(--panel); }
+:root[data-theme="paper"] .app .novel-cover { background:var(--panel-soft); border:1px solid var(--line); }
+:root[data-theme="paper"] .app .save-dot { background:var(--accent); }
 
-:root[data-theme="ink"] .brand-name { text-transform:uppercase; letter-spacing:.17em; font:800 20px/1.4 "Courier New",monospace; }
-:root[data-theme="ink"] .app .nav button.active { background:#f4f4f4; color:#111; }
-:root[data-theme="ink"] .app :is(.workspace-label,.nav-label,.eyebrow,.lex-header > span,.novel-meta) { font-family:Consolas,"Fable Noto Thai",monospace; }
-:root[data-theme="ink"] .app .eyebrow::before { content:"// "; }
-:root[data-theme="ink"] .app .writing-scene { --veil:#090909; border-block-color:#999; }
-:root[data-theme="ink"] .app :is(.novel-card,.lex-word,.lex-phrase,.card) {
-  background-image:linear-gradient(white,white),linear-gradient(white,white);
-  background-position:left top,right bottom; background-size:12px 2px; background-repeat:no-repeat;
+:root[data-theme="ink"] .brand-name { font:500 24px/1.4 Georgia,serif; letter-spacing:.12em; }
+:root[data-theme="ink"] .app .nav button.active { background:#2a322b; box-shadow:inset 0 0 0 1px #b2bb7126; }
+:root[data-theme="ink"] .brand-mark { background:#242b22; color:var(--accent); box-shadow:inset 0 0 0 1px #d2dca25c; }
+:root[data-theme="ink"] .app .eyebrow::before { content:""; display:inline-block; width:6px; height:6px; margin:0 9px 1px 0; }
+:root[data-theme="ink"] .app .save-dot, :root[data-theme="ink"] .app .eyebrow::before {
+  background:var(--accent); box-shadow:0 0 6px #e3f887aa,0 0 14px #ccd68a88; border-radius:50%;
 }
-:root[data-theme="ink"] .app :is(.novel-cover,.lex-letter) { border:1px solid #888; border-radius:0; background:transparent; }
-:root[data-theme="ink"] .app :is(.lex-tag,.save-dot,.avatar) { border-radius:0; }
-:root[data-theme="ink"] :is(.lex-primary,.button.primary) { clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px)); }
+:root[data-theme="ink"] .app .writing-scene { --veil:#172023; }
+:root[data-theme="ink"] .app :is(.novel-cover,.lex-letter) { background:#2b3328; color:var(--accent); }
 
 :root[data-theme="sakura"] .brand-name { font:italic bold 25px/1.3 Georgia,serif; color:var(--accent); }
-:root[data-theme="sakura"] .writing-scene { --veil:#ffe6ef; border-radius:36px 8px 36px 8px; }
+:root[data-theme="sakura"] .writing-scene { --veil:#f3e4ea; border-radius:36px 8px 36px 8px; }
 :root[data-theme="sakura"] .eyebrow::before { content:"❀  "; font-size:15px; }
-:root[data-theme="sakura"] .sidebar .nav button.active { background:var(--accent); color:white; box-shadow:0 5px 16px #9a355e27; }
+:root[data-theme="sakura"] .sidebar .nav button.active { background:#e6d3dc; color:#75455b; box-shadow:0 4px 10px #85506810; }
 :root[data-theme="sakura"] .app :is(.novel-card,.lex-phrase) { border-radius:25px 8px 25px 8px; }
 :root[data-theme="sakura"] .app .lex-tag { border-radius:18px; }
 :root[data-theme="sakura"] .app :is(.lex-letter,.novel-cover) { border-radius:50% 50% 50% 10%; }
 :root[data-theme="sakura"] .app .calendar-day { border-radius:15px 6px; }
-:root[data-theme="sakura"] :is(.button.primary,.lex-primary) { box-shadow:0 5px 11px #9a355e2e; }
+:root[data-theme="sakura"] :is(.button.primary,.lex-primary) { box-shadow:0 5px 11px #84546c1c; }
 :root[data-theme="sakura"] .app .save-dot { background:var(--accent); border-radius:90% 0; }
 
 /* All six cards preview their own materials, independent of the selected theme. */

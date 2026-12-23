@@ -243,4 +243,5 @@
 <circle cx="413" cy="207" r="1.2" fill="#fff4cc"/>
 <circle cx="137" cy="191" r="0.5" fill="#fff4cc"/>
 <circle cx="83" cy="179" r="1" fill="#fff4cc"/>
+<path fill="#b9c5e0" opacity=".10" d="M0 0H600V220H0Z"/>
 </svg>

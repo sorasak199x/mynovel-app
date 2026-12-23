@@ -342,14 +342,25 @@ async function run() {
   check($("#calendar-month-label").textContent === month, "calendar prev");
   click("#appearance-open");
   check($("#appearance-dialog").open, "appearance dialog");
-  const themeNames = ["original", "midnight", "amber", "paper", "ink", "sakura"];
-  for (const name of themeNames) {
+  const themeEffects = {
+    original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
+    paper: ["soft-snow"], ink: ["firefly"], sakura: ["blossom"],
+  };
+  const motion = !w.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const [name, animations] of Object.entries(themeEffects)) {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
     check(w.getComputedStyle($(".writing-scene"), "::before").backgroundImage.includes(name + ".svg"), "themed scene");
+    const light = ["amber", "paper", "sakura"].includes(name);
+    check(w.getComputedStyle(w.document.documentElement).colorScheme === (light ? "light" : "dark"), name + " controls");
+    if (motion) {
+      await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
+      const running = new Set(Array.from(w.document.querySelectorAll(".theme-sky i"), el => w.getComputedStyle(el).animationName));
+      for (const animation of animations) check(running.has(animation), name + " plays " + animation);
+    }
   }
   click('.theme-option input[value="original"]');
-  if (!w.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (motion) {
     await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
     click("#appearance-motion");
     check(!count(".theme-fx i") && !count(".theme-burst"), "stop theme effects");

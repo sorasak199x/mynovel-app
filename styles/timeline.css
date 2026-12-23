@@ -5,11 +5,12 @@
   --azure:color-mix(in srgb, var(--blue) 84%,var(--text));
   --rule:color-mix(in srgb,var(--line) 77%,transparent);
 }
-:root[data-theme="midnight"] #timeline { --horizon:#283764; --brass:#d3d9ff; }
-:root[data-theme="amber"] #timeline { --horizon:#684136; --brass:#ffd59b; }
-:root[data-theme="paper"] #timeline { --horizon:#deddd7; --brass:#554829; }
-:root[data-theme="ink"] #timeline { --horizon:#343434; --brass:#dadada; }
-:root[data-theme="sakura"] #timeline { --horizon:#edd4e1; --brass:#904b72; }
+:root[data-theme] #timeline { --note:var(--brass); }
+:root[data-theme="midnight"] #timeline { --horizon:#3e4d69; --brass:#d3dcee; }
+:root[data-theme="amber"] #timeline { --horizon:#c5ded9; --brass:#376359; }
+:root[data-theme="paper"] #timeline { --horizon:#d5e4f4; --brass:#426382; }
+:root[data-theme="ink"] #timeline { --horizon:#283534; --brass:#c6d29d; }
+:root[data-theme="sakura"] #timeline { --horizon:#eedde4; --brass:#824e65; }
 #timeline [hidden], #timeline[aria-busy] > :not(.project-data-load-error) { display:none !important; }
 :where(#timeline) :where(button,input,textarea) { color:inherit; background:none; border:0; padding:0; min-width:0; }
 :where(#timeline) :where(button,summary) { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; }

@@ -635,4 +635,5 @@
 <g transform="translate(392 152) rotate(252)">
 <path fill="#fff6dc" d="M0 0Q-7-4 6-7Q7-2 0 0"/>
 </g>
+<path fill="#f6ebed" opacity=".16" d="M0 0H600V220H0Z"/>
 </svg>

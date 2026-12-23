@@ -30,44 +30,80 @@ const views = new IntersectionObserver(entries => {
     populate(target);
   }
 });
-for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-scenery")) {
+for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-scenery, .sidebar-scene")) {
   views.observe(makeLayer(host, "theme-weather"));
 }
 
-// Number of motes, base duration and duration spread for each landscape.
+// Stagger each kind of motion independently so scenes stay active without rapid flashes.
+// Keep particle counts bounded even on large screens. Cards and the sidebar use smaller sets.
 const profiles = {
-  original: [16, 5, 6],
-  midnight: [3, 6, 4],
-  amber: [14, 3, 4],
-  paper: [24, 6, 6],
-  ink: [7, 6, 6],
-  sakura: [15, 6, 5],
+  original: [
+    { kind: "rain", count: 34, duration: 1.3, spread: .8 },
+    { kind: "ripple", count: 8, duration: 2.5, spread: 1.3, sceneOnly: true },
+  ],
+  midnight: [
+    { kind: "meteor", count: 3, duration: 5.4, spread: 0 },
+    { kind: "star", count: 17, duration: 2.6, spread: 2 },
+  ],
+  amber: [
+    { kind: "gull", count: 4, duration: 12, spread: 0 },
+    { kind: "wave", count: 18, duration: 2.8, spread: 2 },
+  ],
+  paper: [{ kind: "snow", count: 36, duration: 4.3, spread: 3 }],
+  ink: [{ kind: "firefly", count: 18, duration: 4.2, spread: 3.4 }],
+  sakura: [{ kind: "petal", count: 22, duration: 4.6, spread: 3 }],
 };
 
+function placeParticle(kind, i, count, sky) {
+  // A low-discrepancy sequence keeps the first frame evenly scattered at both sizes.
+  const x = (i * 75.48777 + 9) % 100;
+  const y = (i * 23 + 7) % 83;
+  const phase = (i * .56984 + .13) % 1;
+  switch (kind) {
+    case "meteor":
+      return [[76, 51, 98][i], [8, 2, 16][i], .08 + i / count];
+    case "star":
+      return [x, sky ? y : 5 + y * .41, phase];
+    case "gull":
+      return [0, 12 + (i * 13) % 23, .29 + i / count];
+    case "wave":
+      return sky ? [x, y, phase] : [6 + x * .42, 52 + y * .42, phase];
+    case "ripple":
+      return [30 + x * .36, 67 + y * .31, phase];
+    case "firefly":
+      return [x, sky ? y : 35 + y * .69, phase];
+    default:
+      return [x, 0, phase];
+  }
+}
+
 function populate(layer) {
-  const miniature = layer.parentElement.classList.contains("theme-scenery");
+  const host = layer.parentElement;
+  const miniature = host.matches(".theme-scenery, .sidebar-scene");
   const isSky = layer === sky;
   const active = motionAllowed() && (isSky || liveScenes.has(layer));
-  const theme = layer.parentElement.closest("[data-skin]")?.dataset.skin || root.dataset.theme || "original";
+  const theme = host.closest("[data-skin]")?.dataset.skin || root.dataset.theme || "original";
   if (layer.dataset.effect === (active ? theme : "")) return;
   layer.replaceChildren();
   layer.dataset.effect = active ? theme : "";
   if (!active) return;
-  const [amount, speed, spread] = profiles[theme] || profiles.original;
-  const total = miniature ? Math.ceil(amount * .55) : amount;
   const fragment = document.createDocumentFragment();
-  for (let i = 0; i < total; i++) {
-    const particle = document.createElement("i");
-    const seconds = (speed + (i * 7.23 % spread)) * (isSky ? 1.55 : 1);
-    const phase = theme === "midnight" ? [0.06, .44, .74][i] : ((i * .618 + .13) % 1);
-    const x = theme === "midnight" ? [79, 56, 99][i] : (i * 37 + 9) % 99;
-    particle.style.left = x + "%";
-    particle.style.setProperty("--drift", (i % 2 ? -1 : 1) * (5 + (i * 11 % 14)) + "cqw");
-    particle.style.setProperty("--height", (i * 19 + 7) % 84 + "%");
-    particle.style.setProperty("--size", ((4 + i * 13 % 7) * (miniature ? .64 : 1)) + "px");
-    particle.style.animationDuration = seconds + "s";
-    particle.style.animationDelay = -(seconds * phase) + "s";
-    fragment.append(particle);
+  for (const { kind, count, duration, spread, sceneOnly } of profiles[theme] || profiles.original) {
+    if (isSky && sceneOnly) continue;
+    const total = miniature ? Math.ceil(count * .59) : count;
+    for (let i = 0; i < total; i++) {
+      const particle = document.createElement("i");
+      particle.className = "fx-" + kind;
+      const [x, y, phase] = placeParticle(kind, i, total, isSky);
+      const seconds = (duration + ((i * .418) % 1) * spread) * (isSky ? 1.35 : 1);
+      particle.style.left = x + "%";
+      particle.style.top = y + "%";
+      particle.style.setProperty("--drift", (i % 2 ? -1 : 1) * (5 + (i * 11 % 14)) + "cqw");
+      particle.style.setProperty("--size", ((4 + i * 13 % 7) * (miniature ? .68 : 1)) + "px");
+      particle.style.animationDuration = seconds + "s";
+      particle.style.animationDelay = -(seconds * phase) + "s";
+      fragment.append(particle);
+    }
   }
   layer.append(fragment);
 }
