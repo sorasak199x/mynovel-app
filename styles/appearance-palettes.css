@@ -1,55 +1,74 @@
-:root[data-theme="midnight"] {
-      --bg:#161e30; --sidebar:#101729; --panel:#202b42; --panel-soft:#2a3750;
-      --line:#43546d; --text:#e7effc; --muted:#adbad0; --accent:#9dd7ec; --accent-ink:#142637;
-    }
-:root[data-theme="amber"] {
-      --bg:#2a201d; --sidebar:#211918; --panel:#382b26; --panel-soft:#46352d;
-      --line:#645046; --text:#f7e9da; --muted:#c5b1a2; --accent:#e9b67c; --accent-ink:#332215;
-    }
-:root[data-theme="paper"] {
-  color-scheme: light;
-  --bg: #fafafa;
-  --sidebar: #f0f0f0;
-  --panel: #ffffff;
-  --panel-soft: #ebebeb;
-  --line: #bdbdbd;
-  --text: #171717;
-  --muted: #535353;
-  --accent: #242424;
-  --accent-ink: #ffffff;
-  --blue: var(--accent);
-  --lavender: var(--accent);
-  --peach: var(--accent);
+/* Shared page tokens. Cards in the appearance picker also use their own theme. */
+:root:not([data-theme]), [data-skin="original"] {
+  --bg:#202321; --sidebar:#1b1e1c; --panel:#272b28; --panel-soft:#30372f;
+  --line:#40483f; --text:#e8e9e3; --muted:#a5afa2; --accent:#c4d2a0; --accent-ink:#252a21;
+  --scene:url("../assets/themes/original.svg"); --mark-y:0%; --title-weight:650;
+  --radius:18px 5px 18px 5px; --control:10px 4px; --seal:50% 18% 50% 18%;
+  --display:"Fable Noto Thai","Leelawadee UI",system-ui,sans-serif;
+  --surface:radial-gradient(ellipse at 95% 0%,#98c47d0c,transparent 56%);
+  --backdrop:radial-gradient(ellipse at 82% 5%,#465e3e42,transparent 62%);
+  --rule:solid; --book-shadow:0 5px 13px #10171020;
 }
-:root[data-theme="ink"] {
-  color-scheme: dark;
-  --bg: #101010;
-  --sidebar: #080808;
-  --panel: #191919;
-  --panel-soft: #2a2a2a;
-  --line: #565656;
-  --text: #fafafa;
-  --muted: #bdbdbd;
-  --accent: #f4f4f4;
-  --accent-ink: #111111;
-  --blue: var(--accent);
-  --lavender: var(--accent);
-  --peach: var(--accent);
+:root[data-theme="midnight"], [data-skin="midnight"] {
+  --bg:#10172a; --sidebar:#0d1224; --panel:#192340; --panel-soft:#243255;
+  --line:#384a71; --text:#e8eeff; --muted:#afbfde; --accent:#a3dafa; --accent-ink:#102039;
+  --blue:#a6daf9; --peach:#f4cc88; --lavender:#c9b8ff;
+  --scene:url("../assets/themes/midnight.svg"); --mark-y:20%; --title-weight:550;
+  --radius:16px; --control:20px; --seal:50% 50% 4px 4px;
+  --display:Georgia,"Fable Noto Thai","Leelawadee UI",serif;
+  --surface:radial-gradient(ellipse at 12% 0%,#6270c226,transparent 68%),linear-gradient(145deg,#30366520,#0c132635);
+  --backdrop:radial-gradient(circle at 33px 49px,#aedaff5c .8px,transparent 1.2px) 0 0/151px 139px,
+    radial-gradient(circle at 101px 15px,#afbbff42 .8px,transparent 1.2px) 0 0/181px 165px,
+    radial-gradient(ellipse at 82% 2%,#49488455,transparent 64%);
+  --rule:solid; --book-shadow:inset 0 1px #8daefa24,0 9px 22px #04092255;
 }
-:root[data-theme="sakura"] {
-  color-scheme: light;
-  --bg: #fff4f7;
-  --sidebar: #f8e4ec;
-  --panel: #fffbfc;
-  --panel-soft: #f6e0e9;
-  --line: #d5aab9;
-  --text: #412530;
-  --muted: #725360;
-  --accent: #95365e;
-  --accent-ink: #ffffff;
-  --blue: var(--accent);
-  --lavender: var(--accent);
-  --peach: var(--accent);
+:root[data-theme="amber"], [data-skin="amber"] {
+  --bg:#291c17; --sidebar:#211612; --panel:#38251d; --panel-soft:#4a3124;
+  --line:#664732; --text:#f8e7ce; --muted:#d2b59b; --accent:#f1bf77; --accent-ink:#3c210e;
+  --blue:#b3ccbb; --peach:#f7c58b; --lavender:#e4b2a9;
+  --scene:url("../assets/themes/amber.svg"); --mark-y:40%; --title-weight:600;
+  --radius:6px; --control:5px; --seal:5px;
+  --display:Georgia,"Leelawadee UI","Fable Noto Thai",serif;
+  --surface:linear-gradient(105deg,#ffa8490a,transparent 45%,#1d0a0638);
+  --backdrop:repeating-linear-gradient(91deg,#8d644b08 0 1px,transparent 1px 5px),
+    radial-gradient(ellipse at 72% 0%,#95551d45,transparent 60%);
+  --rule:double; --book-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 4px #d89c5638,0 5px 10px #10050140;
+}
+:root[data-theme="paper"], [data-skin="paper"] {
+  color-scheme:light;
+  --bg:#faf9f5; --sidebar:#f2f1ea; --panel:#fffefa; --panel-soft:#ecece6;
+  --line:#bfbfb6; --text:#191a18; --muted:#585953; --accent:#22241f; --accent-ink:#fffefa;
+  --blue:var(--accent); --peach:var(--accent); --lavender:var(--accent);
+  --scene:url("../assets/themes/paper.svg"); --mark-y:60%; --title-weight:750;
+  --radius:2px; --control:2px; --seal:0;
+  --display:Georgia,"Leelawadee UI","Fable Noto Thai",serif;
+  --surface:none; --backdrop:repeating-linear-gradient(transparent 0 31px,#3a3a3009 31px 32px);
+  --rule:double; --book-shadow:2px 3px 0 #2324202b;
+}
+:root[data-theme="ink"], [data-skin="ink"] {
+  --bg:#0c0c0c; --sidebar:#060606; --panel:#141414; --panel-soft:#242424;
+  --line:#464646; --text:#fafafa; --muted:#bdbdbd; --accent:#f4f4f4; --accent-ink:#111;
+  --blue:var(--accent); --peach:var(--accent); --lavender:var(--accent);
+  --scene:url("../assets/themes/ink.svg"); --mark-y:80%; --title-weight:780;
+  --radius:0; --control:0; --seal:50%;
+  --display:"Fable Noto Thai","Leelawadee UI",system-ui,sans-serif;
+  --surface:linear-gradient(135deg,transparent 8px,#ffffff04 8px);
+  --backdrop:linear-gradient(#ffffff08 1px,transparent 1px) center top/36px 36px,
+    linear-gradient(90deg,#ffffff08 1px,transparent 1px) center top/36px 36px;
+  --rule:dashed; --book-shadow:none;
+}
+:root[data-theme="sakura"], [data-skin="sakura"] {
+  color-scheme:light;
+  --bg:#fff5f6; --sidebar:#f8e5eb; --panel:#fffcfc; --panel-soft:#f8e6eb;
+  --line:#ecc3d1; --text:#482432; --muted:#805463; --accent:#9a355d; --accent-ink:#fff;
+  --blue:#6a4c80; --lavender:#78507a; --peach:#904331;
+  --scene:url("../assets/themes/sakura.svg"); --mark-y:100%; --title-weight:630;
+  --radius:24px; --control:22px; --seal:50%;
+  --display:"Fable Noto Thai","Leelawadee UI",sans-serif;
+  --surface:radial-gradient(ellipse at 96% 0%,#fcbbd42e,transparent 60%);
+  --backdrop:radial-gradient(ellipse at 20% 4%,#ffc9d75e,transparent 56%),
+    radial-gradient(ellipse at 99% 70%,#f4d0e755,transparent 60%);
+  --rule:solid; --book-shadow:0 5px 18px #b4446812;
 }
 :root[data-theme] {
   --appearance-text: var(--text);

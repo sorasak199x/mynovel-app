@@ -248,14 +248,6 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
 :root[data-theme] :is(.button.primary,.google-signin) {background:var(--accent);color:var(--accent-ink)}
 :root[data-theme] .nav button:is(:hover,.active) {background:var(--panel-soft);color:var(--accent)}
 :root[data-theme] :is(.sidebar,.topbar) {border-color:var(--line)}
-#appearance-dialog {padding:22px;background:var(--panel);border-color:var(--line)}
-#appearance-dialog h2 {margin:0 0 12px}
-#appearance-dialog fieldset {margin:0 0 16px;padding:0;border:0}
-#appearance-dialog legend {margin-bottom:8px;color:var(--muted)}
-.theme-option {display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}
-.theme-option:has(:checked) {border-color:var(--accent)}
-.theme-option input {accent-color:var(--accent)}
-.theme-swatch {margin-inline-start:auto;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,var(--sample-bg) 50%,var(--sample-accent) 50%);border:1px solid var(--line)}
 
 /* Embedded cartographer */
 .content:has(#maps.active) {display:flex;flex-direction:column}

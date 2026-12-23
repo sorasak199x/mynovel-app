@@ -342,6 +342,20 @@ async function run() {
   check($("#calendar-month-label").textContent === month, "calendar prev");
   click("#appearance-open");
   check($("#appearance-dialog").open, "appearance dialog");
+  const themeNames = ["original", "midnight", "amber", "paper", "ink", "sakura"];
+  for (const name of themeNames) {
+    click(`.theme-option input[value="${name}"]`);
+    check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
+    check(w.getComputedStyle($(".writing-scene"), "::before").backgroundImage.includes(name + ".svg"), "themed scene");
+  }
+  click('.theme-option input[value="original"]');
+  if (!w.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
+    click("#appearance-motion");
+    check(!count(".theme-fx i") && !count(".theme-burst"), "stop theme effects");
+    click("#appearance-motion");
+    await until("resume theme effects", () => count(".theme-scenery .theme-fx i") > 0);
+  }
   $("#appearance-dialog").close();
   log("OK login, library, calendar, appearance");
   click("#create-novel");

@@ -15,31 +15,50 @@
   <link rel="modulepreload" href="scripts/data/library-store.js">
   <script type="module" src="scripts/app.js"></script>
   <script>
+    // Set the saved palette before the first paint, including the browser toolbar.
     (() => {
-      const key="fable.appearance.theme";
-      const themes={original:"#202321",midnight:"#161e30",amber:"#2a201d",paper:"#fafafa",ink:"#101010",sakura:"#fff4f7"};
-      function apply(value){
-        const theme=Object.hasOwn(themes,value)?value:"original";
-        if(theme==="original")delete document.documentElement.dataset.theme;
-        else document.documentElement.dataset.theme=theme;
-        document.querySelector('meta[name="theme-color"]').content=themes[theme];
-        return theme;
+      const colors = { original: "#202321", midnight: "#10172a", amber: "#291c17", paper: "#faf9f5", ink: "#0c0c0c", sakura: "#fff5f6" };
+      const key = "fable.appearance.theme";
+      const root = document.documentElement;
+      let selected = "original";
+      function apply(value) {
+        selected = Object.hasOwn(colors, value) ? value : "original";
+        if (selected === "original") delete root.dataset.theme;
+        else root.dataset.theme = selected;
+        document.querySelector('meta[name="theme-color"]').content = colors[selected];
       }
-      let selected=apply("original");
-      try { selected=apply(localStorage.getItem(key)); } catch {}
-      document.addEventListener("DOMContentLoaded",()=>{
-        const dialog=document.getElementById("appearance-dialog");
-        const options=dialog.querySelectorAll('input[name="appearance-theme"]');
-        const sync=()=>options.forEach(option=>option.checked=option.value===selected);
+      try { apply(localStorage.getItem(key)); } catch {}
+      document.addEventListener("DOMContentLoaded", () => {
+        const dialog = document.getElementById("appearance-dialog");
+        const options = dialog.querySelectorAll('[name="appearance-theme"]');
+        const status = document.getElementById("appearance-status");
+        const open = document.getElementById("appearance-open");
+        function sync() {
+          for (const radio of options) {
+            radio.checked = radio.value === selected;
+            if (!radio.checked) continue;
+            const name = radio.closest("label").querySelector("strong").textContent;
+            status.textContent = "กำลังใช้ธีม" + name;
+            open.title = "ตั้งค่า · " + name;
+          }
+        }
         sync();
-        document.getElementById("appearance-open").onclick=()=>dialog.showModal();
-        dialog.addEventListener("change",event=>{
-          if(event.target.name!=="appearance-theme")return;
-          selected=apply(event.target.value);
-          try { localStorage.setItem(key,selected); } catch {}
+        open.onclick = () => {
+          dialog.showModal();
+          dialog.querySelector("input:checked").focus();
+        };
+        dialog.addEventListener("change", event => {
+          if (event.target.name !== "appearance-theme") return;
+          apply(event.target.value);
+          sync();
+          try { localStorage.setItem(key, selected); }
+          catch { status.textContent = "เปลี่ยนธีมแล้ว แต่บันทึกบนอุปกรณ์นี้ไม่ได้"; }
         });
-        window.addEventListener("storage",event=>{
-          if(event.key===key||event.key===null){selected=apply(event.newValue);sync()}
+        window.addEventListener("storage", event => {
+          if (event.key === key || event.key === null) {
+            apply(event.newValue);
+            sync();
+          }
         });
       });
     })();
@@ -59,6 +78,9 @@
   <link rel="stylesheet" href="styles/lexicon.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
+  <link rel="stylesheet" href="styles/appearance.css">
+  <link rel="stylesheet" href="styles/theme-motion.css">
+  <script type="module" src="scripts/ui/theme-motion.js"></script>
 </head>
 <body class="auth-required">
   <div class="app">
@@ -98,7 +120,7 @@
       <div class="content">
         <section class="page active" id="library">
           <div class="library-heading">
-            <div><div class="eyebrow">YOUR WRITING DESK</div><h1>นิยายของฉัน</h1><p class="subtitle">เรื่องราวแต่ละเรื่องมีพื้นที่ทำงานและเครื่องมือเป็นของตัวเอง</p></div>
+            <div class="writing-scene"><div class="eyebrow">YOUR WRITING DESK</div><h1>นิยายของฉัน</h1><p class="subtitle">เรื่องราวแต่ละเรื่องมีพื้นที่ทำงานและเครื่องมือเป็นของตัวเอง</p></div>
             <div class="heading-actions">
               <button class="button" type="button" id="export-workspace">ส่งออกข้อมูลสำรอง</button>
               <button class="button" type="button" id="import-workspace">นำเข้าข้อมูลสำรอง</button>
@@ -133,7 +155,7 @@
         </section>
         <section class="page" id="overview">
           <div class="page-heading">
-            <div><div class="eyebrow">YOUR STORY SPACE</div><h1 id="novel-heading">หน้าหลักของนิยาย</h1><p class="subtitle">ข้อมูลเบื้องต้นและเช็กลิสต์ความคืบหน้า</p></div>
+            <div class="writing-scene"><div class="eyebrow">YOUR STORY SPACE</div><h1 id="novel-heading">หน้าหลักของนิยาย</h1><p class="subtitle">ข้อมูลเบื้องต้นและเช็กลิสต์ความคืบหน้า</p></div>
           </div>
           <div class="card">
             <h2 class="card-title">ข้อมูลเบื้องต้น <span>แก้ไขได้ทุกเมื่อ</span></h2>
@@ -699,16 +721,54 @@
   </div>
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <form method="dialog">
-      <h2 id="appearance-title">ตั้งค่า</h2>
-      <fieldset><legend>ธีมของเว็บไซต์</legend>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="original">สวนมอส · ธีมเดิม<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#202321;--sample-accent:#c4d2a0"></span></label>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="midnight">หอสมุดเที่ยงคืน<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#161e30;--sample-accent:#9dd7ec"></span></label>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="amber">แสงตะเกียง<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#2a201d;--sample-accent:#e9b67c"></span></label>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="paper">ขาวดำ · กระดาษขาว<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#fafafa;--sample-accent:#242424"></span></label>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="ink">ดำขาว · หมึกดำ<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#101010;--sample-accent:#f4f4f4"></span></label>
-        <label class="theme-option"><input type="radio" name="appearance-theme" value="sakura">ซากุระ · ชมพูกลีบดอกไม้<span aria-hidden="true" class="theme-swatch" style="--sample-bg:#fff4f7;--sample-accent:#95365e"></span></label>
+      <header>
+        <div>
+          <h2 id="appearance-title">ธีมพื้นที่เขียน</h2>
+          <p id="appearance-hint">เลือกธีมเพื่อเปลี่ยนบรรยากาศทั้งเว็บไซต์ได้ทันที</p>
+        </div>
+        <button type="submit" class="close-button" aria-label="ปิดการตั้งค่าธีม">×</button>
+      </header>
+      <fieldset aria-describedby="appearance-hint">
+        <legend>เลือกธีมของเว็บไซต์</legend>
+        <label class="theme-option" data-skin="original">
+          <input type="radio" name="appearance-theme" value="original">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>สวนมอส</strong><span>ป่าเขียวและเส้นโค้งใบไม้</span></span>
+        </label>
+        <label class="theme-option" data-skin="midnight">
+          <input type="radio" name="appearance-theme" value="midnight">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>กลุ่มดาวและเส้นแสงสีเงิน</span></span>
+        </label>
+        <label class="theme-option" data-skin="amber">
+          <input type="radio" name="appearance-theme" value="amber">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>แสงตะเกียง</strong><span>ไม้เข้มและกรอบทองเหลือง</span></span>
+        </label>
+        <label class="theme-option" data-skin="paper">
+          <input type="radio" name="appearance-theme" value="paper">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>กระดาษขาว</strong><span>ภาพพิมพ์และเส้นบรรทัด</span></span>
+        </label>
+        <label class="theme-option" data-skin="ink">
+          <input type="radio" name="appearance-theme" value="ink">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>หมึกดำ</strong><span>ขาวดำและตารางเรขาคณิต</span></span>
+        </label>
+        <label class="theme-option" data-skin="sakura">
+          <input type="radio" name="appearance-theme" value="sakura">
+          <span class="theme-scenery" aria-hidden="true"></span>
+          <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบดอกไม้และขอบมน</span></span>
+        </label>
       </fieldset>
-      <button class="button" type="submit">ปิด</button>
+      <footer>
+        <label class="motion-switch">
+          <input type="checkbox" id="appearance-motion" checked>
+          <span id="motion-label">แอนิเมชันพื้นหลังและปุ่ม</span>
+        </label>
+        <span id="appearance-status" role="status"></span>
+        <button class="button primary" type="submit">เสร็จ</button>
+      </footer>
     </form>
   </dialog>
 </body>
