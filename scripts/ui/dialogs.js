@@ -46,7 +46,10 @@ function closeDeleteConfirmation() {
 
 export function clearAccountConfirmations() {
   closeDeleteConfirmation();
-  for (const id of ["character-dialog","character-field-dialog","delete-character-record-dialog","edge-dialog","diagram-dialog"]) {
+  for (const id of [
+    "character-dialog", "character-field-dialog", "delete-character-record-dialog", "edge-dialog",
+    "diagram-dialog", "spelling-batch-dialog", "phrase-entry-dialog", "phrase-category-dialog",
+  ]) {
     const dialog = $("#" + id);
     if (dialog?.open) dialog.close();
   }

@@ -56,6 +56,7 @@
   <link rel="stylesheet" href="styles/timeline.css">
   <link rel="stylesheet" href="styles/character-info.css">
   <link rel="stylesheet" href="styles/diagram.css">
+  <link rel="stylesheet" href="styles/lexicon.css">
   <link rel="stylesheet" href="styles/appearance-palettes.css">
   <link rel="stylesheet" href="styles/advisor.css?v=4">
 </head>
@@ -375,43 +376,82 @@
             </div>
           </div>
         </section>
-        <section class="page" id="vocabulary">
-          <div class="page-heading">
-            <div><div class="eyebrow">SPELLING DICTIONARY</div><h1>คลังคำศัพท์</h1><p class="subtitle">บันทึกคำสะกดถูกต้องเพื่อให้ระบบช่วยตรวจคำใกล้เคียงในต้นฉบับ</p></div>
+        <section class="page lexicon" id="vocabulary" aria-labelledby="vocabulary-title">
+          <div class="lex-header">
+            <h1 id="vocabulary-title">คลังคำศัพท์</h1><span id="spelling-dictionary-count"></span>
+            <button class="lex-action" id="add-words"><i data-lex-icon="stack"></i>เพิ่มหลายคำ</button>
           </div>
-          <div class="card" style="margin-bottom:14px">
-            <h2 class="card-title">เพิ่มคำศัพท์ <span id="spelling-dictionary-count">0 คำ</span></h2>
-            <p class="spelling-dictionary-help">เพิ่มเฉพาะคำที่สะกดถูกต้อง จากนั้นไปที่หน้าเขียนตอนแล้วกด “ตรวจคำผิด” เพื่อค้นหาคำที่อาจพิมพ์ผิด ระบบจะแสดงคำแนะนำให้เลือกก่อนแก้ไข</p>
-            <form id="spelling-dictionary-form">
-              <div class="field"><label for="spelling-correct-word">คำที่สะกดถูกต้อง</label><input id="spelling-correct-word" maxlength="80" required placeholder="เช่น อนุญาต"></div>
-              <div class="dialog-actions">
-                <span id="spelling-dictionary-form-status" role="status" aria-live="polite"></span>
-                <div class="dialog-actions-right"><button type="button" class="button" id="cancel-spelling-edit" hidden>ยกเลิก</button><button type="submit" class="button primary" id="save-spelling-entry">เพิ่มคำศัพท์</button></div>
+          <div class="lex-workspace">
+            <aside class="lex-sidebar">
+              <div class="lex-art" aria-hidden="true"></div>
+              <form id="spelling-dictionary-form">
+                <label for="spelling-correct-word" id="spelling-action">เพิ่มคำศัพท์</label>
+                <input id="spelling-correct-word" autocomplete="off" maxlength="80" required placeholder="พิมพ์คำที่สะกดถูกต้อง">
+                <div class="lex-actions">
+                  <button type="button" id="cancel-spelling-edit" class="lex-action" hidden>ยกเลิก</button>
+                  <button type="submit" class="lex-action lex-primary" id="save-spelling-entry"><i data-lex-icon="plus"></i>เพิ่มคำศัพท์</button>
+                </div>
+                <span id="spelling-dictionary-form-status" role="status"></span>
+              </form>
+              <div class="lex-tip"><i data-lex-icon="check"></i><div><strong>ตรวจคำในต้นฉบับ</strong><p>บันทึกชื่อคน ชื่อเมือง หรือคำเฉพาะของเรื่องนี้ แล้วใช้ “ตรวจคำผิด” ในหน้าเขียนตอนเพื่อหาคำที่สะกดใกล้เคียงกัน</p></div></div>
+            </aside>
+            <div class="lex-main">
+              <div class="lex-tools">
+                <label class="lex-search"><i data-lex-icon="search"></i><input type="search" id="spelling-search" placeholder="ค้นหาคำศัพท์" aria-label="ค้นหาคำศัพท์" autocomplete="off"></label>
+                <select id="spelling-order" aria-label="เรียงคำศัพท์">
+                  <option value="alpha">ก – ฮ</option><option value="reverse">ฮ – ก</option><option value="newest">เพิ่มล่าสุด</option>
+                </select>
               </div>
-            </form>
-          </div>
-          <div class="card">
-            <h2 class="card-title">คำศัพท์ในคลัง <span>บันทึกแยกตามนิยาย</span></h2>
-            <div id="spelling-dictionary-list" class="spelling-dictionary-list"></div>
-          </div>
-        </section>
-        <section class="page" id="phrases">
-          <div class="page-heading">
-            <div><div class="eyebrow">WRITING PHRASEBOOK</div><h1>คลังสำนวน</h1><p class="subtitle">เก็บสำนวนและข้อความอ้างอิงสำหรับงานเขียน แยกเป็นหมวดตามต้องการ</p></div>
-            <div class="heading-actions"><button type="button" class="button" id="add-phrase-category">＋ เพิ่มหมวด</button><button type="button" class="button primary" id="add-phrase-entry" disabled>＋ เพิ่มสำนวน</button></div>
-          </div>
-          <div class="phrase-tools-row">
-            <div class="phrase-category-control" id="phrase-category-control">
-              <select id="phrase-category-select" aria-label="เลือกหมวดสำนวน" disabled><option value="">ยังไม่มีหมวดหมู่</option></select>
-              <details class="phrase-category-options" id="phrase-category-options" hidden>
-                <summary id="phrase-category-menu-trigger" aria-label="จัดการหมวดสำนวน" title="จัดการหมวดสำนวน"><span class="phrase-category-rename-icon" aria-hidden="true">✎</span></summary>
-                <div class="phrase-category-options-menu"><button type="button" id="rename-phrase-category">แก้ไขชื่อหมวด</button><button type="button" id="delete-phrase-category">ลบหมวด</button></div>
-              </details>
+              <div class="lex-letter-bar">
+                <button id="spelling-prev" aria-label="เลื่อนดูอักษรก่อนหน้า" hidden></button>
+                <div id="spelling-initials" role="group" aria-label="กรองตามอักษรแรก"></div>
+                <button id="spelling-next" aria-label="เลื่อนดูอักษรถัดไป" hidden></button>
+              </div>
+              <div class="lex-results" tabindex="0" aria-label="ผลการค้นหาคำศัพท์">
+                <div class="lex-section-title"><h2 id="spelling-results-title">คำศัพท์ทั้งหมด</h2><span id="spelling-results-count" role="status"></span></div>
+                <div class="lex-grid" id="spelling-dictionary-list"></div>
+                <button class="lex-more lex-action" id="spelling-more" hidden>แสดงคำศัพท์เพิ่ม</button>
+              </div>
             </div>
-            <label class="phrase-search-wrap" aria-label="ค้นหาสำนวนในทุกหมวด"><span aria-hidden="true">⌕</span><input type="search" id="phrase-search" placeholder="ค้นหาสำนวนในทุกหมวด" autocomplete="off"><span class="phrase-search-status" id="phrase-search-status" aria-live="polite" hidden></span></label>
           </div>
-          <div class="phrase-entry-list" id="phrase-entry-list"></div>
-          <button type="button" class="button primary quick-add-floating" id="add-phrase-entry-floating" disabled>＋ เพิ่มสำนวน</button>
+          <div class="lex-notice" role="status"></div>
+        </section>
+        <section class="page lexicon" id="phrases" aria-labelledby="phrases-title">
+          <div class="lex-header">
+            <h1 id="phrases-title">คลังสำนวน</h1><span id="phrase-total"></span>
+            <button class="lex-action" id="add-phrase-category"><i data-lex-icon="folderPlus"></i>เพิ่มหมวด</button>
+            <button class="lex-action lex-primary" id="add-phrase-entry" disabled><i data-lex-icon="plus"></i>เพิ่มสำนวน</button>
+          </div>
+          <div class="lex-workspace">
+            <aside class="lex-sidebar">
+              <div class="lex-art" aria-hidden="true"></div>
+              <h2>หมวดสำนวน <span id="phrase-category-count"></span></h2>
+              <div id="phrase-folders" role="group" aria-label="หมวดสำนวน"></div>
+              <select id="phrase-category-select" aria-label="เลือกหมวดสำนวน"></select>
+            </aside>
+            <div class="lex-main">
+              <div class="lex-tools">
+                <label class="lex-search"><i data-lex-icon="search"></i><input type="search" id="phrase-search" placeholder="ค้นหาสำนวน หมวด หรือแท็ก" aria-label="ค้นหาสำนวนในทุกหมวด" autocomplete="off"></label>
+                <div class="lex-views" role="group" aria-label="มุมมองสำนวน">
+                  <button data-view="grid" aria-pressed="true" title="แบบการ์ด" aria-label="แบบการ์ด"><i data-lex-icon="grid"></i></button>
+                  <button data-view="list" aria-pressed="false" title="แบบรายการ" aria-label="แบบรายการ"><i data-lex-icon="list"></i></button>
+                </div>
+              </div>
+              <div class="lex-section-title">
+                <h2 id="phrase-results-title">สำนวนทั้งหมด</h2><span id="phrase-search-status" role="status"></span>
+                <button class="lex-reset" id="clear-phrase-search" hidden>ล้างการค้นหา</button>
+                <div id="phrase-category-control" hidden>
+                  <button id="rename-phrase-category" title="เปลี่ยนชื่อหมวด" aria-label="เปลี่ยนชื่อหมวด"><i data-lex-icon="edit"></i></button>
+                  <button id="delete-phrase-category" class="lex-danger" title="ลบหมวด" aria-label="ลบหมวด"><i data-lex-icon="trash"></i></button>
+                </div>
+              </div>
+              <div class="lex-results" tabindex="0" aria-label="สำนวน">
+                <div class="lex-grid" id="phrase-entry-list" data-layout="grid"></div>
+                <button class="lex-more lex-action" id="phrase-more" hidden>แสดงสำนวนเพิ่ม</button>
+              </div>
+            </div>
+          </div>
+          <div class="lex-notice" role="status"></div>
         </section>
         <section class="page" id="assistant" aria-label="ปรึกษานิยาย">
           <div class="assistant-workspace">
@@ -618,6 +658,14 @@
       <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" id="cancel-delete-novel" type="button">ยกเลิก</button><button class="button delete-button" id="confirm-delete-novel" type="button" disabled>ลบนิยายถาวร</button></div></div>
     </div>
   </dialog>
+  <dialog id="spelling-batch-dialog" aria-labelledby="spelling-batch-title">
+    <form class="dialog-inner" id="spelling-batch-form">
+      <div class="dialog-heading"><h2 id="spelling-batch-title">เพิ่มหลายคำ</h2><button type="button" class="close-button" data-close-batch aria-label="ปิด">×</button></div>
+      <div class="field"><label for="spelling-batch">วางคำศัพท์บรรทัดละหนึ่งคำ ระบบจะข้ามคำซ้ำ</label><textarea id="spelling-batch" rows="7" required placeholder="กาลเวลา&#10;ดวงดาว&#10;อาณาจักร"></textarea></div>
+      <p id="spelling-batch-status" role="status"></p>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" data-close-batch type="button">ยกเลิก</button><button class="button primary" id="save-batch" type="submit">เพิ่มคำศัพท์</button></div></div>
+    </form>
+  </dialog>
   <dialog id="phrase-category-dialog" aria-labelledby="phrase-category-dialog-title">
     <form id="phrase-category-form" class="dialog-inner">
       <div class="dialog-heading"><h2 id="phrase-category-dialog-title">เพิ่มหมวดสำนวน</h2><button class="close-button" type="button" id="close-phrase-category-dialog" aria-label="ปิด">×</button></div>
@@ -628,9 +676,10 @@
   <dialog id="phrase-entry-dialog" aria-labelledby="phrase-entry-dialog-title">
     <form id="phrase-entry-form" class="dialog-inner">
       <div class="dialog-heading"><h2 id="phrase-entry-dialog-title">เพิ่มสำนวน</h2><button class="close-button" type="button" id="close-phrase-entry-dialog" aria-label="ปิด">×</button></div>
-      <div class="field"><label for="phrase-entry-text">ข้อความสำนวน</label><textarea id="phrase-entry-text" class="phrase-entry-text" rows="1" required maxlength="4000" placeholder="พิมพ์สำนวนหรือข้อความที่อยากเก็บไว้เป็นเรฟ"></textarea></div>
+      <div class="field"><label for="phrase-destination">หมวดสำนวน</label><select id="phrase-destination" required></select></div>
+      <div class="field"><label for="phrase-entry-text">ข้อความสำนวน</label><textarea id="phrase-entry-text" rows="5" required maxlength="4000" placeholder="พิมพ์สำนวนหรือข้อความที่อยากเก็บไว้"></textarea></div>
       <div class="field"><label for="phrase-entry-tags">แท็ก</label><input id="phrase-entry-tags" type="text" maxlength="300" placeholder="คั่นแต่ละแท็กด้วย , เช่น ฝน, บรรยากาศ, เศร้า"></div>
-      <div class="dialog-actions"><div class="dialog-actions-right"><button class="button" type="button" id="cancel-phrase-entry-dialog">ยกเลิก</button><button class="button primary" type="submit">บันทึกสำนวน</button></div></div>
+      <div class="dialog-actions"><button class="button delete-button" type="button" id="delete-phrase-entry" hidden>ลบสำนวน</button><div class="dialog-actions-right"><button class="button" type="button" id="cancel-phrase-entry-dialog">ยกเลิก</button><button class="button primary" type="submit">บันทึกสำนวน</button></div></div>
     </form>
   </dialog>
   <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">

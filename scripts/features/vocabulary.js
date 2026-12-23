@@ -1,7 +1,9 @@
 import { data } from "../app/session.js";
 import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
-import { $, escapeHTML } from "../ui/dom.js";
+import { $, arrowIcon, escapeHTML } from "../ui/dom.js";
+import { collectWords, searchKey, wordInitial } from "./lexicon-utils.js";
+import { copyEntry, lexIcon, notifyLibrary, pagedList } from "../ui/lexicon.js";
 
 const save = sectionSaver("vocabulary");
 
@@ -10,32 +12,106 @@ let spellingDictionaryIndexNovelId = null;
 let spellingWordSegmenter = null;
 let spellingGraphemeSegmenter = null;
 
+const initials = $("#spelling-initials");
+const previous = $("#spelling-prev"), next = $("#spelling-next");
+previous.innerHTML = arrowIcon("left");
+next.innerHTML = arrowIcon("right");
+function updateArrows() {
+  const overflow = initials.scrollWidth > initials.parentElement.clientWidth + 1;
+  previous.hidden = next.hidden = !overflow;
+  previous.disabled = initials.scrollLeft < 1;
+  next.disabled = initials.scrollLeft + initials.clientWidth >= initials.scrollWidth - 1;
+}
+
+function stepLetters(direction) {
+  initials.scrollBy({
+    left: direction * Math.max(40, initials.clientWidth - 48),
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
+}
+previous.onclick = () => stepLetters(-1);
+next.onclick = () => stepLetters(1);
+initials.addEventListener("scroll", updateArrows, { passive: true });
+new ResizeObserver(updateArrows).observe(initials);
+
+const wordForm = $("#spelling-dictionary-form");
+const dictionary = pagedList($("#spelling-dictionary-list"), $("#spelling-more"), ({ entry, initial }) => {
+  const id = escapeHTML(entry.id), word = escapeHTML(entry.correct);
+  return `<article class="lex-word">
+    <span class="lex-letter" aria-hidden="true">${initial}</span>
+    <strong>${word}</strong>
+    <button data-copy title="คัดลอก" aria-label="คัดลอก ${word}">${lexIcon("copy")}</button>
+    <button data-edit-spelling-entry="${id}" title="แก้ไข" aria-label="แก้ไข ${word}">${lexIcon("edit")}</button>
+    <button data-delete-spelling-entry="${id}" class="lex-danger" title="ลบ" aria-label="ลบ ${word}">${lexIcon("trash")}</button>
+  </article>`;
+});
+const collator = new Intl.Collator("th", { numeric: true, sensitivity: "variant" });
+let words = [], letter = "";
+
+function sortWords() {
+  const order = $("#spelling-order").value;
+  words.sort((a, b) => order === "newest" ? b.index - a.index :
+    collator.compare(a.entry.correct, b.entry.correct) * (order === "reverse" ? -1 : 1));
+  filterWords();
+}
+
+function filterWords() {
+  const query = searchKey($("#spelling-search").value);
+  const matches = words.filter(item => (!letter || item.initial === letter) && item.key.includes(query));
+  $("#spelling-results-title").textContent = query ? "ผลการค้นหา" : letter ? "อักษร " + letter : "คำศัพท์ทั้งหมด";
+  $("#spelling-results-count").textContent = matches.length + " คำ";
+  dictionary.show(matches, words.length
+    ? `<div class="lex-empty">${lexIcon("search")}<strong>ไม่พบคำศัพท์</strong><button class="lex-action" data-clear>ล้างตัวกรอง</button></div>`
+    : `<div class="lex-empty">${lexIcon("check")}<strong>ยังไม่มีคำศัพท์</strong><span>เริ่มจากชื่อที่มักสะกดผิดในเรื่องนี้</span><button class="lex-action" data-first>เพิ่มคำแรก</button></div>`);
+}
+
+function showWords() {
+  const entries = data.spellingDictionary.entries;
+  words = entries.map((entry, index) => ({ entry, index, initial: wordInitial(entry.correct), key: searchKey(entry.correct) }));
+  $("#spelling-dictionary-count").textContent = entries.length + " คำ";
+  const letters = [...new Set(words.map(item => item.initial))].sort(collator.compare);
+  if (!letters.includes(letter)) letter = "";
+  initials.parentElement.hidden = !letters.length;
+  initials.innerHTML = ["", ...letters].map(value =>
+    `<button data-initial="${value}" aria-pressed="${letter === value}">${value || "ทั้งหมด"}</button>`
+  ).join("");
+  sortWords();
+  updateArrows();
+}
+
 export function renderSpellingDictionary() {
   if (!data) return;
   resetSpellingDictionaryForm();
-  const entries = data.spellingDictionary.entries;
-  $("#spelling-dictionary-count").textContent = `${entries.length} คำ`;
-  $("#spelling-dictionary-list").innerHTML = entries.length
-    ? entries
-        .map(
-          entry => `
-        <article class="spelling-dictionary-entry">
-          <div class="spelling-dictionary-entry-copy"><div class="spelling-dictionary-correct">${escapeHTML(entry.correct)}</div></div>
-          <div class="spelling-dictionary-actions"><button type="button" class="button" data-edit-spelling-entry="${escapeHTML(entry.id)}">แก้ไข</button><button type="button" class="button delete-button" data-delete-spelling-entry="${escapeHTML(entry.id)}">ลบ</button></div>
-        </article>`
-        )
-        .join("")
-    : `<div class="spelling-dictionary-empty">ยังไม่มีคำศัพท์ เพิ่มคำสะกดถูกต้องเพื่อเริ่มตรวจในต้นฉบับ</div>`;
+  letter = "";
+  $("#spelling-search").value = "";
+  showWords();
+}
+
+export function leaveDictionary() {
+  words = [];
+  dictionary.clear();
+  resetSpellingDictionaryForm();
+  batchDialog.close();
 }
 
 function resetSpellingDictionaryForm() {
-  const form = $("#spelling-dictionary-form");
-  form.reset();
-  delete form.dataset.entryId;
+  wordForm.reset();
+  delete wordForm.dataset.entryId;
   $("#spelling-dictionary-form-status").textContent = "";
   $("#cancel-spelling-edit").hidden = true;
-  $("#save-spelling-entry").textContent = "เพิ่มคำศัพท์";
+  $("#spelling-action").textContent = "เพิ่มคำศัพท์";
+  $("#save-spelling-entry").innerHTML = lexIcon("plus") + "เพิ่มคำศัพท์";
 }
+
+initials.addEventListener("click", event => {
+  const choice = event.target.closest("[data-initial]");
+  if (!choice) return;
+  letter = choice.dataset.initial;
+  for (const button of choice.parentElement.children) button.setAttribute("aria-pressed", String(button === choice));
+  filterWords();
+});
+$("#spelling-order").addEventListener("change", sortWords);
+$("#spelling-search").addEventListener("input", filterWords);
 
 export function getSpellingSegmenters() {
   if (typeof Intl === "undefined" || typeof Intl.Segmenter !== "function") return null;
@@ -164,69 +240,111 @@ export function findChapterSpellingTokenMatch(tokenBuffer, segmenters, index) {
   return { best, consumedSegments: best ? bestConsumedSegments : 1 };
 }
 
-$("#spelling-dictionary-form").addEventListener("submit", event => {
+function storeWords() {
+  spellingDictionaryIndex = spellingDictionaryIndexNovelId = null;
+  save();
+  showWords();
+}
+
+function addWords(values) {
+  for (const correct of values) data.spellingDictionary.entries.push({ id: "spelling-" + crypto.randomUUID(), correct });
+}
+
+function resetFilter() {
+  letter = "";
+  $("#spelling-search").value = "";
+  initials.scrollLeft = 0;
+}
+
+wordForm.addEventListener("submit", event => {
   event.preventDefault();
   if (!data) return;
-  const form = event.currentTarget;
-  const correct = $("#spelling-correct-word").value.trim();
+  const correct = $("#spelling-correct-word").value.trim().normalize("NFC");
   const status = $("#spelling-dictionary-form-status");
-  if (!correct) {
-    status.textContent = "กรอกคำที่สะกดถูกต้อง";
+  if (!correct || correct.length > 80) {
+    status.textContent = "กรอกคำที่สะกดถูกต้องไม่เกิน 80 ตัวอักษร";
     return;
   }
-  const editingId = form.dataset.entryId || "";
-  const normalized = correct.normalize("NFC").toLocaleLowerCase("th");
-  const duplicate = data.spellingDictionary.entries.find(
-    entry => entry.id !== editingId && entry.correct.normalize("NFC").toLocaleLowerCase("th") === normalized
-  );
-  if (duplicate) {
+  const editingId = wordForm.dataset.entryId;
+  const normalized = searchKey(correct);
+  if (words.some(({ entry, key }) => entry.id !== editingId && key === normalized)) {
     status.textContent = "คำนี้อยู่ในคลังแล้ว";
     return;
   }
   const existing = data.spellingDictionary.entries.find(entry => entry.id === editingId);
-  if (existing) {
-    existing.correct = correct;
-  } else {
-    data.spellingDictionary.entries.push({
-      id: `spelling-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      correct,
-    });
-  }
-  spellingDictionaryIndex = null;
-  spellingDictionaryIndexNovelId = null;
-  save();
-  renderSpellingDictionary();
+  if (existing) existing.correct = correct;
+  else addWords([correct]);
+  resetSpellingDictionaryForm();
+  resetFilter();
+  storeWords();
+  notifyLibrary("#vocabulary", existing ? "แก้ไขคำศัพท์แล้ว" : "เพิ่มคำศัพท์แล้ว");
+  if (!existing) $("#spelling-correct-word").focus();
 });
 
 $("#cancel-spelling-edit").addEventListener("click", resetSpellingDictionaryForm);
-
 $("#spelling-dictionary-list").addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-spelling-entry]");
-  if (edit) {
-    const entry = data?.spellingDictionary.entries.find(item => item.id === edit.dataset.editSpellingEntry);
-    if (!entry) return;
-    const form = $("#spelling-dictionary-form");
-    form.dataset.entryId = entry.id;
+  const button = event.target.closest("button");
+  if (!button || !data) return;
+  if (button.hasAttribute("data-copy")) return copyEntry(button, button.parentElement.querySelector("strong"), "#vocabulary");
+  if (button.hasAttribute("data-first")) return $("#spelling-correct-word").focus();
+  if (button.hasAttribute("data-clear")) {
+    resetFilter();
+    showWords();
+    return;
+  }
+  const { editSpellingEntry, deleteSpellingEntry } = button.dataset;
+  const entry = data.spellingDictionary.entries.find(item => item.id === (editSpellingEntry || deleteSpellingEntry));
+  if (!entry) return;
+  if (editSpellingEntry) {
+    wordForm.dataset.entryId = entry.id;
     $("#spelling-correct-word").value = entry.correct;
     $("#spelling-dictionary-form-status").textContent = "";
     $("#cancel-spelling-edit").hidden = false;
-    $("#save-spelling-entry").textContent = "บันทึกการแก้ไข";
+    $("#spelling-action").textContent = "แก้ไขคำศัพท์";
+    $("#save-spelling-entry").textContent = "บันทึก";
     $("#spelling-correct-word").focus();
+    $("#spelling-correct-word").select();
     return;
   }
-  const remove = event.target.closest("[data-delete-spelling-entry]");
-  const entry = data?.spellingDictionary.entries.find(item => item.id === remove?.dataset.deleteSpellingEntry);
-  if (!entry) return;
   requestDeleteConfirmation(
     `ลบ “${entry.correct}” ออกจากคลังคำศัพท์หรือไม่?`,
     () => {
-      data.spellingDictionary.entries = data.spellingDictionary.entries.filter(item => item.id !== entry.id);
-      spellingDictionaryIndex = null;
-      spellingDictionaryIndexNovelId = null;
-      save();
-      renderSpellingDictionary();
+      if (!data?.spellingDictionary.entries.includes(entry)) return;
+      data.spellingDictionary.entries = data.spellingDictionary.entries.filter(item => item !== entry);
+      if (wordForm.dataset.entryId === entry.id) resetSpellingDictionaryForm();
+      storeWords();
     },
     "ลบคำศัพท์?",
     "ลบคำศัพท์"
   );
+});
+
+const batchDialog = $("#spelling-batch-dialog");
+function previewBatch() {
+  const batch = collectWords($("#spelling-batch").value, data.spellingDictionary.entries);
+  const parts = [`เพิ่มได้ ${batch.words.length} คำ`];
+  if (batch.repeated) parts.push(`ข้ามคำซ้ำ ${batch.repeated} คำ`);
+  if (batch.tooLong) parts.push(`ข้ามคำยาวเกิน 80 ตัวอักษร ${batch.tooLong} คำ`);
+  $("#spelling-batch-status").textContent = parts.join(" · ");
+  $("#save-batch").disabled = !batch.words.length;
+  return batch.words;
+}
+$("#add-words").addEventListener("click", () => {
+  $("#spelling-batch-form").reset();
+  previewBatch();
+  batchDialog.showModal();
+  $("#spelling-batch").focus();
+});
+batchDialog.querySelectorAll("[data-close-batch]").forEach(button => button.onclick = () => batchDialog.close());
+$("#spelling-batch").addEventListener("input", previewBatch);
+$("#spelling-batch-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!data) return;
+  const incoming = previewBatch();
+  if (!incoming.length) return;
+  addWords(incoming);
+  resetFilter();
+  storeWords();
+  batchDialog.close();
+  notifyLibrary("#vocabulary", `เพิ่ม ${incoming.length} คำแล้ว`);
 });

@@ -11,7 +11,7 @@ import { renderLibrary } from "./features/library.js";
 import { openCartographer, syncMapSession } from "./features/maps.js";
 import { syncFields } from "./features/overview.js";
 import { cancelPhraseRenderQueue, renderPhraseLibrary } from "./features/phrases.js";
-import { renderSpellingDictionary } from "./features/vocabulary.js";
+import { leaveDictionary, renderSpellingDictionary } from "./features/vocabulary.js";
 import { renderWorldbuilding } from "./features/worldbuilding.js";
 import { reportCloudError } from "./ui/auth.js";
 import { $ } from "./ui/dom.js";
@@ -49,7 +49,7 @@ initRouter({
   treatment: story,
   timeline: story,
   chapters: chapterView,
-  vocabulary: { render: renderSpellingDictionary },
+  vocabulary: { render: renderSpellingDictionary, leave: leaveDictionary },
   phrases: { render: renderPhraseLibrary, leave: cancelPhraseRenderQueue },
   assistant: { render: openAdvisorPage }
 }, page => {

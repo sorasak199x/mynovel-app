@@ -2,6 +2,7 @@ document.addEventListener("keydown", event => {
   const textarea = event.target;
   if (
     !(textarea instanceof HTMLTextAreaElement) ||
+    textarea.closest(".lexicon,#spelling-batch-dialog,#phrase-entry-dialog") ||
     textarea.dataset.characterField ||
     textarea.dataset.treatmentEpisodeKey === "title" ||
     textarea.dataset.eventKey === "title" ||
