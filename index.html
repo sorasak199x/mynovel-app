@@ -725,43 +725,91 @@
       <header>
         <div>
           <h2 id="appearance-title">ธีมพื้นที่เขียน</h2>
-          <p id="appearance-hint">เลือกธีมเพื่อเปลี่ยนบรรยากาศทั้งเว็บไซต์ได้ทันที</p>
+          <p id="appearance-hint">เลือกธีมแล้วปรับแอนิเมชันบนพื้นหลังหน้าทำงานของธีมนั้น</p>
         </div>
         <button type="submit" class="close-button" aria-label="ปิดการตั้งค่าธีม">×</button>
       </header>
-      <fieldset aria-describedby="appearance-hint">
-        <legend>เลือกธีมของเว็บไซต์</legend>
-        <label class="theme-option" data-skin="original">
-          <input type="radio" name="appearance-theme" value="original">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>ฝนในป่าสน</strong><span>สายฝนและวงน้ำใต้เงาสน</span></span>
-        </label>
-        <label class="theme-option" data-skin="midnight">
-          <input type="radio" name="appearance-theme" value="midnight">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>ดาวตกและแสงดาวระยิบระยับ</span></span>
-        </label>
-        <label class="theme-option" data-skin="amber">
-          <input type="radio" name="appearance-theme" value="amber">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>ลมทะเล</strong><span>นกนางนวลและคลื่นริมฝั่ง</span></span>
-        </label>
-        <label class="theme-option" data-skin="paper">
-          <input type="radio" name="appearance-theme" value="paper">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>หิมะตก</strong><span>หมู่บ้านกลางหิมะโปรย</span></span>
-        </label>
-        <label class="theme-option" data-skin="ink">
-          <input type="radio" name="appearance-theme" value="ink">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>คืนหิ่งห้อย</strong><span>หิ่งห้อยริมบึงใต้แสงจันทร์</span></span>
-        </label>
-        <label class="theme-option" data-skin="sakura">
-          <input type="radio" name="appearance-theme" value="sakura">
-          <span class="theme-scenery" aria-hidden="true"></span>
-          <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบซากุระพลิ้วตามลม</span></span>
-        </label>
-      </fieldset>
+      <div class="appearance-body">
+        <fieldset aria-describedby="appearance-hint">
+          <legend>เลือกธีมของเว็บไซต์</legend>
+          <label class="theme-option" data-skin="original">
+            <input type="radio" name="appearance-theme" value="original">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>ฝนในป่าสน</strong><span>สายฝนและวงน้ำใต้เงาสน</span></span>
+          </label>
+          <label class="theme-option" data-skin="midnight">
+            <input type="radio" name="appearance-theme" value="midnight">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>ดาวตกและแสงดาวระยิบระยับ</span></span>
+          </label>
+          <label class="theme-option" data-skin="amber">
+            <input type="radio" name="appearance-theme" value="amber">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>ลมทะเล</strong><span>นกนางนวลและคลื่นริมฝั่ง</span></span>
+          </label>
+          <label class="theme-option" data-skin="paper">
+            <input type="radio" name="appearance-theme" value="paper">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>หิมะตก</strong><span>หมู่บ้านกลางหิมะโปรย</span></span>
+          </label>
+          <label class="theme-option" data-skin="ink">
+            <input type="radio" name="appearance-theme" value="ink">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>คืนหิ่งห้อย</strong><span>หิ่งห้อยริมบึงใต้แสงจันทร์</span></span>
+          </label>
+          <label class="theme-option" data-skin="sakura">
+            <input type="radio" name="appearance-theme" value="sakura">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบซากุระพลิ้วตามลม</span></span>
+          </label>
+        </fieldset>
+        <section class="motion-panel" aria-labelledby="motion-heading">
+          <div class="motion-heading">
+            <h3 id="motion-heading">พื้นหลัง · <span id="motion-theme"></span></h3>
+            <button type="button" id="motion-reset" aria-label="คืนค่าแอนิเมชันของธีมนี้" title="คืนค่าเฉพาะธีมนี้">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5V11H9M3 11A9 9 0 1 1 5 18"/></svg>คืนค่า
+            </button>
+          </div>
+          <button type="button" id="motion-preview">
+            <span class="motion-view">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              ดูบนหน้าทำงาน
+            </span>
+            <span class="motion-return">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 3 12 10 19M3 12H21"/></svg>
+              กลับไปเลือกธีม
+            </span>
+          </button>
+          <div class="motion-sliders">
+            <label for="motion-size">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4H10M14 20H20V14M4 4L10 10M20 20L14 14"/></svg>
+              <span>ขนาด</span>
+              <input type="range" id="motion-size" data-motion-setting="size">
+              <output for="motion-size" aria-hidden="true"></output>
+            </label>
+            <label for="motion-speed">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18A9 9 0 1 1 20 18H4ZM12 14L17 8M10.5 14A1.5 1.5 0 1 0 13.5 14A1.5 1.5 0 1 0 10.5 14"/></svg>
+              <span>ความเร็ว</span>
+              <input type="range" id="motion-speed" data-motion-setting="speed">
+              <output for="motion-speed" aria-hidden="true"></output>
+            </label>
+            <label for="motion-frequency">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V14M7.5 7V17M12 3V21M16.5 8V16M21 10V14"/></svg>
+              <span>ความถี่</span>
+              <input type="range" id="motion-frequency" data-motion-setting="frequency">
+              <output for="motion-frequency" aria-hidden="true"></output>
+            </label>
+            <label for="motion-randomness">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H5C11 6 13 18 19 18H21M3 18H5C7 18 8 17 10 15M14 9C16 6 17 6 21 6M18 3L21 6 18 9M18 15L21 18 18 21"/></svg>
+              <span>การสุ่ม</span>
+              <input type="range" id="motion-randomness" data-motion-setting="randomness" aria-describedby="motion-help">
+              <output for="motion-randomness" aria-hidden="true"></output>
+            </label>
+          </div>
+          <p id="motion-help">เพิ่มการสุ่มเพื่อให้ตำแหน่งและจังหวะหลากหลายขึ้น</p>
+          <p id="motion-error" role="status" hidden>บันทึกค่าในอุปกรณ์นี้ไม่ได้</p>
+        </section>
+      </div>
       <footer>
         <label class="motion-switch">
           <input type="checkbox" id="appearance-motion" checked>

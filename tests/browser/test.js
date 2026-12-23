@@ -362,8 +362,36 @@ async function run() {
   click('.theme-option input[value="original"]');
   if (motion) {
     await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
+    const snow = ".theme-sky .fx-snow";
+    click('.theme-option input[value="paper"]');
+    await until("workspace snow", () => $(snow));
+    const flakes = count(snow);
+    const width = () => parseFloat(w.getComputedStyle($(snow)).width);
+    const normalWidth = width();
+    click("#motion-preview");
+    check($("#appearance-dialog").classList.contains("preview-workspace"), "show real workspace");
+    input("#motion-size", 150);
+    input("#motion-speed", 75);
+    input("#motion-frequency", 200);
+    input("#motion-randomness", 60);
+    await until("workspace frequency", () => count(snow) === flakes * 2);
+    check(width() === normalWidth * 1.5, "workspace size");
+    check($(snow).getAnimations()[0].playbackRate === .75, "workspace speed after frequency change");
+    click("#motion-preview");
+    click('.theme-option input[value="original"]');
+    await until("independent rain size", () => $("#motion-size").value === "100");
+    input("#motion-size", 120);
+    click('.theme-option input[value="paper"]');
+    await until("restore snow settings", () => $("#motion-size").value === "150");
+    check($("#motion-randomness").value === "60", "restore randomness");
+    click("#motion-reset");
+    await until("reset snow", () => count(snow) === flakes && $("#motion-speed").value === "100");
+    click('.theme-option input[value="original"]');
+    await until("preserve other settings", () => $("#motion-size").value === "120");
+    click("#motion-reset");
     click("#appearance-motion");
     check(!count(".theme-fx i") && !count(".theme-burst"), "stop theme effects");
+    check($("#motion-size").disabled, "disable background controls when motion is off");
     click("#appearance-motion");
     await until("resume theme effects", () => count(".theme-scenery .theme-fx i") > 0);
   }
