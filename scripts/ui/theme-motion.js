@@ -40,20 +40,24 @@ for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-s
 // Keep particle counts bounded even on large screens. Cards and the sidebar use smaller sets.
 const profiles = {
   original: [
-    { kind: "rain", count: 34, duration: 1.3, spread: .8 },
+    { kind: "rain", count: 34, duration: .62, spread: .72, falling: true },
     { kind: "ripple", count: 8, duration: 2.5, spread: 1.3, sceneOnly: true },
   ],
   midnight: [
-    { kind: "meteor", count: 3, duration: 5.4, spread: 0 },
+    { kind: "meteor", count: 3, duration: 5.1, spread: 1.6 },
     { kind: "star", count: 17, duration: 2.6, spread: 2 },
   ],
   amber: [
-    { kind: "gull", count: 4, duration: 12, spread: 0 },
+    { kind: "gull", count: 4, duration: 10, spread: 5.2 },
     { kind: "wave", count: 18, duration: 2.8, spread: 2 },
   ],
-  paper: [{ kind: "snow", count: 36, duration: 4.3, spread: 3 }],
-  ink: [{ kind: "firefly", count: 18, duration: 4.2, spread: 3.4 }],
-  sakura: [{ kind: "petal", count: 22, duration: 4.6, spread: 3 }],
+  paper: [{ kind: "snow", count: 36, duration: 5.2, spread: 4.7, falling: true, sway: 1 }],
+  ink: [{ kind: "firefly", count: 18, duration: 5.1, spread: 4.3 }],
+  sakura: [{ kind: "petal", count: 22, duration: 5.5, spread: 4.4, falling: true, sway: 2.15 }],
+  bamboo: [
+    { kind: "leaf", count: 12, duration: 5.9, spread: 4.8, falling: true, sway: 2.7 },
+    { kind: "dust", count: 14, duration: 5.3, spread: 5.7 },
+  ],
 };
 
 const settings = createMotionSettings(Object.keys(profiles), updateScene);
@@ -72,9 +76,13 @@ function placeParticle(kind, i, count, sky, variation) {
     case "meteor":
       return [45 + vary([31, 6, 53][i % 3], 54), 2 + vary([6, 0, 14][i % 3], 18), vary(.08 + i / count, 1)];
     case "star":
-      return [x, sky ? y : 5 + y * .41, phase];
+      return [x, sky ? y : 4 + y * .36, phase];
+    case "leaf":
+      return [x - 8, 0, phase];
+    case "dust":
+      return [sky ? x : 23 + x * .56, 15 + y * .95, phase];
     case "gull":
-      return [0, 12 + vary((i * 13) % 23, 23), vary(.29 + i / count, 1)];
+      return [0, 13 + vary((i * 13) % 17, 17), vary(.29 + i / count, 1)];
     case "wave":
       return sky ? [x, y, phase] : [6 + x * .42, 52 + y * .42, phase];
     case "ripple":
@@ -83,6 +91,44 @@ function placeParticle(kind, i, count, sky, variation) {
       return [x, sky ? y : 35 + y * .69, phase];
     default:
       return [x, 0, phase];
+  }
+}
+
+// Distance determines apparent size, fall speed and brightness. Phase offsets keep
+// the pattern varied even at 0% randomness, where it must be repeatable.
+function styleParticle(particle, profile, i, phase, isSky, miniature) {
+  const { kind, duration, spread } = profile;
+  const depth = (i * 13 % 7) / 6;
+  const offset = (i * .418) % 1;
+  const distance = profile.falling ? .76 * (1 - depth) + .24 * offset : offset;
+  const seconds = (duration + distance * spread) * (isSky ? 1.35 : 1);
+  const style = particle.style;
+  style.setProperty("--base-size", (4 + depth * 6) * (miniature ? .68 : 1) + "px");
+  style.setProperty("--light", (.39 + depth * .59).toFixed(2));
+  style.animationDuration = seconds + "s";
+  style.animationDelay = -seconds * phase + "s";
+
+  if (kind === "meteor") {
+    style.setProperty("--angle", -(12 + (i * 11 + 6) % 19) + "deg");
+    style.setProperty("--tail", (13 + (i * 7 + 3) % 10) + "cqw");
+  } else if (kind === "rain") {
+    style.setProperty("--slant", (7 + offset * 5) + "deg");
+  } else if (kind === "gull") {
+    style.setProperty("--wing-cycle", (3.3 + offset * 2.8) + "s");
+    style.setProperty("--wing-delay", -(2.1 + phase * 3.5) + "s");
+    style.setProperty("--lift", (i % 2 ? 1 : -1) * (2 + depth * 4) + "cqh");
+  } else if (kind === "firefly") {
+    style.setProperty("--drift", (i % 2 ? -1 : 1) * (6 + offset * 9) + "cqmin");
+    style.setProperty("--rise", (8 + depth * 17) + "cqh");
+  } else if (profile.sway) {
+    // The side-to-side period is independent of the fall. It continues across
+    // passes so that two consecutive leaves do not trace the same path.
+    const sweep = (i % 2 ? 1 : -1) * (2 + offset * 5) * profile.sway;
+    style.setProperty("--sweep", sweep.toFixed(2) + "cqmin");
+    style.setProperty("--spin", (i % 3 ? 1 : -1) * (55 + offset * 150) + "deg");
+    style.setProperty("--tilt", (i * 47 % 110 - 54) + "deg");
+    style.animationDuration += ", " + (2.8 + depth * 2.1 + offset * 1.5) + "s";
+    style.animationDelay += ", " + (-i * .913 - phase * 4) + "s";
   }
 }
 
@@ -116,7 +162,8 @@ function populate(layer, rebuild = false) {
   const { size, speed, frequency, randomness } = settings.get(theme);
   layer.style.setProperty("--motion-size", size / 100);
   const fragment = document.createDocumentFragment();
-  for (const { kind, count, duration, spread, sceneOnly } of profiles[theme]) {
+  for (const profile of profiles[theme]) {
+    const { kind, count, sceneOnly } = profile;
     if (isSky && sceneOnly) continue;
     const baseline = miniature ? Math.ceil(count * .59) : count;
     const total = Math.max(1, Math.round(baseline * frequency / 100));
@@ -124,22 +171,18 @@ function populate(layer, rebuild = false) {
       const particle = document.createElement("i");
       particle.className = "fx-" + kind;
       const [x, y, phase] = placeParticle(kind, i, total, isSky, randomness / 100);
-      const seconds = (duration + ((i * .418) % 1) * spread) * (isSky ? 1.35 : 1);
+      styleParticle(particle, profile, i, phase, isSky, miniature);
       particle.style.left = x + "%";
       particle.style.top = y + "%";
       if (randomness && kind !== "star") {
         // Shift the next pass only at its invisible boundary. Ignore the gull's wing animation.
         particle.onanimationiteration = event => {
-          if (event.pseudoElement) return;
+          if (event.pseudoElement || event.animationName === "wind-sway") return;
           const [nextX, nextY] = placeParticle(kind, i, total, isSky, randomness / 100);
           particle.style.left = nextX + "%";
           particle.style.top = nextY + "%";
         };
       }
-      particle.style.setProperty("--drift", (i % 2 ? -1 : 1) * (5 + (i * 11 % 14)) + "cqw");
-      particle.style.setProperty("--base-size", ((4 + i * 13 % 7) * (miniature ? .68 : 1)) + "px");
-      particle.style.animationDuration = seconds + "s";
-      particle.style.animationDelay = -(seconds * phase) + "s";
       fragment.append(particle);
     }
   }

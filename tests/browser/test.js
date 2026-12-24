@@ -344,27 +344,41 @@ async function run() {
   check($("#appearance-dialog").open, "appearance dialog");
   const themeEffects = {
     original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
-    paper: ["soft-snow"], ink: ["firefly"], sakura: ["blossom"],
+    paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: ["blossom", "wind-sway"],
+    bamboo: ["bamboo-leaf", "wind-sway", "sun-dust"],
   };
   const motion = !w.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const [name, animations] of Object.entries(themeEffects)) {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
     check(w.getComputedStyle($(".writing-scene"), "::before").backgroundImage.includes(name + ".svg"), "themed scene");
-    const light = ["amber", "paper", "sakura"].includes(name);
+    const light = ["amber", "paper", "sakura", "bamboo"].includes(name);
     check(w.getComputedStyle(w.document.documentElement).colorScheme === (light ? "light" : "dark"), name + " controls");
     if (motion) {
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
-      const running = new Set(Array.from(w.document.querySelectorAll(".theme-sky i"), el => w.getComputedStyle(el).animationName));
+      const running = new Set($(".theme-sky").getAnimations({ subtree: true }).map(animation => animation.animationName));
       for (const animation of animations) check(running.has(animation), name + " plays " + animation);
     }
   }
   click('.theme-option input[value="original"]');
   if (motion) {
     await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
+    click('.theme-option input[value="bamboo"]');
+    await until("workspace bamboo", () => $(".theme-sky .fx-leaf"));
+    const leaf = $(".theme-sky .fx-leaf");
+    check(leaf.style.animationDuration.split(",").length === 2, "independent fall and sway");
+    check(leaf.style.animationDelay !== leaf.nextElementSibling.style.animationDelay, "stagger leaf motion");
+    input("#motion-speed", 65);
+    check(leaf.getAnimations().every(animation => animation.playbackRate === .65), "scale both leaf animations");
     const snow = ".theme-sky .fx-snow";
     click('.theme-option input[value="paper"]');
     await until("workspace snow", () => $(snow));
+    check($("#motion-speed").value === "100", "snow speed independent of bamboo");
+    click('.theme-option input[value="bamboo"]');
+    await until("restore bamboo speed", () => $("#motion-speed").value === "65");
+    click("#motion-reset");
+    click('.theme-option input[value="paper"]');
+    await until("return to snow", () => $(snow));
     const flakes = count(snow);
     const width = () => parseFloat(w.getComputedStyle($(snow)).width);
     const normalWidth = width();

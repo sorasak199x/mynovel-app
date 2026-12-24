@@ -35,6 +35,9 @@
 :root[data-theme="amber"] #treatment {
   --sky:#8cbfbe; --mist:#eaf2dc; --ridge:#77a69a; --pine:#456e68; --forest:#294e53; --note:#406b61;
 }
+:root[data-theme="bamboo"] #treatment {
+  --sky:#95b294; --mist:#f4f0ce; --ridge:#82a57c; --pine:#4e7956; --forest:#264c3e; --note:#42623c;
+}
 :root[data-theme="sakura"] #treatment {
   --sky:#ebced7; --mist:#f9eaeb; --ridge:#c496a7; --pine:#a16f83; --forest:#794d62; --note:#8e4d63;
 }

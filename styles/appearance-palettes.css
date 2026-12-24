@@ -72,6 +72,19 @@
     radial-gradient(ellipse at 99% 70%,#e8cfde42,transparent 60%);
   --rule:solid; --book-shadow:0 5px 18px #9c667911;
 }
+:root[data-theme="bamboo"], [data-skin="bamboo"] {
+  color-scheme:light;
+  --bg:#e9ecdf; --sidebar:#dfe6d5; --panel:#f7f7ee; --panel-soft:#e1e9d9;
+  --line:#bdcbb3; --text:#283e35; --muted:#536652; --accent:#316248; --accent-ink:#f9f9ee;
+  --blue:#396278; --peach:#81572d; --lavender:#64597b;
+  --scene:url("../assets/themes/bamboo.svg"); --title-weight:610;
+  --radius:6px 19px 6px 19px; --control:9px; --seal:50% 50% 50% 12%;
+  --display:Georgia,"Fable Noto Thai","Leelawadee UI",serif;
+  --surface:linear-gradient(123deg,#fff9d92e,transparent 44%,#6b99620b);
+  --backdrop:radial-gradient(ellipse at 68% 0%,#fff7d790,transparent 52%),
+    linear-gradient(119deg,#94ae770c,transparent 36%,#78975b0d);
+  --rule:solid; --book-shadow:0 4px 16px #445a390e;
+}
 :root[data-theme] {
   --appearance-text: var(--text);
   --appearance-muted: var(--muted);

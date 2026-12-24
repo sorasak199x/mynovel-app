@@ -10,6 +10,7 @@
 :root[data-theme="amber"] #timeline { --horizon:#c5ded9; --brass:#376359; }
 :root[data-theme="paper"] #timeline { --horizon:#d5e4f4; --brass:#426382; }
 :root[data-theme="ink"] #timeline { --horizon:#283534; --brass:#c6d29d; }
+:root[data-theme="bamboo"] #timeline { --horizon:#d0dfc4; --brass:#44613b; }
 :root[data-theme="sakura"] #timeline { --horizon:#eedde4; --brass:#824e65; }
 #timeline [hidden], #timeline[aria-busy] > :not(.project-data-load-error) { display:none !important; }
 :where(#timeline) :where(button,input,textarea) { color:inherit; background:none; border:0; padding:0; min-width:0; }

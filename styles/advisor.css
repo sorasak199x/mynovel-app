@@ -210,7 +210,7 @@
 }
 .advisor-menu button:is(:hover,:focus-visible) { background:var(--panel-soft) }
 .advisor-menu .advisor-danger { color:#f0958e }
-:root:is([data-theme="amber"],[data-theme="paper"],[data-theme="sakura"]) .advisor-danger { color:#ae3033 }
+:root:is([data-theme="bamboo"],[data-theme="amber"],[data-theme="paper"],[data-theme="sakura"]) .advisor-danger { color:#ae3033 }
 @media(pointer:coarse),(max-width:900px){
   .advisor-more { height:44px }
 }

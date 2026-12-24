@@ -17,7 +17,7 @@
   <script>
     // Set the saved palette before the first paint, including the browser toolbar.
     (() => {
-      const colors = { original: "#202321", midnight: "#242e42", amber: "#e7efea", paper: "#e9eff6", ink: "#141718", sakura: "#f7eff1" };
+      const colors = { original: "#202321", midnight: "#242e42", amber: "#e7efea", paper: "#e9eff6", ink: "#141718", sakura: "#f7eff1", bamboo: "#e9ecdf" };
       const key = "fable.appearance.theme";
       const root = document.documentElement;
       let selected = "original";
@@ -761,6 +761,11 @@
             <input type="radio" name="appearance-theme" value="sakura">
             <span class="theme-scenery" aria-hidden="true"></span>
             <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบซากุระพลิ้วตามลม</span></span>
+          </label>
+          <label class="theme-option" data-skin="bamboo">
+            <input type="radio" name="appearance-theme" value="bamboo">
+            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-caption"><strong>ป่าไผ่ยามเช้า</strong><span>ใบไผ่ไหวในแสงแดดอ่อน</span></span>
           </label>
         </fieldset>
         <section class="motion-panel" aria-labelledby="motion-heading">
