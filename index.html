@@ -93,7 +93,6 @@
       <path id="desk-search" d="M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0Zm-2 5.5 5 5"/>
       <path id="desk-download" d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
       <path id="desk-upload" d="M12 15V3M7 8l5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
-      <path id="desk-mark" d="M5 4q0-1 1-1h12q1 0 1 1v17l-7-4-7 4z"/>
       <path id="desk-pen" d="M14 6l4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16zM13 21h8"/>
       <path id="desk-book" d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
       <path id="desk-list" d="M3 6l1.6 1.6L8 4m3 2h10M3 13l1.6 1.6L8 11m3 2h10M3 20l1.6 1.6L8 18m3 2h10"/>
@@ -139,16 +138,20 @@
       <header class="topbar"><div class="crumb"><button class="crumb-link" id="crumb-library">นิยายของฉัน</button><span id="crumb-separator" hidden>&nbsp; / &nbsp;</span><span id="crumb-page"></span></div><div class="save-state" id="save-state" hidden><span class="save-dot"></span><span id="save-label">บันทึกในเครื่องแล้ว</span></div></header>
       <div class="content">
         <section class="page active" id="library">
-          <header class="writing-scene desk-hero">
-            <div class="eyebrow">Writing desk</div>
-            <h1>นิยายของฉัน</h1>
-            <p id="desk-intro">เขียนเรื่องใหม่ หรือเปิดนิยายจากชั้นหนังสือ</p>
-            <button type="button" id="resume-novel" hidden><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-mark"></use></svg>เปิดล่าสุด <strong></strong><svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
+          <header class="desk-hero">
+            <span class="desk-bookmark" aria-hidden="true"></span>
+            <div class="desk-heading">
+              <h1>นิยายของฉัน</h1>
+              <p id="desk-intro">เขียนเรื่องใหม่ หรือเปิดนิยายจากชั้นหนังสือ</p>
+              <button type="button" id="resume-novel" hidden>
+                เปิดล่าสุด <strong></strong>
+                <svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg>
+              </button>
+            </div>
             <div class="desk-actions">
               <button class="button primary" type="button" id="create-novel"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-plus"></use></svg>สร้างนิยายใหม่</button>
               <button class="button" type="button" id="journal-link"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-calendar"></use></svg>บันทึกวันนี้</button>
             </div>
-            <span class="desk-art" aria-hidden="true"></span>
           </header>
           <section class="bookshelf" aria-labelledby="shelf-title">
             <div class="shelf-tools">

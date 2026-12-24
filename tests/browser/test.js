@@ -353,7 +353,13 @@ async function run() {
   for (const [name, animations] of Object.entries(themeEffects)) {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
-    check(w.getComputedStyle($(".writing-scene"), "::before").backgroundImage.includes(name + ".svg"), "themed scene");
+    const desk = $("#library .desk-hero");
+    check(!desk.querySelector(".theme-weather,.desk-art"), name + " keeps the library header still");
+    check(w.getComputedStyle(desk).backgroundImage === "none" &&
+      w.getComputedStyle(desk, "::before").backgroundImage === "none", name + " plain library header");
+    check(w.getComputedStyle($(".desk-bookmark"), "::before").maskImage.includes(
+      name === "bamboo" ? "reed.svg" : "marks.svg"), name + " library bookmark");
+    check(w.getComputedStyle($("#overview .story-hero"), "::before").backgroundImage.includes(name + ".svg"), "themed story scene");
     const light = ["amber", "paper", "sakura", "bamboo"].includes(name);
     check(w.getComputedStyle(w.document.documentElement).colorScheme === (light ? "light" : "dark"), name + " controls");
     if (motion) {

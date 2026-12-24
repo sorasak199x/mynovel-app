@@ -33,7 +33,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   .app:has(#library.active,#overview.active) .account { padding:5px 0 0; }
   .app:has(#library.active,#overview.active) .topbar { height:37px; }
 }
-.brand-mark::before,.theme-caption::before {
+.brand-mark::before,.theme-caption::before,.desk-bookmark::before {
   content:""; background:currentColor; display:block; width:25px; height:25px;
   mask:url("../assets/themes/marks.svg") center var(--mark-y) / 100% 600% no-repeat;
 }
@@ -164,8 +164,8 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="sakura"] :is(.button.primary,.lex-primary) { box-shadow:0 5px 11px #84546c1c; }
 :root[data-theme="sakura"] .app .save-dot { background:var(--accent); border-radius:90% 0; }
 
-/* Bamboo uses a bamboo sprig cutout in the seal and the book covers. */
-:root[data-theme="bamboo"] .brand-mark::before,
+/* Bamboo has its own mark outside the six-theme sprite. */
+:root[data-theme="bamboo"] :is(.brand-mark,.desk-bookmark)::before,
 [data-skin="bamboo"] .theme-caption::before {
   mask:url("../assets/themes/reed.svg") center/contain no-repeat;
 }

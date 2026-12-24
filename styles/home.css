@@ -1,4 +1,4 @@
-/* The welcome screen, bookshelf and story share the selected landscape. */
+/* Welcome, bookshelf and story overview */
 .desk-symbols { position:absolute; pointer-events:none; }
 .desk-icon {
   flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7;
@@ -34,22 +34,34 @@
 }
 :is(#library,#overview) h2 .desk-icon { width:22px; height:22px; color:var(--accent); }
 :is(.desk-hero,.story-hero) h1 { margin:4px 0 1px; line-height:1.4; }
-.desk-hero .desk-art { width:clamp(230px,31%,385px); bottom:0; right:30%; }
+.desk-hero {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  column-gap:clamp(16px,2cqw,24px); padding-inline:clamp(20px,3cqw,36px);
+  border:1px solid var(--line); border-radius:var(--radius);
+  background:color-mix(in srgb,var(--panel) 96%,var(--accent));
+}
+.desk-bookmark {
+  align-self:start; display:grid; place-items:center; width:40px; height:66px; margin-top:-1px;
+  color:var(--accent-ink); background:var(--accent); clip-path:polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
+}
+.desk-heading { min-width:0; padding-block:clamp(20px,2.4cqw,28px); }
+.desk-heading h1 { font-size:clamp(27px,3.15cqw,36px); margin:0 0 4px; }
 #desk-intro, #story-genre, #resume-novel {
   color:color-mix(in srgb,var(--muted) 75%,var(--text)); margin:0;
   line-height:1.7; font-size:14px;
 }
 #resume-novel {
   background:none; padding:0; border:0; text-align:left;
-  align-self:flex-start; max-width:100%; gap:7px; align-items:center;
+  max-width:100%; gap:7px; align-items:center;
 }
 #resume-novel:not([hidden]) { display:flex; white-space:nowrap; }
 #resume-novel strong { font-weight:550; color:var(--text); overflow:hidden; text-overflow:ellipsis; }
-#resume-novel .desk-icon { width:15px; height:15px; color:var(--accent); }
+#resume-novel .ui-arrow-icon { flex:none; color:var(--accent); }
 #resume-novel:hover strong { text-decoration:underline; text-underline-offset:4px; }
-.desk-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:19px; }
+.desk-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.story-hero .desk-actions { margin-top:19px; }
 .desk-actions .button { min-height:41px; padding:9px 16px; }
-.desk-actions .button:not(.primary) { background:color-mix(in srgb,var(--panel) 84%,var(--veil)); }
+.story-hero .desk-actions .button:not(.primary) { background:color-mix(in srgb,var(--panel) 84%,var(--veil)); }
 .desk-actions .button:not(.primary):hover { border-color:var(--accent); color:var(--accent); }
 
 /* Library */
@@ -163,11 +175,7 @@
 #add-checklist-item { width:100%; margin-top:15px; border:1px dashed var(--line); color:var(--accent); }
 #add-checklist-item:hover { border-color:var(--accent); }
 
-@container (min-width:801px) {
-  #resume-novel { max-width:34cqw; }
-}
 @container (max-width:920px) {
-  .desk-hero .desk-art { right:26%; width:29%; }
   #overview .story-hero { padding-right:30%; }
   #overview .story-hero::before { width:48%; }
   .story-hero .button { padding-inline:10px; }
@@ -176,8 +184,6 @@
   .backup-tools .button { padding-inline:10px; }
 }
 @container (max-width:800px) {
-  #library .desk-hero { padding-right:42%; }
-  .desk-hero .desk-art { display:none; }
   #overview .story-hero { padding-right:20px; }
   #overview .story-hero::before { background-image:linear-gradient(90deg,var(--veil) 7%,transparent 98%),var(--scene); }
   .story-intro { width:73%; }
@@ -188,12 +194,14 @@
   .shelf-search { width:38%; }
 }
 @container (max-width:610px) {
-  #library .desk-hero { padding:20px 16px 16px; }
-  #library .desk-hero::before, #overview .story-hero::before {
-    width:65%; background-image:linear-gradient(90deg,var(--veil) 17%,transparent 75%),var(--scene);
-  }
-  #library .desk-hero h1 { font-size:26px; }
-  #desk-intro, #resume-novel { max-width:60%; font-size:12px; }
+  .desk-hero { grid-template-columns:auto minmax(0,1fr); column-gap:13px; padding:0 16px 16px; }
+  .desk-bookmark { width:31px; height:52px; }
+  .desk-bookmark::before { width:20px; height:20px; }
+  .desk-heading { padding:16px 0 0; }
+  .desk-heading h1 { font-size:25px; margin-bottom:2px; }
+  #desk-intro, #resume-novel { font-size:13px; }
+  .desk-hero .desk-actions { grid-column:1/-1; }
+  .desk-hero .desk-actions .button { flex:1 1 auto; }
   :is(#library,#overview) .desk-actions { gap:6px; margin-top:14px; }
   :is(#library,#overview) .desk-actions .button { font-size:12px; padding:7px 11px; min-height:39px; gap:5px; }
   #overview .story-hero {
