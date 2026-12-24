@@ -1,3 +1,4 @@
+import { syncActiveNovelFolder } from "./word/drive.js";
 import { renderStoryCover } from "./covers.js";
 import { data } from "../app/session.js";
 import { genreCategories } from "../data/models.js";
@@ -105,6 +106,24 @@ document.querySelectorAll("[data-key]").forEach(input =>
     save();
   })
 );
+
+// Coalesce keystrokes, then flush on blur even if the user immediately navigates away.
+let folderTimer;
+function flushFolderTitle() {
+  if (!folderTimer) return;
+  clearTimeout(folderTimer);
+  folderTimer = null;
+  void syncActiveNovelFolder();
+}
+$("#title").addEventListener("input", () => {
+  clearTimeout(folderTimer);
+  const project = data;
+  folderTimer = setTimeout(() => {
+    if (project === data) flushFolderTitle();
+    else folderTimer = null;
+  }, 900);
+});
+$("#title").addEventListener("change", flushFolderTitle);
 
 $("#genre-picker-toggle").addEventListener("click", () => {
   const picker = $("#genre-picker");

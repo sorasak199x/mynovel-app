@@ -1,3 +1,4 @@
+import { syncActiveNovelFolder } from "./word/drive.js";
 import { renderShelfCovers, resetCovers } from "./covers.js";
 import { isPresetCover } from "../data/covers.js";
 import { showPage } from "../app/router.js";
@@ -180,7 +181,7 @@ export function renderLibrary() {
         const dialog = $("#delete-novel-dialog");
         dialog.dataset.novelId = project.id;
         $("#delete-novel-message").textContent =
-          `“${project.title || "นิยายไม่มีชื่อ"}” และข้อมูลทั้งหมดของเรื่องนี้จะถูกลบถาวร ไม่สามารถกู้คืนได้`;
+          `“${project.title || "นิยายไม่มีชื่อ"}” และข้อมูลในเว็บจะถูกลบถาวร ไฟล์ Word ที่ซิงก์ไว้จะย้ายไปถังขยะ Google Drive กู้คืนได้เฉพาะไฟล์ใน Drive`;
         confirmation.value = "";
         confirmation.placeholder = project.title || "นิยายไม่มีชื่อ";
         $("#confirm-delete-novel").disabled = true;
@@ -235,6 +236,8 @@ async function openNovel(id) {
   try {
     localStorage.setItem(recentKey(), id);
   } catch {}
+  $("#novel-folder-status").textContent = "";
+  void syncActiveNovelFolder();
   showPage("overview");
   window.scrollTo(0, 0);
   save(0, "catalog");

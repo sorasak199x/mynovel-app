@@ -863,7 +863,9 @@ $("#chapters").addEventListener("click", async event => {
         ? `ไฟล์ “${fileName}” มีการแก้ไขที่ยังไม่บันทึก ต้องการละทิ้งและลบไฟล์นี้หรือไม่?`
         : `ต้องการลบไฟล์ “${fileName}” ออกจากคลังหรือไม่?`;
     requestDeleteConfirmation(
-      confirmation,
+      confirmation + (archiveRows.get(deleteButton)?.driveFileId
+        ? " ไฟล์ที่ซิงก์ไว้จะย้ายไปถังขยะ Google Drive และกู้คืนได้จากที่นั่น"
+        : " ข้อมูลที่เก็บไว้เฉพาะในเครื่องจะกู้คืนไม่ได้"),
       () => {
         if (isCurrentProject()) deleteChapterWordFileFromArchive(fileId, isOpenFile, archiveRows.get(deleteButton));
       },

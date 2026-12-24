@@ -36,6 +36,7 @@ export function bindDriveConnection(refreshWordArchive) {
       $("#chapter-word-archive-status").textContent =
         "อนุญาต Google Drive แล้ว ระบบจะต่ออายุสิทธิ์ให้อัตโนมัติเมื่อเข้าเว็บครั้งถัดไป";
       updateChapterWordDriveButton();
+      syncActiveNovelFolder();
       await refreshWordArchive();
     } catch (error) {
       if (!isCurrent()) return;
@@ -185,6 +186,7 @@ export async function restoreChapterWordDriveAccess(user, generation, refreshWor
     if (status && /เชื่อมต่อ Google Drive|อนุญาต Google Drive|ยังไม่ได้บันทึกสิทธิ์ Drive/.test(status.textContent)) {
       status.textContent = "";
     }
+    syncActiveNovelFolder();
     if (document.querySelector(".page.active")?.id === "chapters") void refreshWordArchive();
   } catch (error) {
     if (generation !== authGeneration || authenticatedUser?.uid !== user.uid) return;
@@ -362,7 +364,42 @@ function chapterWordDriveQueryValue(value) {
   return String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
+// Serialize uploads and title changes for one novel so a slow PATCH cannot
+// overwrite a newer name. Never resolve the target by its display name.
+const folderOperations = new Map();
+
+function ensureChapterWordNovelDriveFolder(novelId, novelTitle, create = true) {
+  const assertSession = captureChapterWordAccount();
+  const key = JSON.stringify([authGeneration, authenticatedUser?.uid, novelId]);
+  const previous = folderOperations.get(key);
+  const task = (async () => {
+    if (previous) await previous.catch(() => {});
+    assertSession();
+    return updateNovelFolder(novelId, novelTitle, create);
+  })().finally(() => {
+    if (folderOperations.get(key) === task) folderOperations.delete(key);
+  });
+  folderOperations.set(key, task);
+  return task;
+}
+
+export async function syncActiveNovelFolder() {
+  const project = data;
+  if (!project || !chapterWordDriveReady()) return;
+  const title = project.title;
+  const generation = authGeneration;
+  const status = $("#novel-folder-status");
+  if (status) status.textContent = "";
+  try {
+    await ensureChapterWordNovelDriveFolder(project.id, title, false);
+  } catch (error) {
+    if (generation !== authGeneration || project !== data || title !== project.title) return;
+    console.warn("Could not sync Drive folder name", error);
+    if (status) status.textContent = "ยังซิงก์ชื่อโฟลเดอร์ Drive ไม่สำเร็จ จะลองใหม่เมื่อเปิดเรื่องอีกครั้ง";
+  }
+}
+
+async function updateNovelFolder(novelId, novelTitle, create) {
   const assertSession = captureChapterWordAccount();
   if (typeof novelId !== "string" || !novelId) throw new Error("ไม่พบรหัสนิยายสำหรับสร้างโฟลเดอร์ Google Drive");
   const rootFolderId = await ensureChapterWordDriveFolder();
@@ -384,6 +421,7 @@ async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
       file.appProperties?.[GOOGLE_DRIVE_NOVEL_FOLDER_MARKER] === "1" &&
       file.appProperties?.[GOOGLE_DRIVE_NOVEL_ID_PROPERTY] === novelId
   );
+  if (!folder && !create) return null;
   const title = typeof novelTitle === "string" && novelTitle.trim() ? novelTitle.trim() : "นิยายไม่มีชื่อ";
   if (folder && (typeof folder.id !== "string" || !folder.id)) {
     throw new Error("พบโฟลเดอร์นิยายใน Google Drive แต่ไม่มีรหัสโฟลเดอร์ที่ถูกต้อง");
@@ -406,7 +444,7 @@ async function ensureChapterWordNovelDriveFolder(novelId, novelTitle) {
       }
     );
     folder = await createResponse.json();
-  } else if (folder.name !== title) {
+  } else if (novelTitle !== null && folder.name !== title) {
     const updateResponse = await chapterWordDriveRequest(
       `${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(folder.id)}?fields=id,name`,
       {
@@ -445,7 +483,7 @@ export async function uploadChapterWordFileToDrive(record, current = null) {
   const assertSession = captureChapterWordAccount();
   const folderId = await ensureChapterWordNovelDriveFolder(
     record.novelId,
-    data?.id === record.novelId ? data.title : ""
+    data?.id === record.novelId ? data.title : null
   );
   const driveFileId = current?.driveFileId || record.driveFileId || "";
   assertSession();
@@ -505,14 +543,18 @@ export async function renameChapterWordDriveFile(driveFileId, name) {
   );
 }
 
-export async function deleteChapterWordDriveFile(driveFileId) {
-  try {
-    await chapterWordDriveRequest(`${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}`, {
-      method: "DELETE",
-    });
-  } catch (error) {
-    if (error.status !== 404) throw error;
-  }
+export async function trashChapterWordDriveFile(driveFileId) {
+  const response = await chapterWordDriveRequest(
+    `${GOOGLE_DRIVE_API_ROOT}/files/${encodeURIComponent(driveFileId)}?fields=id,trashed`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true }),
+    }
+  );
+  const file = await response.json();
+  if (file.id !== driveFileId || file.trashed !== true)
+    throw new Error("Google Drive ยังไม่ยืนยันการย้ายไฟล์ไปถังขยะ");
 }
 
 export function resetDriveAccess() {

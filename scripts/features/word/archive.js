@@ -6,7 +6,7 @@ import {
   chapterWordCloudMetadataRef,
   chapterWordDriveReady,
   chapterWordDriveSetupMessage,
-  deleteChapterWordDriveFile,
+  trashChapterWordDriveFile,
   downloadChapterWordFileFromDrive,
   renameChapterWordDriveFile,
   uploadChapterWordFileToDrive,
@@ -402,7 +402,7 @@ async function removeCloudFile(ref, current, assertSession) {
   if (!await compareAndSet(ref, current, null, assertSession)) throw deleteConflict();
   try {
     assertSession();
-    await deleteChapterWordDriveFile(current.driveFileId);
+    await trashChapterWordDriveFile(current.driveFileId);
   } catch (error) {
     assertSession();
     await compareAndSet(ref, null, current, assertSession);

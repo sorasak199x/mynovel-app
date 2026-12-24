@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
-  authGeneration, nextAuthGeneration, setAuthenticatedUser, setCloudWorkspaceLoaded, setDatabase,
+  authGeneration, nextAuthGeneration, setActiveProject, setAuthenticatedUser, setCloudWorkspaceLoaded, setDatabase,
 } from "../scripts/app/session.js";
 import {
   deleteChapterWordArchiveFile, deleteChapterWordArchiveFilesForNovel,
@@ -9,7 +9,7 @@ import {
   listChapterWordArchiveFiles, loadChapterWordArchiveFile, saveChapterWordArchiveFile,
 } from "../scripts/features/word/archive.js";
 import {
-  bindDriveConnection, chapterWordDriveReady, resetDriveAccess, restoreChapterWordDriveAccess,
+  bindDriveConnection, syncActiveNovelFolder, chapterWordDriveReady, resetDriveAccess, restoreChapterWordDriveAccess,
 } from "../scripts/features/word/drive.js";
 
 // Exercise the production storage code and header index without opening a browser.
@@ -87,8 +87,10 @@ function draft(text) {
 }
 
 let remote, media, uploads, downloads, beforeDownload, beforeUpload, beforeSet, beforeInitiation, authorize;
-let afterSet, driveMethod, renamed;
+let afterSet, driveMethod, renamed, trashCalls, trashConfirmed;
 beforeEach(async t => {
+  trashCalls = [];
+  trashConfirmed = true;
   stores.files.clear();
   stores.headers.clear();
   remote = { ...draft("A"), driveFileId: "drive", updatedAt: 2 };
@@ -97,6 +99,7 @@ beforeEach(async t => {
   uploads = downloads = 0;
   beforeDownload = beforeUpload = beforeSet = beforeInitiation = authorize = null;
   afterSet = driveMethod = renamed = null;
+  setActiveProject(null);
   resetDriveAccess();
   setAuthenticatedUser(user);
   setCloudWorkspaceLoaded(true);
@@ -138,6 +141,10 @@ beforeEach(async t => {
       await beforeUpload?.();
       media = options.body;
       return Response.json({ id: driveMethod === "POST" ? "new-drive" : "drive" });
+    }
+    if (options.method === "PATCH" && JSON.parse(options.body).trashed) {
+      trashCalls.push([url, options.method, JSON.parse(options.body)]);
+      return Response.json({ id: "drive", trashed: trashConfirmed });
     }
     if (options.method === "PATCH") {
       renamed = JSON.parse(options.body).name;
@@ -468,3 +475,31 @@ for (const successful of [true, false]) {
     assert.equal(button.disabled, false);
   });
 }
+
+test("a title change updates only the existing novel folder, without an upload", async () => {
+  setActiveProject({ id: "n", title: "ชื่อใหม่" });
+  await syncActiveNovelFolder();
+  assert.equal(renamed, "ชื่อใหม่");
+  assert.equal(uploads, 0);
+  renamed = null;
+  setActiveProject({ id: "another", title: "ชื่อใหม่" });
+  await syncActiveNovelFolder();
+  assert.equal(renamed, null);
+  setActiveProject(null);
+});
+
+for (const wholeNovel of [false, true]) {
+  test("trash Drive files on " + (wholeNovel ? "novel" : "manuscript") + " removal", async () => {
+    if (wholeNovel) await deleteChapterWordArchiveFilesForNovel("n");
+    else await deleteChapterWordArchiveFile("doc", "n");
+    assert.deepEqual(trashCalls, [["https://www.googleapis.com/drive/v3/files/drive?fields=id,trashed", "PATCH", { trashed: true }]]);
+    assert.equal(remote, null);
+  });
+}
+
+test("unconfirmed trash restores the archive metadata", async () => {
+  const original = structuredClone(remote);
+  trashConfirmed = false;
+  await assert.rejects(deleteChapterWordArchiveFile("doc", "n"), /ถังขยะ/);
+  assert.deepEqual(remote, original);
+});
