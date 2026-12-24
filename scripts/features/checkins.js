@@ -89,6 +89,8 @@ function renderCalendar() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const daysInPrevious = new Date(year, month, 0).getDate();
   const cells = weekdayLabels.map(label => `<div class="calendar-weekday">${label}</div>`);
+  const todayKey = localDateKey(new Date());
+  const dateLabel = new Intl.DateTimeFormat("th-TH", { dateStyle: "full" });
   for (let index = 0; index < 42; index++) {
     const dayNumber = index - firstWeekday + 1;
     let date,
@@ -103,9 +105,9 @@ function renderCalendar() {
     const key = localDateKey(date);
     const entry = project?.checkins?.[key];
     const hasEntry = hasWritingEntry(entry);
-    const today = key === localDateKey(new Date());
+    const today = key === todayKey;
     cells.push(
-      `<button type="button" class="calendar-day ${outside ? "outside" : ""} ${key === selectedCheckinDate ? "selected" : ""} ${today ? "today" : ""} ${hasEntry ? "has-entry" : ""}" data-calendar-date="${key}" aria-pressed="${key === selectedCheckinDate}" aria-label="${date.toLocaleDateString("th-TH")}">${date.getDate()}</button>`
+      `<button type="button" class="calendar-day ${outside ? "outside" : ""} ${key === selectedCheckinDate ? "selected" : ""} ${today ? "today" : ""} ${hasEntry ? "has-entry" : ""}" data-calendar-date="${key}" aria-pressed="${key === selectedCheckinDate}" ${today ? 'aria-current="date"' : ""} aria-label="${dateLabel.format(date)}" aria-description="${hasEntry ? "มีบันทึก" : ""}"><span>${date.getDate()}</span></button>`
     );
   }
   $("#calendar-grid").innerHTML = cells.join("");
@@ -140,6 +142,7 @@ export function renderCheckins() {
   ["checkin-chapter", "checkin-words", "checkin-mood", "checkin-notes", "clear-checkin"].forEach(id => {
     $(`#${id}`).disabled = !ready;
   });
+  $("#clear-checkin").hidden = !hasWritingEntry(entry);
   if (project && !ready) {
     $("#checkin-save-status").textContent = "กำลังโหลดบันทึกความคืบหน้า…";
     void loadCheckinProject(project);
@@ -149,7 +152,7 @@ export function renderCheckins() {
     checkinSave(project, selectedCheckinDate)?.message ||
     (entry.updatedAt
       ? `บันทึกล่าสุด ${new Date(entry.updatedAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`
-      : "ยังไม่มีบันทึกของวันนี้");
+      : project ? "บันทึกอัตโนมัติเมื่อแก้ไข" : "สร้างนิยายเพื่อเริ่มบันทึก");
 }
 
 async function saveCheckins(project, date) {
@@ -187,7 +190,11 @@ function updateCheckin(field, value) {
   project.checkins[selectedCheckinDate] = entry;
   const day = $("#calendar-grid").querySelector(`[data-calendar-date="${selectedCheckinDate}"]`);
   const hasEntry = hasWritingEntry(entry);
-  day?.classList.toggle("has-entry", hasEntry);
+  if (hadEntry !== hasEntry) {
+    day?.classList.toggle("has-entry", hasEntry);
+    day?.setAttribute("aria-description", hasEntry ? "มีบันทึก" : "");
+    $("#clear-checkin").hidden = !hasEntry;
+  }
   if (field === "words" || hadEntry !== hasEntry) updateMonthSummary(project);
   void saveCheckins(project, selectedCheckinDate);
 }
@@ -201,7 +208,9 @@ $("#calendar-grid").addEventListener("click", event => {
   const button = event.target.closest("[data-calendar-date]");
   if (!button) return;
   selectedCheckinDate = button.dataset.calendarDate;
+  calendarMonth = new Date(selectedCheckinDate.slice(0, 7) + "-01T12:00:00");
   renderCheckins();
+  $("#calendar-grid").querySelector(".selected")?.focus({ preventScroll: true });
 });
 
 $("#calendar-prev").addEventListener("click", () => {

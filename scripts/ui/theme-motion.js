@@ -76,7 +76,7 @@ const views = new IntersectionObserver(entries => {
     }
   }
 });
-for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-scenery, .sidebar-scene, #motion-preview")) {
+for (const host of document.querySelectorAll(".lex-art, .theme-scenery, .sidebar-scene, #motion-preview")) {
   views.observe(makeLayer(host, "theme-weather"));
 }
 

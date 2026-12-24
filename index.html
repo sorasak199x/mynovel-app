@@ -126,33 +126,52 @@
               <span id="journal-total"></span>
             </div>
             <div class="calendar-layout">
-              <div class="card">
-                <div class="calendar-header"><strong id="calendar-month-label"></strong><div class="calendar-nav"><button type="button" id="calendar-prev" aria-label="เดือนก่อนหน้า"><svg class="ui-arrow-icon ui-arrow-icon--left" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button><button type="button" id="calendar-today">วันนี้</button><button type="button" id="calendar-next" aria-label="เดือนถัดไป"><svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button></div></div>
-                <div class="calendar-grid" id="calendar-grid"></div>
+              <div class="calendar-sheet">
+                <div class="calendar-header"><strong id="calendar-month-label" aria-live="polite"></strong><div class="calendar-nav"><button type="button" id="calendar-prev" aria-label="เดือนก่อนหน้า"><svg class="ui-arrow-icon ui-arrow-icon--left" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button><button type="button" id="calendar-today">วันนี้</button><button type="button" id="calendar-next" aria-label="เดือนถัดไป"><svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button></div></div>
+                <div class="calendar-grid" id="calendar-grid" role="group" aria-labelledby="calendar-month-label"></div>
               </div>
-              <div class="card checkin-editor">
-                <h2 class="card-title">บันทึกประจำวัน</h2>
-                <div id="checkin-date-label" class="checkin-date-label"></div>
-                <div class="field"><label for="checkin-project">นิยาย</label><select class="checkin-project-select" id="checkin-project"></select></div>
-                <div class="field"><label for="checkin-chapter">ตอนที่เกี่ยวข้อง</label><select id="checkin-chapter"><option value="">ยังไม่ระบุ</option></select></div>
-                <div class="two-fields">
-                  <div class="field"><label for="checkin-words">จำนวนคำที่เขียนวันนี้</label><input id="checkin-words" type="number" min="0" step="1" placeholder="0"></div>
-                  <div class="field"><label for="checkin-mood">สถานะวันนี้</label><select id="checkin-mood"><option value="">เลือกสถานะ</option><option>เขียนได้ตามแผน</option><option>วางโครงเรื่อง</option><option>ค้นคว้า / เก็บข้อมูล</option><option>พักหรือทบทวน</option></select></div>
+              <div class="checkin-editor">
+                <div class="journal-heading">
+                  <div>
+                    <h2>บันทึกประจำวัน</h2>
+                    <div id="checkin-date-label" aria-live="polite"></div>
+                  </div>
+                  <svg class="journal-cat" aria-hidden="true" focusable="false" viewBox="0 0 98 54">
+                    <g fill="var(--panel)" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+                      <path d="M18 44q-3-10 2-17Q19 6 23 6q3-1 15 10 9-3 19-1Q69 3 72 4q4 1 4 22 6 9 3 18"/>
+                      <path fill="var(--cat-tint)" stroke="none" d="m25 22 1-10 7 6Zm37-5 8-7 1 11Z"/>
+                      <path fill="none" d="M34 31v2m27-3v2m-18 3q3 4 5-1 3 4 6 0M20 36l-9-2m67 1 9-3M6 44h85"/>
+                      <path stroke="var(--blush)" stroke-width="4" d="M28 37h4m31-1h4"/>
+                      <ellipse cx="28" cy="44" rx="7" ry="5.5"/><ellipse cx="69" cy="44" rx="7" ry="5.5"/>
+                    </g>
+                  </svg>
                 </div>
-                <div class="field"><label for="checkin-notes">วันนี้คืบหน้าอย่างไรบ้าง</label><textarea id="checkin-notes" placeholder="เขียนสิ่งที่ทำได้ ฉากที่เขียน ปัญหาที่พบ หรือไอเดียที่อยากเก็บไว้…"></textarea></div>
-                <div class="checklist-actions"><span class="checkin-summary" id="checkin-save-status">บันทึกอัตโนมัติ</span><button type="button" class="button delete-button" id="clear-checkin">ลบบันทึกวันนี้</button></div>
+                <div class="two-fields">
+                  <div class="field"><label for="checkin-project">นิยาย</label><select class="checkin-project-select" id="checkin-project"></select></div>
+                  <div class="field"><label for="checkin-chapter">ตอนที่เกี่ยวข้อง</label><select id="checkin-chapter"><option value="">ยังไม่ระบุ</option></select></div>
+                </div>
+                <div class="two-fields">
+                  <div class="field"><label for="checkin-words">จำนวนคำที่เขียน</label><input id="checkin-words" type="number" min="0" step="1" placeholder="0"></div>
+                  <div class="field"><label for="checkin-mood">กิจกรรม</label><select id="checkin-mood"><option value="">เลือกกิจกรรม</option><option>เขียนได้ตามแผน</option><option>วางโครงเรื่อง</option><option>ค้นคว้า / เก็บข้อมูล</option><option>พักหรือทบทวน</option></select></div>
+                </div>
+                <div class="field"><label for="checkin-notes">บันทึกสั้น ๆ</label><textarea id="checkin-notes" rows="3" placeholder="เขียนถึงไหนแล้ว มีไอเดียอะไรอยากเก็บไว้บ้าง…"></textarea></div>
+                <div class="journal-footer">
+                  <span id="checkin-save-status" role="status">บันทึกอัตโนมัติ</span>
+                  <button type="button" id="clear-checkin" hidden>
+                    <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14m-9 4v7m4-7v7"/></svg>ลบบันทึก
+                  </button>
+                </div>
               </div>
             </div>
           </section>
         </section>
         <section class="page" id="overview">
-          <header class="writing-scene story-hero">
+          <header class="story-hero">
             <button type="button" id="edit-story-cover" aria-label="เปลี่ยนปกนิยาย" aria-haspopup="dialog" aria-controls="cover-dialog">
               <span class="book-jacket" id="story-cover" aria-hidden="true"></span>
               <span class="cover-edit-label"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-pen"></use></svg>เปลี่ยนปก</span>
             </button>
             <div class="story-intro">
-              <div class="eyebrow">Story studio</div>
               <h1 id="novel-heading">หน้าหลักของนิยาย</h1>
               <p id="story-genre"></p>
               <div class="desk-actions">
@@ -161,6 +180,30 @@
                 <button type="button" class="button" data-goto="timeline"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-time"></use></svg>ไทม์ไลน์</button>
               </div>
             </div>
+            <svg class="story-cat" viewBox="0 0 220 144" aria-hidden="true" focusable="false">
+              <!-- Two books and a sleeping reading companion. -->
+              <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path opacity=".35" d="M12 126h193"/>
+                <path fill="var(--cat-tint)" d="M169 106H39c-15 0-15 20 0 20h130z"/>
+                <path fill="var(--panel)" d="M170 110H42c-9 0-9 12 0 12h128q-4-6 0-12Z"/>
+                <path d="M132 116h26m-113 0h13" opacity=".4"/>
+                <path fill="var(--accent)" d="M67 115v19l6-5 6 5v-19Z" stroke="none"/>
+                <path fill="var(--cat-tint)" d="M47 88h126c13 0 13 18 0 18H47Z"/>
+                <path fill="var(--panel)" d="M46 92h118c8 0 8 10 0 10H46q4-5 0-10Z"/>
+                <path fill="var(--panel)" d="M81 69q10-36 50-36c28 0 43 17 43 39q0 16-25 16H87Z"/>
+                <path stroke="var(--cat-tint)" stroke-width="7" d="m123 38 2 8m10-8 1 11m10-8-1 7"/>
+                <path fill="var(--cat-tint)" d="M164 67c12-1 24 7 21 20-3 14-25 13-37 7-9-4-17-5-25-4-12 1-13-12-2-14 21-4 26 9 45 7 6-1 6-7-1-7"/>
+                <path d="M145 80q-5 3-5 10m16-6q-4 4-3 11" opacity=".55"/>
+                <path fill="var(--panel)" d="M40 61q-3-18 0-25 2-5 18 8 12-4 24-1 12-15 16-13 4 3 6 23c13 25-3 35-31 35-25 0-44-6-33-27Z"/>
+                <path fill="var(--cat-tint)" stroke="none" d="M44 52l-1-11 9 6Zm44-7 7-9 3 14Z"/>
+                <path stroke="var(--cat-tint)" stroke-width="5" d="m64 46 1 4m7-5 1 7m6-6 1 4"/>
+                <path d="M51 65q5 6 10-1m21-2q6 6 10-1m-25 9q3 4 6-1 4 4 7-1m-9-2 2 1 1-1M29 67l13 2m-12 7 12-2m58-10 12-4m-11 10 11-1"/>
+                <path stroke="var(--blush)" stroke-width="4" d="m50 73 5-1m36-3 5-1"/>
+                <path fill="var(--panel)" d="M50 82c-9 0-11 13 0 13 12 0 10-12 4-12m37-1c-11 0-13 13-1 13 11 0 10-12 4-12"/>
+                <path stroke="var(--accent)" d="m22 48 7-1-6 8 8-1m-23-20 11-2-8 13 11-2"/>
+              </g>
+              <path fill="var(--accent)" d="M178 15q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Zm16 23q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z"/>
+            </svg>
           </header>
           <div class="story-panels">
             <section class="card story-details" aria-labelledby="story-details-title">
@@ -769,15 +812,21 @@
       <header>
         <div>
           <h2 id="appearance-title">ธีมพื้นที่เขียน</h2>
-          <p id="appearance-hint">เลือกโหมดสี ธีม และการเคลื่อนไหวของพื้นหลัง</p>
+          <p id="appearance-hint">เลือกสีและการเคลื่อนไหวที่ชอบ</p>
         </div>
         <fieldset class="color-modes">
           <legend>โหมดสี</legend>
-          <label><input type="radio" name="appearance-mode" value="theme"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-.5a2.5 2.5 0 0 1 0-5H18c4 0 4-9-6-9Z"/><path stroke-width="3" d="M7 13h.01M9 8h.01M14 7h.01"/></svg>ตามธีม</span></label>
-          <label><input type="radio" name="appearance-mode" value="system"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>ตามระบบ</span></label>
           <label><input type="radio" name="appearance-mode" value="light"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>สว่าง</span></label>
           <label><input type="radio" name="appearance-mode" value="dark"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>มืด</span></label>
         </fieldset>
+        <div class="brightness-control">
+          <label for="appearance-brightness">ความสว่าง</label>
+          <input type="range" id="appearance-brightness" min="0" max="100" value="50">
+          <output id="brightness-value" for="appearance-brightness" aria-hidden="true">50%</output>
+          <button type="button" id="brightness-reset" aria-label="คืนค่าความสว่างเป็น 50%" title="คืนค่าความสว่างเป็น 50%">
+            <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>
+          </button>
+        </div>
         <button type="submit" class="close-button" aria-label="ปิดการตั้งค่าธีม">×</button>
       </header>
       <div class="appearance-body">

@@ -342,8 +342,14 @@ async function run() {
   check($("#calendar-month-label").textContent !== month, "calendar next");
   click("#calendar-prev");
   check($("#calendar-month-label").textContent === month, "calendar prev");
+  const adjacent = $(".calendar-day.outside").dataset.calendarDate;
+  click(".calendar-day.outside span");
+  check($(".calendar-day.selected:not(.outside)")?.dataset.calendarDate === adjacent, "select adjacent month");
+  click("#calendar-today");
+  check($(".calendar-day.selected[aria-current=date]"), "current journal date");
   click("#appearance-open");
   check($("#appearance-dialog").open, "appearance dialog");
+  check(count('[name="appearance-mode"]') === 2, "two color modes");
   const themeEffects = {
     original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
     paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: [],
@@ -369,23 +375,30 @@ async function run() {
       w.getComputedStyle(desk, "::before").backgroundImage === "none", name + " plain library header");
     check(w.getComputedStyle($(".desk-bookmark"), "::before").maskImage.includes(
       name === "bamboo" ? "reed.svg" : "marks.svg"), name + " library bookmark");
-    check(w.getComputedStyle($("#overview .story-hero"), "::before").backgroundImage.includes(name + ".svg"), "themed story scene");
-    const nativeScheme = ["amber", "paper", "sakura", "bamboo"].includes(name) ? "light" : "dark";
-    check(matchesScheme(root, nativeScheme), name + " native colors");
-    const nativeBackground = w.getComputedStyle(root).getPropertyValue("--bg").trim();
-    for (const mode of ["dark", "light", "system", "theme"]) {
+    const story = $("#overview .story-hero");
+    check(!story.querySelector(".theme-weather") && w.getComputedStyle(story).backgroundImage === "none"
+      && w.getComputedStyle(story, "::before").backgroundImage === "none", name + " minimal story header");
+    const backgrounds = new Set();
+    for (const mode of ["light", "dark"]) {
       click(`[name="appearance-mode"][value="${mode}"]`);
-      const effective = mode === "system" ? (w.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-        : mode === "theme" ? nativeScheme : mode;
-      check(matchesScheme(root, effective), name + " " + mode);
+      check(matchesScheme(root, mode), name + " " + mode);
       const background = w.getComputedStyle(root).getPropertyValue("--bg").trim();
-      check((background === nativeBackground) === (effective === nativeScheme), name + " palette");
+      backgrounds.add(background);
       check(w.getComputedStyle($(".theme-option:has(:checked)")).getPropertyValue("--bg").trim() === background,
         "selected swatch matches workspace");
       check(w.document.querySelector('meta[name="theme-color"]').content === background, "theme toolbar");
-      if (mode !== "theme") check(rows.every(row => matchesScheme(row, effective)), "match preview colors");
+      check(rows.every(row => matchesScheme(row, mode)), "match preview colors");
       check((root.dataset.theme || "original") === name, "mode preserves theme");
+      const shade = () => w.getComputedStyle(root).backgroundColor;
+      const normal = shade();
+      input("#appearance-brightness", 0);
+      const dim = shade();
+      input("#appearance-brightness", 100);
+      check(new Set([normal, dim, shade()]).size === 3, name + " tunable surfaces");
+      click("#brightness-reset");
+      check(shade() === normal && $("#appearance-brightness").value === "50", name + " reset brightness");
     }
+    check(backgrounds.size === 2, name + " distinct light and dark backgrounds");
     if (motion) {
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
       const running = new Set($(".theme-sky").getAnimations({ subtree: true }).map(animation => animation.animationName));
@@ -676,8 +689,14 @@ async function run() {
   click('[name="appearance-theme"][value="bamboo"]');
   await until("map receives theme and dark mode", () =>
     atlas.documentElement.dataset.theme === "bamboo" && matchesScheme(atlas.documentElement, "dark"));
-  click('[name="appearance-mode"][value="theme"]');
-  await until("map restores native palette", () => matchesScheme(atlas.documentElement, "light"));
+  input("#appearance-brightness", 15);
+  await until("map receives dimmer setting", () => atlas.documentElement.dataset.brightness === "15");
+  click('[name="appearance-mode"][value="light"]');
+  await until("map receives light mode", () => matchesScheme(atlas.documentElement, "light"));
+  check($("#appearance-brightness").value === "50", "light has separate brightness");
+  click('[name="appearance-mode"][value="dark"]');
+  check($("#appearance-brightness").value === "15", "restore dark brightness");
+  click("#brightness-reset");
   click('[name="appearance-theme"][value="original"]');
   $("#appearance-dialog").close();
   const title = atlas.getElementById("title");
@@ -762,7 +781,9 @@ async function run() {
   await until("check-ins loaded again", () => !$("#checkin-notes").disabled);
   click("#journal-link");
   check($(".calendar-day.today.selected"), "open today's writing log");
+  check($("#clear-checkin").hidden, "no delete action for empty day");
   input("#checkin-words", "123");
+  check(!$("#clear-checkin").hidden && $(".calendar-day.selected.has-entry"), "entry marker and delete action");
   check($("#journal-total").textContent.includes("123 คำ"), "live count for selected month");
   click("#calendar-prev");
   check($("#journal-total").textContent.includes("0 คำ"), "separate months");

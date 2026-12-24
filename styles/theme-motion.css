@@ -15,9 +15,6 @@
 .theme-fx.theme-sky { position:fixed; z-index:-1; opacity:.38; }
 .theme-fx.theme-weather { z-index:0; }
 .theme-sky[data-effect=original], .theme-sky[data-effect=ink] { opacity:.29; }
-.writing-scene .theme-weather {
-  left:auto; width:62%; z-index:-1; mask-image:linear-gradient(90deg,transparent,#000 28%);
-}
 .theme-fx i,.theme-burst i {
   display:block; position:absolute; width:var(--size); height:var(--size); background:var(--mote);
   animation-iteration-count:infinite; animation-timing-function:linear;

@@ -40,7 +40,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .app .sidebar .nav button { border-radius:var(--control); }
 .app .sidebar .nav button.active { color:var(--accent); background:var(--panel-soft); }
 .app .nav button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
-.app :is(.writing-tip,.account-drive-connect,.novel-options-menu,.calendar-day,.calendar-nav button),
+.app :is(.writing-tip,.account-drive-connect,.novel-options-menu),
 :root :is(.button,.genre-category-menu,.custom-select-menu,.custom-select-trigger,.field input,.field textarea),
 :root .lexicon :is(.lex-search,.lex-views,.lex-action,.lex-letter,#spelling-correct-word,#spelling-meaning),
 :root .map-interface :is(.switch,button,input:not([type=range]),textarea,.search,.zoom) {
@@ -48,8 +48,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 :root :is(.field input,.field textarea,.custom-select-trigger,.account-drive-connect,.novel-options-menu,.button) { border-color:var(--line); }
 :root :is(.button.primary,.google-signin):enabled:hover { background:color-mix(in srgb,var(--accent) 90%,var(--text)); color:var(--accent-ink); }
-:root .calendar-day.today { box-shadow:inset 0 0 0 1px var(--accent); border-color:var(--accent); }
-:root .calendar-day.outside { color:color-mix(in srgb,var(--muted) 76%,var(--bg)); }
 :root :is(.novel-options-menu button,.delete-button,.button.delete-button) { color:color-mix(in srgb,#d55b56 49%,var(--text)); }
 :root :is(.app h1,.app .card-title,.lexicon h2,.novel-title,.map-interface h1,dialog h2) {
   font-family:var(--display); font-weight:var(--title-weight);
@@ -78,18 +76,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .app .novel-options-menu button:hover { color:var(--text); }
 .app .side-bottom .writing-tip { color:var(--accent); }
 .app .main:has(#library.active,#overview.active) .content { width:min(1250px,100%); padding-top:24px; }
-.writing-scene {
-  --veil:var(--panel);
-  isolation:isolate; position:relative; display:flex; flex-direction:column; justify-content:center;
-  overflow:hidden; min-height:clamp(162px,14.4vw,218px); padding:26px 54% 26px clamp(22px,3vw,44px);
-  background:var(--veil); border:1px solid var(--line); border-radius:var(--radius);
-}
-.writing-scene::before {
-  content:""; position:absolute; inset:0 0 0 auto; width:62%; z-index:-1; pointer-events:none;
-  background:linear-gradient(90deg,var(--veil),transparent 34%),var(--scene) center/cover no-repeat;
-}
-.writing-scene h1 { font-size:clamp(27px,2.65vw,42px); margin:10px 0 5px; line-height:1.45; overflow-wrap:anywhere; }
-.writing-scene .eyebrow { letter-spacing:.19em; font-size:11px; }
 :root .lex-sidebar .lex-art { background:var(--scene) center/cover no-repeat; }
 .sidebar-scene { display:none; }
 @media (min-width:801px) and (min-height:740px) {
@@ -102,15 +88,10 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   }
 }
 
-:root:is([data-theme="amber"],[data-theme="midnight"]) .writing-scene::before {
-  background-position:center,center 13%;
-}
-
 /* Each environment keeps its own edge treatments, navigation and rhythm. */
 :root:not([data-theme]) .sidebar .nav button.active {
   border-radius:17px 5px; box-shadow:inset 3px 0 var(--accent); background:#354034;
 }
-:root:not([data-theme]) .writing-scene { --veil:#23362c; border-radius:34px 8px; }
 :root:not([data-theme]) .novel-card { border-left:4px solid #8eab74; }
 :root:not([data-theme]) :is(.lex-word,.lex-phrase,.card) { border-bottom-color:#51634c; }
 :root:not([data-theme]) .brand-name { font-family:Georgia,serif; font-style:italic; font-size:24px; }
@@ -122,7 +103,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   background:linear-gradient(110deg,#425676,#34455f); box-shadow:inset 0 0 0 1px #a6cbeb5e,0 0 18px #597ca025;
 }
 :root[data-theme="midnight"] .app .topbar { background:linear-gradient(90deg,var(--sidebar),var(--panel) 55%,var(--bg)); }
-:root[data-theme="midnight"] .writing-scene { --veil:#28344c; }
 :root[data-theme="midnight"] .eyebrow::before { content:"✦  ✧  "; color:#ecd9b1; }
 :root[data-theme="midnight"] .app .novel-meta { border-top:1px dotted #778aa9; }
 :root[data-theme="midnight"] .app .save-dot { background:#b1d9ed; box-shadow:0 0 8px #88bdda; }
@@ -130,7 +110,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 
 :root[data-theme="amber"] .brand-name { font:italic 600 24px/1.3 Georgia,serif; color:var(--accent); }
 :root[data-theme="amber"] .sidebar .nav button.active { background:#c7ded6; color:#2b5c55; border-radius:7px 23px; }
-:root[data-theme="amber"] .writing-scene { --veil:#e2eee7; border-radius:8px 42px; }
 :root[data-theme="amber"] .eyebrow::before { content:"≈ "; font-size:18px; line-height:1; }
 :root[data-theme="amber"] .app .novel-meta { border-top:3px double var(--line); }
 :root[data-theme="amber"] .app .save-dot { border-radius:50% 50% 50% 0; background:var(--accent); }
@@ -138,7 +117,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="paper"] .brand-name { font:600 23px/1.35 Georgia,serif; letter-spacing:.08em; }
 :root[data-theme="paper"] .app .sidebar { background-image:linear-gradient(#eff5fb91,transparent 52%); }
 :root[data-theme="paper"] .app .topbar { background:var(--panel); }
-:root[data-theme="paper"] .writing-scene { --veil:#e5edf7; box-shadow:inset 0 2px #fafcffaa; }
 :root[data-theme="paper"] .eyebrow::before { content:"❄  "; font-size:16px; }
 :root[data-theme="paper"] .app .nav button.active { box-shadow:0 3px 9px #68799214; background:var(--panel); }
 :root[data-theme="paper"] .app .save-dot { background:var(--accent); }
@@ -150,17 +128,14 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="ink"] .app .save-dot, :root[data-theme="ink"] .app .eyebrow::before {
   background:var(--accent); box-shadow:0 0 6px #e3f887aa,0 0 14px #ccd68a88; border-radius:50%;
 }
-:root[data-theme="ink"] .app .writing-scene { --veil:#172023; }
 :root[data-theme="ink"] .app .lex-letter { background:#2b3328; color:var(--accent); }
 
 :root[data-theme="sakura"] .brand-name { font:italic bold 25px/1.3 Georgia,serif; color:var(--accent); }
-:root[data-theme="sakura"] .writing-scene { --veil:#f3e4ea; border-radius:36px 8px 36px 8px; }
 :root[data-theme="sakura"] .eyebrow::before { content:"❀  "; font-size:15px; }
 :root[data-theme="sakura"] .sidebar .nav button.active { background:#e6d3dc; color:#75455b; box-shadow:0 4px 10px #85506810; }
 :root[data-theme="sakura"] .app :is(.novel-card,.lex-phrase) { border-radius:25px 8px 25px 8px; }
 :root[data-theme="sakura"] .app .lex-tag { border-radius:18px; }
 :root[data-theme="sakura"] .app .lex-letter { border-radius:50% 50% 50% 10%; }
-:root[data-theme="sakura"] .app .calendar-day { border-radius:15px 6px; }
 :root[data-theme="sakura"] :is(.button.primary,.lex-primary) { box-shadow:0 5px 11px #84546c1c; }
 :root[data-theme="sakura"] .app .save-dot { background:var(--accent); border-radius:90% 0; }
 
@@ -170,7 +145,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   mask:url("../assets/themes/reed.svg") center/contain no-repeat;
 }
 :root[data-theme="bamboo"] .brand-name { letter-spacing:.08em; font-size:23px; color:var(--accent); }
-:root[data-theme="bamboo"] .writing-scene { --veil:#edf0dd; border-radius:7px 32px; }
 :root[data-theme="bamboo"] .sidebar .nav button.active {
   color:#28523a; background:#cadbc2; box-shadow:inset 3px 0 #487555; border-radius:4px 18px 18px 4px;
 }
@@ -184,10 +158,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="bamboo"] .app :is(.lex-word,.lex-phrase) { border-top-color:#9db68e; }
 
 /* Accents originally chosen for just one brightness must follow the palette. */
-:root[data-alternate] .app .writing-scene {
-  --veil:color-mix(in srgb,var(--panel-soft) 60%,var(--panel));
-  box-shadow:none;
-}
 :root[data-alternate] .app .sidebar { background-image:none; }
 :root[data-alternate] .app .sidebar .nav button.active {
   background:color-mix(in srgb,var(--accent) 14%,var(--panel));
@@ -234,6 +204,17 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .color-modes input:checked + span { background:var(--accent); color:var(--accent-ink); }
 .color-modes input:focus-visible + span { outline:2px solid var(--text); outline-offset:1px; }
 
+.brightness-control {
+  display:flex; align-items:center; gap:10px; padding-left:15px; color:var(--muted);
+  border-left:1px solid var(--line); font-size:13px; min-width:0;
+}
+.brightness-control input { width:clamp(104px,12vw,164px); }
+#brightness-value { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+#brightness-reset {
+  display:grid; place-items:center; color:var(--muted); background:none; border:none;
+  width:34px; height:34px; padding:0; border-radius:50%;
+}
+#brightness-reset:hover { color:var(--accent); background:var(--panel-soft); }
 .theme-list { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
 .theme-option {
   display:grid; grid-template-columns:49% minmax(0,1fr) auto; align-items:center; position:relative;
@@ -265,19 +246,11 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .theme-option:hover { border-color:var(--accent); }
 #appearance-dialog footer { border-top:1px solid var(--line); padding-top:15px; }
 #appearance-dialog footer .button { min-width:96px; justify-content:center; font-size:14px; padding:10px 18px; }
-@media (max-width:960px) {
-  .writing-scene { padding:19px 46% 19px 22px; }
-  .writing-scene::before { width:57%; }
-}
 @media (max-width:600px) {
   .sidebar .brand-mark { width:30px; height:30px; }
   .brand-mark::before { width:21px; height:21px; }
   .app .sidebar .brand-name { font-size:18px; }
   .app .main:has(#library.active,#overview.active) .content { padding-top:13px; }
-  .writing-scene { min-height:128px; padding:16px 44% 16px 16px; }
-  .writing-scene::before { width:60%; background-image:linear-gradient(90deg,var(--veil),transparent 49%),var(--scene); }
-  .writing-scene .eyebrow { font-size:9px; letter-spacing:.08em; }
-  .writing-scene h1 { font-size:23px; margin:5px 0 0; }
 }
 
 /* The selected scene stays in view next to its controls. */
@@ -349,21 +322,22 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 .motion-sliders svg { color:var(--muted); }
 .motion-sliders output { color:var(--accent); text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
-.motion-sliders input {
-  appearance:none; border:none; padding:0; margin:0; width:100%; min-width:0; cursor:pointer;
+.motion-sliders input { width:100%; }
+:is(.motion-sliders,.brightness-control) input {
+  appearance:none; border:none; padding:0; margin:0; min-width:0; cursor:pointer;
   height:34px; border-radius:6px; accent-color:var(--accent); touch-action:pan-y;
   background:linear-gradient(to right,var(--accent) var(--fill),var(--line) var(--fill)) center/100% 4px no-repeat;
 }
-.motion-sliders input::-webkit-slider-thumb {
+:is(.motion-sliders,.brightness-control) input::-webkit-slider-thumb {
   appearance:none; width:16px; height:16px; border-radius:50%; background:var(--accent);
   border:2px solid var(--panel); box-shadow:0 0 0 1px var(--accent);
 }
-.motion-sliders input::-moz-range-track { background:transparent; }
-.motion-sliders input::-moz-range-thumb {
+:is(.motion-sliders,.brightness-control) input::-moz-range-track { background:transparent; }
+:is(.motion-sliders,.brightness-control) input::-moz-range-thumb {
   width:12px; height:12px; border-radius:50%; background:var(--accent);
   border:2px solid var(--panel); box-shadow:0 0 0 1px var(--accent);
 }
-.motion-sliders input:active::-webkit-slider-thumb { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent); }
+:is(.motion-sliders,.brightness-control) input:active::-webkit-slider-thumb { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent); }
 .motion-panel :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .motion-panel :disabled { cursor:default; }
 .motion-panel:has(input:disabled) .motion-sliders, #motion-reset:disabled { opacity:.54; }
@@ -376,8 +350,11 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 @media (max-width:980px) {
   .appearance-body { grid-template-columns:minmax(0,1fr); margin:16px 0; }
   .theme-option { min-height:68px; }
-  #appearance-dialog header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; }
-  #appearance-dialog .color-modes { grid-area:2/1/3/-1; margin-left:0; }
+  #appearance-dialog header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; }
+  #appearance-dialog header > div:first-child { grid-column:1/3; }
+  #appearance-dialog .color-modes { grid-area:2/1; margin-left:0; }
+  .brightness-control { grid-area:2/2/3/-1; }
+  .brightness-control input { flex:1; min-width:0; width:0; }
 }
 @media (min-width:681px) and (max-width:980px) {
   .motion-panel { display:grid; grid-template-columns:minmax(0,1fr) 52%; gap:8px 22px; align-items:center; }
@@ -388,7 +365,9 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   #appearance-dialog { padding:14px; width:calc(100% - 18px); }
   #appearance-title { font-size:21px; }
   #appearance-hint,#appearance-status { font-size:12px; }
-  .color-modes span { padding:3px 4px; font-size:12px; gap:4px; }
+  #appearance-dialog header { gap:6px 10px; }
+  .brightness-control { gap:6px; padding-left:10px; }
+  .color-modes span { padding:3px 9px; font-size:12px; gap:4px; }
   .color-modes svg { width:15px; height:15px; }
   .theme-list { gap:9px; }
   .theme-option { min-height:clamp(54px,7.4dvh,68px); grid-template-columns:43% minmax(0,1fr) auto; }
@@ -403,9 +382,13 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   #motion-heading { font-size:14px; }
   .motion-sliders { gap:0; }
   .motion-sliders label { grid-template-columns:16px 51px minmax(0,1fr) 39px; gap:6px; font-size:13px; min-height:39px; }
-  .motion-sliders input { height:39px; }
-  .motion-sliders input::-webkit-slider-thumb { width:19px; height:19px; }
+  :is(.motion-sliders,.brightness-control) input { height:39px; }
+  :is(.motion-sliders,.brightness-control) input::-webkit-slider-thumb { width:19px; height:19px; }
   #appearance-dialog footer { padding-top:10px; }
+}
+@media (max-width:540px) {
+  #appearance-dialog .color-modes { grid-column:1/-1; }
+  .brightness-control { grid-area:3/1/4/-1; padding-left:0; gap:10px; border:none; }
 }
 @media (max-width:440px) {
   .theme-caption { grid-template-columns:minmax(0,1fr); }
@@ -416,7 +399,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 @media (forced-colors:active) {
   .color-modes input:checked + span { outline:2px solid Highlight; }
-  .motion-sliders input { appearance:auto; }
+  :is(.motion-sliders,.brightness-control) input { appearance:auto; }
   .theme-option input { appearance:auto; }
   .theme-option input:checked::after { display:none; }
 }
