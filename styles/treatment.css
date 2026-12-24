@@ -24,28 +24,24 @@
   --paper:color-mix(in srgb, var(--panel), var(--bg) 20%);
   --dim:color-mix(in srgb, var(--muted), var(--text) 22%);
   --wash:color-mix(in srgb, var(--accent) 11%, var(--panel));
-  --sky:#43595a; --mist:#a6b69a; --ridge:#597268; --pine:#324741; --forest:#1b2b28;
   --gutter:clamp(24px,3vw,58px);
   --note:#e5bd86;
   height:100%; min-width:0; color:var(--text);
 }
-:root[data-theme="midnight"] #treatment {
-  --sky:#445878; --mist:#a9bbd2; --ridge:#62759d; --pine:#3b4c70; --forest:#23334d;
-}
 :root[data-theme="amber"] #treatment {
-  --sky:#8cbfbe; --mist:#eaf2dc; --ridge:#77a69a; --pine:#456e68; --forest:#294e53; --note:#406b61;
+  --note:#406b61;
 }
 :root[data-theme="bamboo"] #treatment {
-  --sky:#95b294; --mist:#f4f0ce; --ridge:#82a57c; --pine:#4e7956; --forest:#264c3e; --note:#42623c;
+  --note:#42623c;
 }
 :root[data-theme="sakura"] #treatment {
-  --sky:#ebced7; --mist:#f9eaeb; --ridge:#c496a7; --pine:#a16f83; --forest:#794d62; --note:#8e4d63;
+  --note:#8e4d63;
 }
 :root[data-theme="paper"] #treatment {
-  --sky:#9cb6d3; --mist:#ecf4ff; --ridge:#91abc7; --pine:#5b7893; --forest:#39546e; --note:#426382;
+  --note:#426382;
 }
 :root[data-theme="ink"] #treatment {
-  --sky:#354950; --mist:#97ae9e; --ridge:#455c61; --pine:#25383a; --forest:#152124; --note:#c6d29d;
+  --note:#c6d29d;
 }
 #treatment.active, #timeline.active, #character-info.active, #characters.active { display:flex; flex-direction:column; }
 #treatment [hidden], #treatment[aria-busy] > :is(#treatment-empty,#treatment-workspace) { display:none !important; }
@@ -118,10 +114,6 @@
   isolation:isolate; position:relative; background:color-mix(in srgb,var(--panel) 94%,var(--accent));
 }
 .episode-cover { padding:23px var(--gutter) 25px; border-bottom:1px solid var(--line); }
-.story-landscape {
-  position:absolute; z-index:-1; inset:auto 0 0 auto; width:min(98%,740px); height:100%; pointer-events:none;
-  mask-image:linear-gradient(to right,transparent 8%,#0001 23%,#0008 49%,#000 75%);
-}
 .episode-top, .episode-section, .episode-kicker { display:flex; align-items:center; justify-content:space-between; }
 .episode-kicker { gap:10px; font-size:14px; color:var(--accent); font-weight:600; }
 .episode-cover .episode-kicker::before { content:""; width:23px; height:2px; border-radius:3px; background:var(--accent); }
@@ -144,7 +136,6 @@
   font-weight:650; letter-spacing:-.015em; overflow-wrap:anywhere; text-wrap:pretty;
 }
 .episode-title:focus { box-shadow:0 1px var(--accent); }
-.episode-cover:has(.episode-title:focus) .story-landscape { opacity:.45; }
 .episode-meta, .episode-date { display:flex; align-items:center; gap:9px; font-size:13px; min-width:0; }
 .episode-meta { gap:16px; flex-wrap:wrap; color:color-mix(in srgb,var(--text),var(--muted) 18%); }
 .episode-date { overflow-wrap:anywhere; max-width:60%; }
@@ -240,13 +231,11 @@
 .treatment-reading-entry .episode-date { color:var(--dim); font-size:12px; }
 #treatment .treatment-reading-entry p { margin-top:20px; white-space:pre-wrap; }
 #treatment-empty { overflow:auto; padding:clamp(26px,5vw,90px); }
-#treatment-empty .story-landscape { border-radius:inherit; max-height:260px; }
 #treatment-empty p { color:var(--dim); margin:10px 0 24px; max-width:50%; }
 #treatment-empty h2 { font-size:23px; }
 
 @container (max-width:570px) {
   .episode-cover { --gutter:20px; padding-block:14px 20px; }
-  .episode-cover .story-landscape { height:90%; mask-image:linear-gradient(to right,transparent 30%,#0002 47%,#000e 76%),linear-gradient(transparent,#000 20%); mask-composite:intersect; }
   #treatment .episode-title { width:80%; }
   .episode-meta { gap:10px; font-size:12px; }
   .episode-date { max-width:52%; }
@@ -283,25 +272,24 @@
   #treatment-browse { grid-area:2 / 1; gap:5px; font-size:12px; }
 }
 @media (max-width:600px) {
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) { flex-direction:column; }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .sidebar {
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) { flex-direction:column; }
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) .sidebar {
     display:flex; flex-direction:row; flex:none; align-items:center; padding:calc(6px + env(safe-area-inset-top)) 8px 6px;
   }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .sidebar > :not(#project-nav,.settings-nav) { display:none; }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) #project-nav {
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) .sidebar > :not(#project-nav,.settings-nav) { display:none; }
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) #project-nav {
     border:0; padding:0 14px 0 0; margin:0; flex:1;
     mask-image:linear-gradient(to left,transparent,#000 16px);
   }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .settings-nav { flex:none; width:auto; margin:0; padding:0; }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .settings-nav .nav-text { display:none; }
-  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .topbar { height:37px; padding-inline:13px; }
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) .settings-nav { flex:none; width:auto; margin:0; padding:0; }
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) .settings-nav .nav-text { display:none; }
+  .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active,#chapters.active,#worldbuilding.active) .topbar { height:37px; padding-inline:13px; }
   .app:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) .main { flex:1; }
   .content:has(#treatment.active,#timeline.active,#character-info.active,#characters.active,#maps.active,.lexicon.active) { padding:12px 10px calc(10px + env(safe-area-inset-bottom)); }
   #treatment { --gutter:19px; }
   .treatment-toolbar { margin:0 2px 12px; }
   #treatment-empty p { max-width:none; }
   #treatment-empty { padding:28px 18px 160px; }
-  #treatment-empty .story-landscape { height:150px; mask-image:linear-gradient(transparent,#000 80%); width:100%; }
   #treatment .episode-title { font-size:22px; }
   .episode-controls { margin-right:-7px; }
   .episode-controls > button { width:36px; height:33px; }

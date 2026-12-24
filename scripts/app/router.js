@@ -22,6 +22,20 @@ let onNavigate;
 let activePage;
 let navigation = 0;
 
+// In the horizontal menu, reveal a tab opened from a shortcut without
+// scrolling the editor or disturbing a tab that is already in view.
+function revealActiveTool() {
+  const nav = $("#project-nav");
+  if (nav.hidden || nav.scrollWidth <= nav.clientWidth) return;
+  const tab = nav.querySelector("button.active");
+  if (!tab) return;
+  const strip = nav.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < strip.left || item.right > strip.right - 14) {
+    nav.scrollLeft += item.left - strip.left - (strip.width - item.width) / 2;
+  }
+}
+
 function updateNavigation(page) {
   document.querySelectorAll(".page").forEach(section => section.classList.toggle("active", section.id === page));
   $("#library-link").classList.toggle("active", page === "library");
@@ -35,6 +49,7 @@ function updateNavigation(page) {
   $("#crumb-page").textContent =
     page === "library" ? "" : `${data.title || "นิยายไม่มีชื่อ"} / ${pageLabels[page] || ""}`;
   onNavigate(page);
+  if (data) requestAnimationFrame(revealActiveTool);
 }
 
 export function showPage(page) {
@@ -90,6 +105,7 @@ function returnToLibrary() {
 export function initRouter(pages, onPageChange) {
   views = pages;
   onNavigate = onPageChange;
+  new ResizeObserver(revealActiveTool).observe($("#project-nav"));
   $("#library-link").addEventListener("click", returnToLibrary);
   $("#crumb-library").addEventListener("click", returnToLibrary);
   document.querySelectorAll("#project-nav [data-page], [data-goto]").forEach(button => {

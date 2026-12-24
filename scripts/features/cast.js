@@ -136,12 +136,6 @@ function choose(index) {
 
 export function openProfiles(personId = null) {
   if (!data) return;
-  const nav = $("#project-nav");
-  const currentTab = nav.querySelector('[data-page="character-info"]');
-  if (currentTab && nav.scrollWidth > nav.clientWidth) {
-    nav.scrollLeft += currentTab.getBoundingClientRect().left - nav.getBoundingClientRect().left
-      - (nav.clientWidth - currentTab.offsetWidth) / 2;
-  }
   const empty = !data.characters.length;
   const chosen = data.characters.find(p => p.id === personId) || selected() || data.characters[0];
   selection.set(data,chosen?.id);

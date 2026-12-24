@@ -45,7 +45,7 @@ export function edgeMarkup(edge, people) {
 
 export function emptyBoard() {
   return `<div class="diagram-empty">
-    <div>${["fox","moth","lotus"].map((mark,i) => badge({emblem:mark,color:["#ecae75","#76c9be","#bc9bea"][i]})).join("")}</div>
+    <svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>
     <h2>เริ่มแผนผังตัวละคร</h2>
     <p>เพิ่มตัวละครอย่างน้อยสองคน แล้วเชื่อมความสัมพันธ์ของทั้งคู่</p>
     <button type="button" id="add-character-bottom">${icon("plus")}สร้างตัวละคร</button>

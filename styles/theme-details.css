@@ -1,0 +1,183 @@
+/* Shared artwork and small details for the writing tools and the standalone map.
+   Keep the editing surfaces, user covers and drawing canvas separate. */
+:root, [data-skin] {
+  --blush:color-mix(in srgb,#ed8d91 76%,var(--panel));
+  --tint-art:color-mix(in srgb,var(--accent) 28%,var(--panel));
+  --art-ink:color-mix(in srgb,var(--accent) 68%,var(--text));
+}
+:root {
+  --soft-ink:color-mix(in srgb,var(--accent) 13%,var(--panel));
+  --rim:color-mix(in srgb,var(--accent-ink) 25%,transparent);
+  --stitch:color-mix(in srgb,var(--accent) 50%,var(--line));
+}
+/* Pine needles, an observatory arch, a wave, a quilt, a firefly, a petal and bamboo. */
+:root:not([data-theme]) {
+  --frame:22px 9px; --key:16px 6px; --chip:12px 5px;
+  --press:inset 0 -3px var(--rim); --tab:inset 3px 0 var(--accent);
+  --day:50% 28% 48% 48%; --nib:1.9;
+}
+:root[data-theme=midnight] {
+  --frame:24px 24px 12px 12px; --key:19px 19px 10px 10px; --chip:13px 13px 6px 6px;
+  --press:inset 0 0 0 3px var(--accent),inset 0 0 0 4px var(--rim);
+  --tab:inset 0 0 0 1px var(--stitch); --day:50% 50% 24% 24%; --nib:1.55;
+}
+:root[data-theme=amber] {
+  --frame:10px 27px; --key:9px 22px; --chip:6px 14px;
+  --press:inset 0 -3px var(--rim),0 3px 0 var(--soft-ink); --tab:inset 0 -2px var(--stitch);
+  --day:50% 50% 50% 12%; --nib:1.8;
+}
+:root[data-theme=paper] {
+  --frame:18px; --key:12px; --chip:9px;
+  --press:0 3px 0 color-mix(in srgb,var(--accent) 36%,var(--panel));
+  --tab:inset 0 -2px var(--line); --day:30%; --nib:2;
+}
+:root[data-theme=ink] {
+  --frame:24px; --key:24px; --chip:17px;
+  --press:0 0 12px color-mix(in srgb,var(--accent) 23%,transparent);
+  --tab:inset 0 0 0 1px var(--stitch),0 0 8px var(--soft-ink);
+  --day:50%; --nib:1.65;
+}
+:root[data-theme=sakura] {
+  --frame:20px; --key:22px; --chip:14px;
+  --press:0 4px 10px #84546c1c; --tab:inset 3px 0 var(--accent);
+  --day:50%; --nib:1.75;
+}
+:root[data-theme=bamboo] {
+  --frame:7px 19px 7px 19px; --key:5px 14px 5px 14px; --chip:4px 12px;
+  --press:inset 4px 0 var(--rim), inset 6px 0 var(--accent),inset 7px 0 var(--rim);
+  --tab:inset 3px 0 var(--accent),inset 5px 0 var(--panel);
+  --day:42% 14%; --nib:1.85;
+}
+
+/* A small face identifies a tool even when the sidebar collapses. */
+.tool-face,.tool-friend,.sample-friend,.journal-friend,.story-friend {
+  pointer-events:none; user-select:none; fill:none; stroke:currentColor;
+  stroke-linecap:round; stroke-linejoin:round; color:var(--art-ink);
+}
+.tool-face { width:49px; height:28px; margin-right:10px; vertical-align:-3px; }
+:root .tool-friend { display:block; margin-inline:auto; }
+.app .nav-icon { display:grid; place-items:center; flex:none; }
+.app .nav-icon svg { width:18px; height:18px; stroke-width:var(--nib); pointer-events:none; }
+.app .sidebar .nav button { border-radius:var(--chip); }
+:root .app > .sidebar .nav button.active {
+  background:var(--soft-ink); color:var(--accent); box-shadow:var(--tab);
+}
+.app .nav button.active::after, .app .writing-tip strong::before,
+#chapter-word-archive-title::before,.worldbuilding-index-heading strong::before,
+.episode-cover .episode-kicker::before,.chronicle-kicker::before {
+  content:""; display:inline-block; flex:none; width:15px; height:15px; background:var(--accent);
+  mask:var(--stamp) center/contain no-repeat; vertical-align:-2px;
+}
+.app .nav button.active::after { margin-left:auto; width:12px; height:12px; }
+.app .writing-tip strong::before,.worldbuilding-index-heading strong::before { margin-right:6px; }
+#chapter-word-archive-title { justify-content:flex-start; gap:7px; }
+:root .app :is(.desk-icon,.lex-icon,.map-icon,.cast-icon,.story-icon,.time-icon,.diagram-icon):not([stroke-width="4"]),
+.map-interface .map-icon { stroke-width:var(--nib); }
+
+/* Flat, small illustrations leave space for long titles and editable text. */
+:is(#cast-empty,#treatment-empty,#timeline-empty) .tool-friend {
+  position:absolute; right:7%; top:50%; transform:translateY(-50%); width:min(32%,240px); z-index:-1;
+}
+.diagram-empty .tool-friend { width:min(42%,172px); margin-bottom:16px; }
+:root :is(.episode-cover,.cast-cover,.chronicle-cover,#cast-empty,#timeline-empty,#treatment-empty) {
+  background:color-mix(in srgb,var(--panel) 96%,var(--accent));
+}
+:is(.episode-cover,.chronicle-cover,.cast-cover) .tool-friend {
+  position:absolute; right:var(--gutter); bottom:10%; width:min(19%,128px); max-height:50%; z-index:-1;
+}
+.cast-cover .tool-friend { right:65px; max-height:68%; bottom:17%; }
+@container (max-width:640px) {
+  :is(.episode-cover,.chronicle-cover,.cast-cover) .tool-friend { display:none; }
+  #treatment .episode-title, #timeline .chronicle-title { width:100%; }
+}
+
+/* Shapes, edge treatments and selected states repeat across all tools. */
+:root :is(.story-hero,.calendar-layout,.desk-hero,.story-panels > .card,
+  #diagram-workspace,#cast-directory,#character-record-list,#treatment-outline,#treatment-list,
+  #timeline-outline,#timeline-list,.lex-sidebar,.lex-word,.lex-phrase,.worldbuilding-layout,
+  #assistant .assistant-workspace,#assistant-panel,.chapter-sidebar,.chapter-editor,
+  .map-interface main,.map-interface #panel,dialog) {
+  border-radius:var(--frame);
+}
+:root :is(.treatment-modes,.cast-modes,.diagram-tabs,.chronicle-switcher,.lex-views,
+  .treatment-modes button,.cast-modes button,.diagram-tabs button,.lex-views button,
+  .episode-controls,.chronicle-controls,#diagram-workspace .diagram-switch,
+  #treatment .treatment-episode,#cast-rows button,#phrase-folders button,
+  #assistant .assistant-history-item,#assistant-panel .assistant-mini-history-item,
+  .worldbuilding-toc-link,.chapter-word-file,.map-interface .switch,.map-interface .zoom,
+  .map-interface .toolbar button,#library-calendar .custom-select-trigger,#library-calendar input,
+  #library-calendar textarea,.theme-option,.color-modes span) {
+  border-radius:var(--chip);
+}
+:root :is(#create-novel,.desk-actions .button,.button.primary,.google-signin,#chapter-word-upload-button,
+  #add-character,#add-character-bottom,#add-character-record,#add-character-record-bottom,
+  #add-treatment-episode,#treatment-start,#add-event,#add-event-bottom,
+  .lexicon .lex-action,#assistant .assistant-history-new,#assistant .assistant-compose button,
+  #assistant-panel .assistant-compose button,.map-interface .actions button,.map-interface #add-pin,
+  .map-interface .empty button,.map-interface #done) {
+  border-radius:var(--key);
+}
+:root :is(.button.primary,.google-signin,#add-character,#add-character-bottom,#add-character-record,
+  #add-character-record-bottom,#add-treatment-episode,#treatment-start,#add-event,#add-event-bottom,
+  .lexicon .lex-primary,#assistant .assistant-history-new,.map-interface .actions .primary):enabled {
+  box-shadow:var(--press);
+}
+:root[data-theme=paper] :is(.button.primary,#add-character,#add-character-record,#add-treatment-episode,
+  #add-event,.lexicon .lex-primary,#assistant .assistant-history-new,.map-interface .actions .primary):enabled {
+  outline:1px dashed var(--rim); outline-offset:-4px;
+}
+:root :is(.button.primary,.lex-primary,#add-character,#add-character-record,#add-treatment-episode,
+  #add-event,.map-interface .actions .primary):focus-visible {
+  outline:2px solid var(--text); outline-offset:3px;
+}
+:root :is(.treatment-modes,.cast-modes,.diagram-tabs,.lex-views,.map-interface .toolbar) button[aria-pressed=true],
+#assistant .assistant-history-item.active,.worldbuilding-toc-link.active {
+  background:var(--soft-ink); color:var(--accent); box-shadow:var(--tab);
+}
+#assistant .assistant-chat-mark { color:var(--art-ink); width:52px; height:34px; background:none; border-radius:0; }
+#assistant .assistant-empty-mark {
+  width:clamp(90px,16vh,146px); height:auto; margin:0 auto 8px;
+  background:none; border:0; box-shadow:none;
+}
+.assistant-empty-mark .tool-friend { width:100%; }
+#chapters .page-heading .eyebrow,.worldbuilding-page-heading .eyebrow { display:none; }
+:root #assistant-launcher { border-radius:var(--key); box-shadow:var(--press); }
+
+/* Match the calendar badge to its companion. */
+.calendar-day span { border-radius:var(--day); }
+.calendar-day.has-entry span::after { width:10px; height:9px; bottom:5%; }
+:root[data-theme=ink] .calendar-day.selected span::before,
+:root[data-theme=bamboo] .calendar-day.selected span::before {
+  content:""; position:absolute; left:16%; top:-6%; width:23%; height:23%; border-radius:50%;
+  background:var(--accent); box-shadow:18px 0 var(--accent);
+}
+:root[data-theme=ink] .calendar-day.selected span::before {
+  left:24%; top:-13%; width:16%; height:31%; border-radius:65%;
+  box-shadow:14px 0 var(--accent);
+}
+:root[data-theme=paper] .calendar-day.today:not(.selected) span {
+  box-shadow:none; outline:1px dashed var(--accent); outline-offset:-1px;
+}
+:root[data-theme=midnight] .calendar-day.selected span { box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--stitch); }
+
+/* A theme sample keeps its own palette even inside a different theme. */
+.theme-option .sample-friend {
+  position:absolute; top:4%; left:0; width:94%; height:92%; stroke-width:2.4; color:var(--art-ink);
+}
+.theme-option .theme-weather { opacity:.65; }
+@media (max-width:800px) {
+  .tool-face { width:38px; height:23px; margin-right:7px; vertical-align:-3px; }
+  .app .nav button.active::after { display:none; }
+}
+@media (max-width:600px) {
+  #chapters .page-heading .subtitle,.worldbuilding-page-heading .subtitle { display:none; }
+  :is(#cast-empty,#treatment-empty,#timeline-empty) .tool-friend {
+    right:50%; transform:translateX(50%); top:auto; bottom:10px; width:162px;
+  }
+}
+@media (max-width:480px) {
+  .tool-face { width:32px; height:20px; margin-right:5px; }
+}
+@media (max-width:340px) {
+  .map-interface .tool-face { display:none; }
+}

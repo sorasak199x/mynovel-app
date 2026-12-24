@@ -36,6 +36,8 @@
   <link rel="stylesheet" href="styles/theme-motion.css">
   <link rel="stylesheet" href="styles/home.css">
   <link rel="stylesheet" href="styles/covers.css">
+  <link rel="stylesheet" href="styles/theme-details.css">
+  <script type="module" src="scripts/ui/theme-art.js"></script>
   <script type="module" src="scripts/ui/theme-motion.js"></script>
 </head>
 <body class="auth-required">
@@ -60,7 +62,6 @@
       <div class="brand">
         <div class="brand-mark">f</div>
         <div class="brand-copy"><div class="brand-name">fable</div><div class="brand-note">your story, taking shape</div></div>
-        <span class="sidebar-scene" aria-hidden="true"></span>
       </div>
       <div class="workspace-label">พื้นที่ทำงาน</div>
       <nav class="nav" aria-label="เมนูพื้นที่ทำงาน">
@@ -84,7 +85,7 @@
         <button type="button" id="appearance-open" aria-label="ตั้งค่า" title="ตั้งค่า" aria-haspopup="dialog" aria-controls="appearance-dialog"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">ตั้งค่า</span></button>
       </nav>
       <div class="side-bottom">
-        <div class="writing-tip"><strong>✦ พื้นที่ของคุณ</strong><p>ทุกเรื่องมีพื้นที่และเครื่องมือเป็นของตัวเอง</p></div>
+        <div class="writing-tip"><strong>พื้นที่ของคุณ</strong><p>ทุกเรื่องมีพื้นที่และเครื่องมือเป็นของตัวเอง</p></div>
         <div class="account"><div class="avatar" id="account-avatar">?</div><span class="account-name" id="account-name">ยังไม่ได้เข้าสู่ระบบ</span><button class="account-drive-connect" id="chapter-word-connect-drive" type="button" hidden>เชื่อมต่อ Google Drive</button><button class="account-signout" id="signout-button" type="button" hidden>ออกจากระบบ</button></div>
       </div>
     </aside>
@@ -136,15 +137,7 @@
                     <h2>บันทึกประจำวัน</h2>
                     <div id="checkin-date-label" aria-live="polite"></div>
                   </div>
-                  <svg class="journal-cat" aria-hidden="true" focusable="false" viewBox="0 0 98 54">
-                    <g fill="var(--panel)" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
-                      <path d="M18 44q-3-10 2-17Q19 6 23 6q3-1 15 10 9-3 19-1Q69 3 72 4q4 1 4 22 6 9 3 18"/>
-                      <path fill="var(--cat-tint)" stroke="none" d="m25 22 1-10 7 6Zm37-5 8-7 1 11Z"/>
-                      <path fill="none" d="M34 31v2m27-3v2m-18 3q3 4 5-1 3 4 6 0M20 36l-9-2m67 1 9-3M6 44h85"/>
-                      <path stroke="var(--blush)" stroke-width="4" d="M28 37h4m31-1h4"/>
-                      <ellipse cx="28" cy="44" rx="7" ry="5.5"/><ellipse cx="69" cy="44" rx="7" ry="5.5"/>
-                    </g>
-                  </svg>
+                  <svg class="journal-friend" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>
                 </div>
                 <div class="two-fields">
                   <div class="field"><label for="checkin-project">นิยาย</label><select class="checkin-project-select" id="checkin-project"></select></div>
@@ -180,30 +173,7 @@
                 <button type="button" class="button" data-goto="timeline"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-time"></use></svg>ไทม์ไลน์</button>
               </div>
             </div>
-            <svg class="story-cat" viewBox="0 0 220 144" aria-hidden="true" focusable="false">
-              <!-- Two books and a sleeping reading companion. -->
-              <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path opacity=".35" d="M12 126h193"/>
-                <path fill="var(--cat-tint)" d="M169 106H39c-15 0-15 20 0 20h130z"/>
-                <path fill="var(--panel)" d="M170 110H42c-9 0-9 12 0 12h128q-4-6 0-12Z"/>
-                <path d="M132 116h26m-113 0h13" opacity=".4"/>
-                <path fill="var(--accent)" d="M67 115v19l6-5 6 5v-19Z" stroke="none"/>
-                <path fill="var(--cat-tint)" d="M47 88h126c13 0 13 18 0 18H47Z"/>
-                <path fill="var(--panel)" d="M46 92h118c8 0 8 10 0 10H46q4-5 0-10Z"/>
-                <path fill="var(--panel)" d="M81 69q10-36 50-36c28 0 43 17 43 39q0 16-25 16H87Z"/>
-                <path stroke="var(--cat-tint)" stroke-width="7" d="m123 38 2 8m10-8 1 11m10-8-1 7"/>
-                <path fill="var(--cat-tint)" d="M164 67c12-1 24 7 21 20-3 14-25 13-37 7-9-4-17-5-25-4-12 1-13-12-2-14 21-4 26 9 45 7 6-1 6-7-1-7"/>
-                <path d="M145 80q-5 3-5 10m16-6q-4 4-3 11" opacity=".55"/>
-                <path fill="var(--panel)" d="M40 61q-3-18 0-25 2-5 18 8 12-4 24-1 12-15 16-13 4 3 6 23c13 25-3 35-31 35-25 0-44-6-33-27Z"/>
-                <path fill="var(--cat-tint)" stroke="none" d="M44 52l-1-11 9 6Zm44-7 7-9 3 14Z"/>
-                <path stroke="var(--cat-tint)" stroke-width="5" d="m64 46 1 4m7-5 1 7m6-6 1 4"/>
-                <path d="M51 65q5 6 10-1m21-2q6 6 10-1m-25 9q3 4 6-1 4 4 7-1m-9-2 2 1 1-1M29 67l13 2m-12 7 12-2m58-10 12-4m-11 10 11-1"/>
-                <path stroke="var(--blush)" stroke-width="4" d="m50 73 5-1m36-3 5-1"/>
-                <path fill="var(--panel)" d="M50 82c-9 0-11 13 0 13 12 0 10-12 4-12m37-1c-11 0-13 13-1 13 11 0 10-12 4-12"/>
-                <path stroke="var(--accent)" d="m22 48 7-1-6 8 8-1m-23-20 11-2-8 13 11-2"/>
-              </g>
-              <path fill="var(--accent)" d="M178 15q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Zm16 23q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z"/>
-            </svg>
+            <svg class="story-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>
           </header>
           <div class="story-panels">
             <section class="card story-details" aria-labelledby="story-details-title">
@@ -236,7 +206,7 @@
         </section>
         <section class="page" id="characters">
           <header class="diagram-heading">
-            <h1>แผนผังตัวละคร</h1>
+            <h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>แผนผังตัวละคร</h1>
             <div class="diagram-tabs" role="group" aria-label="มุมมองความสัมพันธ์">
               <button type="button" id="diagram-graph-toggle" aria-pressed="true"><i data-symbol="network"></i>แผนผัง</button>
               <button type="button" id="diagram-list-toggle" aria-pressed="false"><i data-symbol="list"></i>รายการ</button>
@@ -294,7 +264,7 @@
         </section>
         <section class="page" id="character-info">
           <header class="cast-toolbar">
-            <h1>ข้อมูลตัวละคร</h1>
+            <h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>ข้อมูลตัวละคร</h1>
             <button type="button" id="cast-browse" aria-controls="cast-directory" aria-expanded="false"><span data-cast-icon="list"></span>รายชื่อ</button>
             <div class="cast-modes" role="group" aria-label="มุมมองตัวละคร">
               <button type="button" id="cast-profile-toggle" aria-pressed="true"><span data-cast-icon="person"></span>ประวัติ</button>
@@ -326,7 +296,7 @@
         </section>
         <section class="page worldbuilding-page" id="worldbuilding">
           <div class="page-heading">
-            <div class="worldbuilding-page-heading"><div class="worldbuilding-mark" aria-hidden="true">W</div><div><div class="eyebrow">WORLD ARCHIVE</div><h1>สารานุกรมโลกนิยาย</h1><p class="subtitle">คลังความรู้และบทความเกี่ยวกับโลกในเรื่องของคุณ</p></div></div>
+            <div class="worldbuilding-page-heading"><div><div class="eyebrow">WORLD ARCHIVE</div><h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>สารานุกรมโลกนิยาย</h1><p class="subtitle">คลังความรู้และบทความเกี่ยวกับโลกในเรื่องของคุณ</p></div></div>
             <div class="worldbuilding-toolbar">
               <div class="worldbuilding-search-wrap">
                 <svg class="worldbuilding-search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"></circle><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
@@ -348,7 +318,7 @@
         <section class="page" id="maps"><span id="map-opening" role="status">กำลังเตรียมแผนที่…</span><iframe id="cartographer-frame" allowfullscreen title="หอแผนที่โลกแฟนตาซี" data-opening ></iframe></section>
         <section class="page" id="treatment">
           <header class="treatment-toolbar">
-            <h1>ทรีตเมนต์</h1>
+            <h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>ทรีตเมนต์</h1>
             <button type="button" id="treatment-browse" aria-expanded="false" aria-controls="treatment-outline"><span data-story-icon="list"></span>สารบัญ</button>
             <div class="treatment-modes" role="group" aria-label="มุมมองทรีตเมนต์">
               <button type="button" id="treatment-write" aria-pressed="true"><span data-story-icon="pen"></span>เขียนรายตอน</button>
@@ -378,7 +348,7 @@
         </section>
         <section class="page" id="timeline">
           <header class="chronicle-toolbar">
-            <h1>ไทม์ไลน์</h1>
+            <h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>ไทม์ไลน์</h1>
             <div class="chronicle-switcher">
               <select class="timeline-select" id="timeline-select" aria-label="เลือกไทม์ไลน์"></select>
               <input id="timeline-name" aria-label="ชื่อไทม์ไลน์" maxlength="80" placeholder="ตั้งชื่อไทม์ไลน์" hidden>
@@ -425,7 +395,7 @@
         </section>
         <section class="page" id="chapters">
           <div class="page-heading">
-            <div><div class="eyebrow">CHAPTER DRAFTS</div><h1>เนื้อหารายตอน</h1><p class="subtitle">จัดเก็บและเปิดต้นฉบับรายตอนจากไฟล์ Word</p></div>
+            <div><div class="eyebrow">CHAPTER DRAFTS</div><h1><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>เนื้อหารายตอน</h1><p class="subtitle">จัดเก็บและเปิดต้นฉบับรายตอนจากไฟล์ Word</p></div>
             <button type="button" class="button primary" id="add-chapter" hidden>＋ เพิ่มตอน</button>
           </div>
           <div class="chapter-layout chapter-word-layout">
@@ -435,10 +405,11 @@
                 <div class="chapter-list" id="chapter-list"></div>
               </div>
               <section class="chapter-word-archive" id="chapter-word-archive" aria-labelledby="chapter-word-archive-title">
+                <svg class="tool-friend archive-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>
                 <h2 class="card-title" id="chapter-word-archive-title">คลังไฟล์ Word</h2>
                 <form class="chapter-word-archive-form" id="chapter-word-upload-form">
                   <input id="chapter-word-file" type="file" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" aria-label="เลือกไฟล์ Word ที่ต้องการอัปโหลด" hidden required>
-                  <button type="button" class="button" id="chapter-word-upload-button" aria-controls="chapter-word-file">อัพโหลดไฟล์</button>
+                  <button type="button" class="button primary" id="chapter-word-upload-button" aria-controls="chapter-word-file">อัปโหลดไฟล์</button>
                 </form>
                 <button type="button" class="button" id="chapter-word-migrate-local" hidden>ซิงก์ไฟล์เดิมขึ้น Google Drive</button>
                 <p class="chapter-word-archive-status" id="chapter-word-archive-status" role="status" aria-live="polite"></p>
@@ -452,12 +423,12 @@
         </section>
         <section class="page lexicon" id="vocabulary" aria-labelledby="vocabulary-title">
           <div class="lex-header">
-            <h1 id="vocabulary-title">คลังคำศัพท์</h1><span id="spelling-dictionary-count"></span>
+            <h1 id="vocabulary-title"><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>คลังคำศัพท์</h1><span id="spelling-dictionary-count"></span>
             <button class="lex-action" id="add-words"><i data-lex-icon="stack"></i>เพิ่มหลายคำ</button>
           </div>
           <div class="lex-workspace">
             <aside class="lex-sidebar">
-              <div class="lex-art" aria-hidden="true"></div>
+              <div class="lex-art" aria-hidden="true"><svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg></div>
               <form id="spelling-dictionary-form">
                 <label for="spelling-correct-word" id="spelling-action">เพิ่มคำศัพท์</label>
                 <input id="spelling-correct-word" autocomplete="off" maxlength="80" required placeholder="พิมพ์คำที่สะกดถูกต้อง">
@@ -496,13 +467,13 @@
         </section>
         <section class="page lexicon" id="phrases" aria-labelledby="phrases-title">
           <div class="lex-header">
-            <h1 id="phrases-title">คลังสำนวน</h1><span id="phrase-total"></span>
+            <h1 id="phrases-title"><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>คลังสำนวน</h1><span id="phrase-total"></span>
             <button class="lex-action" id="add-phrase-category"><i data-lex-icon="folderPlus"></i>เพิ่มหมวด</button>
             <button class="lex-action lex-primary" id="add-phrase-entry" disabled><i data-lex-icon="plus"></i>เพิ่มสำนวน</button>
           </div>
           <div class="lex-workspace">
             <aside class="lex-sidebar">
-              <div class="lex-art" aria-hidden="true"></div>
+              <div class="lex-art" aria-hidden="true"><svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg></div>
               <h2>หมวดสำนวน <span id="phrase-category-count"></span></h2>
               <div id="phrase-folders" role="group" aria-label="หมวดสำนวน"></div>
               <select id="phrase-category-select" aria-label="เลือกหมวดสำนวน"></select>
@@ -550,7 +521,7 @@
               <div class="assistant-chat-toolbar">
                 <button type="button" id="advisor-history-toggle" aria-controls="advisor-history" aria-expanded="false">ประวัติ</button>
                 <div class="assistant-chat-heading">
-                  <span class="assistant-chat-mark" aria-hidden="true">✦</span>
+                  <svg class="assistant-chat-mark" viewBox="0 0 98 54" aria-hidden="true" focusable="false"><use href="#theme-face"/></svg>
                   <div><strong id="assistant-active-chat-title">แชทใหม่</strong><span id="assistant-chat-project-label">อ้างอิงข้อมูลจากนิยายที่เปิดอยู่</span></div>
                 </div>
                 <div class="assistant-chat-controls">
@@ -586,8 +557,7 @@
             <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h15A3.5 3.5 0 0 1 27 7.5v10a3.5 3.5 0 0 1-3.5 3.5H15l-6.5 5v-5A3.5 3.5 0 0 1 5 17.5v-10Z" fill="currentColor" opacity=".22"></path>
               <path d="M6 8a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8l-6 4v-4a3 3 0 0 1-3-3V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
-              <path d="m13 16 7.8-7.8a1.7 1.7 0 0 1 2.4 2.4L15.4 18.4 12 19l1-3Z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"></path>
-              <path d="m20 9 2.4 2.4" stroke="#c4d2a0" stroke-width="1.3"></path>
+              <use href="#theme-mark" transform="translate(10 6.8) scale(.5)"/>
             </svg>
           </button>
           <div class="assistant-panel" id="assistant-panel" hidden>
@@ -794,7 +764,7 @@
   </dialog>
   <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <section class="auth-card">
-      <div class="welcome-art theme-scenery" aria-hidden="true"><span class="desk-art"></span></div>
+      <div class="welcome-art" aria-hidden="true"><svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg></div>
       <div class="welcome-copy">
         <div class="auth-brand"><div class="brand-mark">f</div><div><div class="brand-name">fable</div><div class="brand-note">your story, taking shape</div></div></div>
         <h1 id="auth-title">พื้นที่เขียนนิยายของคุณ</h1>
@@ -834,37 +804,37 @@
           <legend>เลือกธีมของเว็บไซต์</legend>
           <label class="theme-option" data-skin="original">
             <input type="radio" name="appearance-theme" value="original">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-original"/></svg></span>
             <span class="theme-caption"><strong>ฝนในป่าสน</strong><span>สายฝนและวงน้ำใต้เงาสน</span></span>
           </label>
           <label class="theme-option" data-skin="midnight">
             <input type="radio" name="appearance-theme" value="midnight">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-midnight"/></svg></span>
             <span class="theme-caption"><strong>หอสมุดเที่ยงคืน</strong><span>ดาวตกและแสงดาวระยิบระยับ</span></span>
           </label>
           <label class="theme-option" data-skin="amber">
             <input type="radio" name="appearance-theme" value="amber">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-amber"/></svg></span>
             <span class="theme-caption"><strong>ลมทะเล</strong><span>นกนางนวลและคลื่นริมฝั่ง</span></span>
           </label>
           <label class="theme-option" data-skin="paper">
             <input type="radio" name="appearance-theme" value="paper">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-paper"/></svg></span>
             <span class="theme-caption"><strong>หิมะตก</strong><span>หมู่บ้านกลางหิมะโปรย</span></span>
           </label>
           <label class="theme-option" data-skin="ink">
             <input type="radio" name="appearance-theme" value="ink">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-ink"/></svg></span>
             <span class="theme-caption"><strong>คืนหิ่งห้อย</strong><span>หิ่งห้อยริมบึงใต้แสงจันทร์</span></span>
           </label>
           <label class="theme-option" data-skin="sakura">
             <input type="radio" name="appearance-theme" value="sakura">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-sakura"/></svg></span>
             <span class="theme-caption"><strong>ซากุระ</strong><span>กลีบซากุระพลิ้วตามลม</span></span>
           </label>
           <label class="theme-option" data-skin="bamboo">
             <input type="radio" name="appearance-theme" value="bamboo">
-            <span class="theme-scenery" aria-hidden="true"></span>
+            <span class="theme-scenery" aria-hidden="true"><svg class="sample-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#scene-bamboo"/></svg></span>
             <span class="theme-caption"><strong>ป่าไผ่ยามเช้า</strong><span>ใบไผ่ไหวในแสงแดดอ่อน</span></span>
           </label>
         </fieldset>
@@ -876,6 +846,20 @@
             </button>
           </div>
           <button type="button" id="motion-preview">
+            <svg class="weather-sketch" viewBox="0 0 320 112" aria-hidden="true">
+              <path d="M0 97Q49 75 116 91T225 85T320 94V112H0" fill="var(--tint-art)" stroke="none"/>
+              <path d="M22 53h25a6 6 0 0 0-6-7 8 8 0 0 0-15 2q-4 0-4 5Zm38-1h6M194 38h36q0-8-9-8a10 10 0 0 0-19 2q-8 0-8 6ZM236 38h5" opacity=".45"/>
+              <g transform="translate(84 14)">
+                <path data-view="original" d="M0 73v-9m-19 0h39L8 47h7L5 32h6L0 15l-11 17h6l-10 15h7Zm28 12v-7m-8 0h19l-8-12h5l-8-14-7 14M-30 20q6-9 12 0 6-9 12 0zM-18 12v-2m0 9v8q0 5-4 2"/>
+                <path data-view="midnight" d="M-27 73V51h54v22M-31 50h62l-4-5h-54zM-24 45a24 24 0 1 1 48 0M-9 45q0-24 9-24t9 24M0 21V9l10 4-10 3M-20 58v9m7-9v9m26-9v9m7-9v9M-5 73v-9a5 5 0 1 1 10 0v9M42 13q-7 18 11 15c-13 13-26-9-11-15Z"/>
+                <path data-view="amber" d="M-13 72l5-39H8l5 39M-12 33h24v-4h-24zM-8 29v-9H8v9m-12-9v8m8-8v8M-11 20 0 12l11 8zM0 12V8M-9 39H9l1 8h-20ZM-11 56h22l1 8h-24ZM28 38q6-5 11 3 3-6 10-6m-15-8q4-2 7 1 1-4 6-4M-41 75q6 4 12 0t12 0 12 0 12 0 12 0 12 0 12 0"/>
+                <path data-view="paper" d="M-46 73l22-29q3-4 6 0l6 8m-20 3 5 2 6-5 4 4M-25 73l26-48q4-7 9 0l26 48M-9 44l7-2 6 6 6-7 9 4M26 53l8-12q3-4 6 0l21 34M33 48l5 4 5-4M-16 20a7 7 0 1 0 0 .1"/>
+                <path data-view="ink" d="M-38 72q8-10 7-29m0 15-7-7m6-2q3-11 9-11M-16 72q1-18-6-23m6 18q5-10 9-10M34 75q-4-14 0-21m-1 11 9-11M-9 37Q7 25 17 32t-6 14Q1 47 5 37M23 18c-19 11-3 31 12 21q-22 4-12-21ZM-2 16v9m-4-4h8M49 26v7m-3-3h6"/>
+                <path data-view="sakura" d="M-45 72q22-10 41-35 4-5 10-3l4 1q17 23 43 38M-13 49l7-1 4 4 9-6 6 4 6-4M-11 36a15 15 0 1 1 28-6M-34 23q-12-1-8-10t10 3q1-13 11-6-2 12-13 13Z"/>
+                <path data-view="bamboo" d="M-22 72l-7-55m6 55-7-55m11 28-9 1m7 16-9 1M-13 72l4-64m3 64 4-64m-9 17h10m-11 18h10m-11 19h10M-6 44Q4 31 26 32M9 35q10-17 20-16Q19 34 9 35Zm6-2q20-2 24 6-16 3-24-6ZM6 37q2 13-11 19Q-2 43 6 37ZM-25 48q-13-19-28-15 11 12 28 15ZM-29 44q-23-4-23 13 14-4 23-13Z"/>
+              </g>
+              <path d="M15 91h29m8-4h64m9 5h16" opacity=".6"/>
+            </svg>
             <span class="motion-view">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
               ดูบนหน้าทำงาน

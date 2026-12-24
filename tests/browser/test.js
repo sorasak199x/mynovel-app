@@ -64,6 +64,14 @@ async function active(id) {
 async function page(id) {
   click('#project-nav [data-page="' + id + '"]');
   await active(id);
+  const nav = $("#project-nav");
+  if (nav.scrollWidth > nav.clientWidth) {
+    await until("show active tool " + id, () => {
+      const tab = nav.querySelector("button.active").getBoundingClientRect();
+      const strip = nav.getBoundingClientRect();
+      return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+    });
+  }
   if (id === "assistant") await until("history ready", () => !$("#assistant-page-form button").disabled);
 }
 const castRow = "#cast-rows [data-pick-character]";
@@ -366,9 +374,16 @@ async function run() {
     const rect = row.getBoundingClientRect();
     return rect.width > 2 * rect.height && (!i || rect.top >= rows[i - 1].getBoundingClientRect().bottom);
   }), "seven horizontal rows");
+  check(count("#project-nav button .nav-icon svg") === count("#project-nav button[data-page]"), "illustrated tool navigation");
+  const themedPens = new Set();
   for (const [name, animations] of Object.entries(themeEffects)) {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
+    await until("theme illustration " + name, () => $("#theme-scene")?.getAttribute("href") === "#scene-" + name);
+    check(["face", "mark"].every(id => $("#theme-" + id)?.getAttribute("href") === "#" + id + "-" + name),
+      name + " updates tool headings and icons");
+    check($(`.theme-option[data-skin="${name}"] use[href="#scene-${name}"]`), name + " has a matching sample");
+    themedPens.add($("#desk-pen").getAttribute("d"));
     const desk = $("#library .desk-hero");
     check(!desk.querySelector(".theme-weather,.desk-art"), name + " keeps the library header still");
     check(w.getComputedStyle(desk).backgroundImage === "none" &&
@@ -413,6 +428,7 @@ async function run() {
       }
     }
   }
+  check(themedPens.size === rows.length, "distinct shortcut icons for each theme");
   click('.theme-option input[value="original"]');
   if (motion) {
     await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
@@ -688,6 +704,7 @@ async function run() {
   click('[name="appearance-mode"][value="dark"]');
   click('[name="appearance-theme"][value="bamboo"]');
   await until("map receives theme and dark mode", () =>
+    atlas.getElementById("theme-face")?.getAttribute("href") === "#face-bamboo" &&
     atlas.documentElement.dataset.theme === "bamboo" && matchesScheme(atlas.documentElement, "dark"));
   input("#appearance-brightness", 15);
   await until("map receives dimmer setting", () => atlas.documentElement.dataset.brightness === "15");

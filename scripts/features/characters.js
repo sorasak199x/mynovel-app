@@ -45,12 +45,6 @@ export function openCharacterPage(name) {
   renderCharacters(true);
   if (pendingCharacterFocusId) inspect(pendingCharacterFocusId,true);
   pendingCharacterFocusId = null;
-  const nav = $("#project-nav");
-  const tab = nav.querySelector('[data-page="characters"]');
-  if (tab && nav.scrollWidth > nav.clientWidth) {
-    nav.scrollLeft += tab.getBoundingClientRect().left - nav.getBoundingClientRect().left
-      - (nav.clientWidth - tab.offsetWidth) / 2;
-  }
 }
 
 export function leaveCharacterPage() {

@@ -6,7 +6,7 @@
 :root[data-theme="bamboo"] { --mote:#729553; }
 :root[data-theme="ink"] { --mote:#edff97; }
 :root[data-theme="sakura"] { --mote:#eb7fa1; }
-.theme-scenery,.lex-art { position:relative; overflow:hidden; }
+.theme-scenery { position:relative; overflow:hidden; }
 .theme-fx,.theme-burst {
   pointer-events:none; user-select:none; display:block; overflow:hidden;
   contain:strict; container-type:size; position:absolute; inset:0;

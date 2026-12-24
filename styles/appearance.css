@@ -76,17 +76,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .app .novel-options-menu button:hover { color:var(--text); }
 .app .side-bottom .writing-tip { color:var(--accent); }
 .app .main:has(#library.active,#overview.active) .content { width:min(1250px,100%); padding-top:24px; }
-:root .lex-sidebar .lex-art { background:var(--scene) center/cover no-repeat; }
-.sidebar-scene { display:none; }
-@media (min-width:801px) and (min-height:740px) {
-  .app:not(:has(#library.active,#overview.active,.lexicon.active)) .brand {
-    position:relative; margin-bottom:16px; padding-bottom:clamp(60px,8.6vh,90px);
-  }
-  .app:not(:has(#library.active,#overview.active,.lexicon.active)) .sidebar-scene {
-    display:block; position:absolute; overflow:hidden; inset:55px 0 0; border-radius:var(--radius);
-    background:var(--scene) center 23%/cover no-repeat;
-  }
-}
 
 /* Each environment keeps its own edge treatments, navigation and rhythm. */
 :root:not([data-theme]) .sidebar .nav button.active {
@@ -232,7 +221,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   content:""; position:absolute; width:5px; height:10px; transform:rotate(43deg);
   left:7px; top:3px; border:solid var(--accent-ink); border-width:0 2px 2px 0;
 }
-.theme-scenery { background:var(--scene) center/cover no-repeat; }
+.theme-scenery { background:var(--panel); color:var(--accent); }
 .theme-option .theme-scenery {
   grid-area:1/1; align-self:stretch; min-width:0; mask-image:linear-gradient(90deg,black 78%,transparent);
 }
@@ -278,7 +267,8 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 #motion-reset:enabled:hover { color:var(--accent); background:var(--panel-soft); }
 #motion-preview {
   display:block; position:relative; overflow:hidden; width:100%; aspect-ratio:2.85;
-  background:var(--scene) center/cover no-repeat; border:1px solid var(--line); border-radius:9px;
+  background:color-mix(in srgb,var(--accent) 10%,var(--panel));
+  border:1px solid var(--line); border-radius:var(--chip);
   padding:0; flex:none;
 }
 .motion-view,.motion-return {
@@ -286,9 +276,21 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 .motion-view {
   position:absolute; bottom:8px; right:8px; padding:5px 10px;
-  border-radius:18px; background:#121a24d9; color:#fff; border:1px solid #ffffff57;
+  z-index:1; border-radius:var(--key); background:var(--accent); color:var(--accent-ink);
+  box-shadow:var(--press);
 }
-#motion-preview:hover .motion-view { background:#10161e; }
+#motion-preview:hover .motion-view { text-decoration:underline; text-underline-offset:3px; }
+#motion-preview .weather-sketch {
+  position:absolute; inset:0; width:100%; height:100%; color:var(--art-ink); stroke-width:1.65;
+}
+.weather-sketch [data-view],.preview-workspace .weather-sketch { display:none; }
+:root:not([data-theme]) .weather-sketch [data-view=original],
+:root[data-theme=midnight] .weather-sketch [data-view=midnight],
+:root[data-theme=amber] .weather-sketch [data-view=amber],
+:root[data-theme=paper] .weather-sketch [data-view=paper],
+:root[data-theme=ink] .weather-sketch [data-view=ink],
+:root[data-theme=sakura] .weather-sketch [data-view=sakura],
+:root[data-theme=bamboo] .weather-sketch [data-view=bamboo] { display:inline; }
 .motion-view svg,.motion-return svg { width:16px; height:16px; }
 .motion-return { display:none; }
 

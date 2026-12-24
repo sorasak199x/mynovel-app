@@ -28,6 +28,27 @@
 .chapter-word-file-actions { grid-column:2; grid-row:1 / span 2; display:grid; gap:4px; }
 .chapter-word-file-actions .button { min-height:28px; padding:5px 7px; font-size:10px; }
 .chapter-word-empty { color:var(--muted); font-size:10px; line-height:1.5; }
+
+/* Give the archive the full width until a document is opened alongside it. */
+#chapters .archive-friend { display:none; }
+#chapters .chapter-word-layout:has(#chapter-editor[hidden]) {
+  grid-template-columns:minmax(0,1fr);
+  .chapter-sidebar { position:static; }
+  .chapter-word-archive { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; }
+  .archive-friend { display:block; width:clamp(80px,16vw,180px); grid-area:1/2/5/3; align-self:center; }
+  .card-title { grid-row:1; align-items:center; font-size:18px; }
+  .chapter-word-archive-form { grid-row:2; width:fit-content; }
+  #chapter-word-migrate-local { grid-row:3; width:fit-content; }
+  .chapter-word-archive-status { grid-row:4; margin:8px 0 0; font-size:12px; }
+  .chapter-word-archive-list {
+    grid-area:5/1/6/-1; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));
+    max-height:none; padding:16px 0 0; border-top:1px solid var(--line);
+  }
+  .chapter-word-empty { grid-column:1/-1; font-size:13px; }
+  .chapter-word-file { padding:10px; }
+  .chapter-word-file-open { font-size:14px; }
+  .chapter-word-file-meta,.chapter-word-file-actions .button { font-size:12px; }
+}
 .chapter-word-preview { display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; min-height:70vh; }
 .chapter-word-preview-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
 .chapter-word-preview-title { min-width:0; margin:0; overflow-wrap:anywhere; color:var(--text); font-size:14px; }

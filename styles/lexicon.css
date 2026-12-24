@@ -45,8 +45,8 @@
 }
 .lex-sidebar,.lex-main { min-width:0; min-height:0; display:flex; flex-direction:column; }
 .lex-sidebar { background:var(--panel); border:1px solid var(--edge); border-radius:15px; overflow:auto; scrollbar-width:thin; }
-.lex-art { flex:none; aspect-ratio:16/9; background:url("../assets/lexicon.svg") top center/100% 200% no-repeat; }
-#vocabulary .lex-art { background-position:bottom center; }
+.lex-art { flex:none; text-align:center; padding-top:14px; }
+.lex-art .tool-friend { width:min(54%,145px); }
 .lexicon h2,.lex-sidebar label { font-weight:600; font-size:17px; line-height:1.6; margin:0; }
 .lex-sidebar h2 { display:flex; align-items:center; gap:9px; padding:20px 21px 11px; }
 .lex-sidebar h2 span { color:var(--accent); }

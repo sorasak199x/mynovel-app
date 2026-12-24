@@ -213,7 +213,7 @@ export function renderWorldbuilding() {
   if (!currentSection) {
     $("#worldbuilding-custom-list").innerHTML = `
           <div class="worldbuilding-article-empty">
-            <div class="worldbuilding-mark" aria-hidden="true">W</div>
+            <svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>
             <strong>เริ่มต้นสร้างสารานุกรมโลกของคุณ</strong>
             <p>สร้างหมวดแรกสำหรับรวบรวมความรู้ เช่น ภูมิศาสตร์ วัฒนธรรม เวทมนตร์ หรือประวัติศาสตร์ แล้วเพิ่มบทความภายในหมวดนั้น</p>
             <button type="button" class="button primary" id="worldbuilding-empty-add">＋ สร้างหมวดแรก</button>

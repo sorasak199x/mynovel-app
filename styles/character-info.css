@@ -92,10 +92,6 @@
   isolation:isolate; position:relative; background:linear-gradient(104deg,var(--panel),var(--cast-bloom)); gap:25px;
 }
 .cast-cover { z-index:2; padding:29px var(--pad); min-height:156px; border-bottom:1px solid var(--line); }
-.cast-flora {
-  position:absolute; z-index:-1; pointer-events:none; right:0; bottom:0; height:100%; width:min(95%,670px);
-  color:var(--cast-gold); mask-image:linear-gradient(to right,transparent 14%,#0001 33%,#000c 66%,#000 100%);
-}
 #cast-seal { flex:none; position:relative; width:95px; height:95px; margin-inline:4px; border-radius:50%; }
 #cast-seal .cast-badge {
   width:100%; font-size:37px; border:1px solid var(--ink); outline:1px solid color-mix(in srgb,var(--ink) 50%,transparent);
@@ -221,12 +217,10 @@
 #cast-empty { --cast-bloom:var(--wash); overflow:auto; padding:clamp(32px,5vw,80px); }
 #cast-empty h2 { font-size:23px; }
 #cast-empty p { color:var(--dim); margin:12px 0 24px; max-width:53%; }
-#cast-empty .cast-flora { height:min(250px,100%); }
 @container (max-width:590px) {
   .cast-cover { --pad:21px; min-height:124px; padding-block:22px; gap:18px; }
   .cast-title { width:auto; flex:1; padding-right:30px; }
   .cast-title input { font-size:21px; }
-  .cast-flora { mask-image:linear-gradient(to right,transparent 36%,#0002 64%,#0009); }
   #cast-seal { width:66px; height:66px; }
   #cast-seal .cast-badge { font-size:29px; }
   #cast-seal > span:last-child { height:22px; width:22px; }
@@ -267,7 +261,6 @@
   #cast-directory { padding:15px 9px; }
   #cast-empty { padding:28px 18px 150px; }
   #cast-empty p { max-width:none; }
-  #cast-empty .cast-flora { height:152px; width:100%; mask-image:linear-gradient(transparent,#000 80%); }
   #cast-gallery { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
   #cast-gallery button { padding:18px 7px; gap:7px; }
   #cast-gallery button::before,#cast-gallery button::after { transform:translateY(-20px); }

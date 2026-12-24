@@ -157,9 +157,6 @@
 #graph-world.dense .diagram-label span { font-size:27px; }
 #diagram-workspace:has(#connect-characters[aria-pressed=true]) .graph-node { cursor:crosshair; }
 .diagram-empty { height:100%; padding:25px; overflow:auto; text-align:center; align-content:center; cursor:default; touch-action:pan-y; }
-.diagram-empty > div { display:flex; align-items:center; justify-content:center; margin-bottom:18px; gap:13px; }
-.diagram-empty .diagram-badge { width:48px; height:48px; }
-.diagram-empty .diagram-badge:nth-child(2) { width:70px; height:70px; }
 #characters .diagram-empty p { margin:10px 0 18px; color:var(--dim); }
 .diagram-footer { flex:none; padding:10px 18px; gap:22px; font-size:12px; color:var(--dim); border-top:1px solid var(--line); }
 #character-count { white-space:nowrap; }

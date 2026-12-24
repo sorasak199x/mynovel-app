@@ -404,7 +404,7 @@ function renderAssistantChat() {
         welcome.className = "assistant-empty-state";
         const mark = document.createElement("div");
         mark.className = "assistant-empty-mark";
-        mark.textContent = "✦";
+        mark.innerHTML = '<svg class="tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>';
         const title = document.createElement("h2");
         title.textContent = "วันนี้อยากเขียนเรื่องไหนต่อ?";
         const description = document.createElement("p");

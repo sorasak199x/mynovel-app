@@ -46,25 +46,4 @@ export function emblem(person) {
   return `<svg class="cast-mark" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${marks[mark]}</svg>`;
 }
 
-// Botanical engraving in the profile header. The leaf and flower shapes are
-// shared within a single illustration. The gallery uses only the small seals.
-const leaf = `<path fill="currentColor" fill-opacity=".17" d="M0 0Q-15-22 10-67C11-46 27-26 0 0Z"/>
-  <path d="M0 0Q10-28 10-64M3-14l-6-13m8 5 8-15M7-31l-5-10m6 3 5-9"/>`;
-const petal = `<path d="M0 0C-15-12-25-48-8-58Q-3-61 1-56C11-64 24-50 14-26Q9-7 0 0Z" fill="var(--cast-bloom)" fill-opacity=".81"/>
-  <path d="M0 0Q-10-25-7-53M1-3Q7-35 2-49M3-7Q13-32 12-42M-3-8Q-15-40-11-46" opacity=".57"/>`;
-const flower = Array.from({length:7},(_,i)=>`<g transform="rotate(${i*51.43}) scale(${1-i%3*.06})">${petal}</g>`).join("");
-const pollen = Array.from({length:17},(_,i)=>`<circle r="${1+i%3*.42}" fill="currentColor" transform="rotate(${i*21.2}) translate(0 -${7+i%4*1.7})"/>`).join("");
-
-export const flora = `<svg class="cast-flora" viewBox="0 0 580 178" preserveAspectRatio="xMaxYMid slice" fill="none" aria-hidden="true">
-  <defs><g id="cast-leaf">${leaf}</g><g id="cast-flower">${flower}<circle r="7" fill="currentColor"/>${pollen}</g></defs>
-  <g stroke="currentColor" stroke-width=".9">
-    <circle cx="391" cy="99" r="133" opacity=".36"/><circle cx="391" cy="99" r="127" opacity=".46" stroke-dasharray="1 4"/>
-    <path d="M60 167Q302 135 452 0M237 172Q303 154 336 78M389 189Q520 175 576 17M347 61Q417 25 552 46"/>
-    ${[[164,146,-46,1.2],[221,129,-36,1],[225,130,100,.82],[262,116,9,1],[284,101,78,1],[303,130,49,.96],[315,115,-38,.71],[362,61,-45,.9],[349,59,-18,.86],[386,46,45,.92],[486,38,88,.9],[438,174,44,.74],[466,162,95,.85],[498,132,22,1.17],[527,110,60,.96],[538,90,-33,1.1],[555,74,-4,.76],[419,152,-60,1.1],[323,163,95,1]].map(([x,y,r,s])=>`<use href="#cast-leaf" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/>`).join("")}
-    <use href="#cast-flower" transform="translate(347 65) rotate(10) scale(.66)"/>
-    <use href="#cast-flower" transform="translate(425 117) rotate(-10) scale(1.07)"/>
-    <use href="#cast-flower" transform="translate(541 174) rotate(24) scale(.69)"/>
-    <path d="m266 21 2 8 7 2-7 2-2 8-2-8-7-2 7-2Zm213 38 1 6 6 1-6 1-1 6-1-6-6-1 6-1Zm-150 81 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="currentColor"/>
-    ${Array.from({length:34},(_,i)=>`<circle cx="${(i*73)%398 + 181}" cy="${(i*i*37)%177}" r="${i%3 === 0 ? 1.7 : .7}" fill="currentColor"/>`).join("")}
-  </g>
-</svg>`;
+export const flora = `<svg class="cast-flora tool-friend" viewBox="0 0 220 144" aria-hidden="true" focusable="false"><use href="#theme-scene"/></svg>`;
