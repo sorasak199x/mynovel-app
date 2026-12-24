@@ -1,5 +1,5 @@
 import { data } from "../app/session.js";
-import { parsePhraseTags } from "../data/models.js";
+import { parsePhraseTags, tagSeparator } from "../data/models.js";
 import { sectionSaver } from "../data/save.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
@@ -182,6 +182,95 @@ $("#delete-phrase-category").onclick = () => {
   );
 };
 
+const tagInput = $("#phrase-entry-tags");
+const suggestions = $("#phrase-tag-options");
+let tagPool = new Map();
+let highlighted = -1;
+
+function prepareTags() {
+  tagPool.clear();
+  for (const category of categories()) {
+    for (const entry of category.entries) {
+      for (const tag of entry.tags || []) tagPool.set(searchKey(tag), tag);
+    }
+  }
+  hideSuggestions();
+}
+
+function hideSuggestions() {
+  highlighted = -1;
+  suggestions.replaceChildren();
+  suggestions.hidden = true;
+  tagInput.setAttribute("aria-expanded", "false");
+  tagInput.removeAttribute("aria-activedescendant");
+}
+
+function currentTag() {
+  const value = tagInput.value;
+  let start = tagInput.selectionStart, end = tagInput.selectionEnd;
+  while (start && !tagSeparator.test(value[start - 1])) start--;
+  while (end < value.length && !tagSeparator.test(value[end])) end++;
+  return { start, end, prefix: searchKey(value.slice(start, tagInput.selectionStart)) };
+}
+
+function suggestTags() {
+  hideSuggestions();
+  const { start, end, prefix } = currentTag();
+  const value = tagInput.value;
+  const used = new Set(parsePhraseTags(value.slice(0, start) + " " + value.slice(end)).map(searchKey));
+  for (const [key, tag] of tagPool) {
+    if (!key.startsWith(prefix) || used.has(key) || key === prefix) continue;
+    const replacement = tag + (end === value.length ? " " : "");
+    if (value.length - (end - start) + replacement.length > tagInput.maxLength) continue;
+    const option = document.createElement("button");
+    option.type = "button";
+    option.tabIndex = -1;
+    option.id = "phrase-option-" + suggestions.childElementCount;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    option.textContent = tag;
+    option.onmousedown = event => event.preventDefault();
+    option.onclick = () => {
+      tagInput.setRangeText(replacement, start, end, "end");
+      tagInput.focus();
+      hideSuggestions();
+    };
+    suggestions.append(option);
+    if (suggestions.childElementCount === 6) break;
+  }
+  suggestions.hidden = !suggestions.childElementCount;
+  tagInput.setAttribute("aria-expanded", String(!suggestions.hidden));
+}
+
+tagInput.addEventListener("focus", suggestTags);
+tagInput.addEventListener("click", suggestTags);
+tagInput.addEventListener("input", event => { if (!event.isComposing) suggestTags(); });
+tagInput.addEventListener("compositionend", suggestTags);
+tagInput.addEventListener("keyup", event => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) suggestTags();
+});
+tagInput.addEventListener("blur", event => {
+  if (!suggestions.contains(event.relatedTarget)) hideSuggestions();
+});
+tagInput.addEventListener("keydown", event => {
+  if (event.isComposing || suggestions.hidden) return;
+  const options = suggestions.children;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    hideSuggestions();
+  } else if (event.key === "Enter" && highlighted >= 0) {
+    event.preventDefault();
+    options[highlighted].click();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    highlighted = ((highlighted < 0 && step < 0 ? 0 : highlighted) + step + options.length) % options.length;
+    for (const option of options) option.setAttribute("aria-selected", String(option === options[highlighted]));
+    tagInput.setAttribute("aria-activedescendant", options[highlighted].id);
+    options[highlighted].scrollIntoView({ block: "nearest" });
+  }
+});
+
 function editPhrase(category, entry) {
   if (!categories().length) return;
   entryDialog.dataset.category = category?.id || "";
@@ -193,7 +282,8 @@ function editPhrase(category, entry) {
     new Option(categoryName(group), group.id, false, selected === group.id)
   ));
   $("#phrase-entry-text").value = entry?.text || "";
-  $("#phrase-entry-tags").value = (entry?.tags || []).join(", ");
+  prepareTags();
+  tagInput.value = (entry?.tags || []).join(" ");
   entryDialog.showModal();
   $("#phrase-entry-text").focus();
 }
@@ -210,7 +300,7 @@ $("#phrase-entry-form").addEventListener("submit", event => {
   if (entryDialog.dataset.entry && !entry) return;
   const saved = entry || { id: "phrase-entry-" + crypto.randomUUID() };
   saved.text = text;
-  saved.tags = parsePhraseTags($("#phrase-entry-tags").value);
+  saved.tags = parsePhraseTags(tagInput.value);
   if (source !== target) {
     if (source) source.entries.splice(source.entries.indexOf(entry), 1);
     target.entries.push(saved);

@@ -497,14 +497,16 @@ export function projectChapterOptions(project = data) {
     : [];
 }
 
+export const tagSeparator = /[\s,，]/;
+
 export function parsePhraseTags(value) {
   const tags = String(value ?? "")
-    .split(/[,，]/)
+    .split(tagSeparator)
     .map(tag => tag.trim())
     .filter(Boolean);
   const seen = new Set();
   return tags.filter(tag => {
-    const key = tag.toLocaleLowerCase();
+    const key = tag.normalize("NFC").toLocaleLowerCase("th");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

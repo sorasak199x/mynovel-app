@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { normalizeNovel, parsePhraseTags } from "../scripts/data/models.js";
 import { collectWords, wordInitial, phraseMatches, searchKey } from "../scripts/features/lexicon-utils.js";
 
 test("Thai headings use the consonant after a preposed vowel", () => {
@@ -32,4 +33,14 @@ test("phrase search includes category, text and tags, while # chooses an exact t
   for (const q of ["  บรรยา ", "พรำ", "ฤดู", " #RAIN "]) assert.ok(phraseMatches(group, item, searchKey(q)));
   assert.equal(phraseMatches(group, item, "#ฝน"), false);
   assert.equal(phraseMatches(group, { text:"ฝน" }, "#rain"), false);
+});
+
+test("space-separated Thai phrase tags are restored from both legacy formats", () => {
+  const raw = "เสียใจ เศร้าใจ ไม่มีความสุข";
+  const expected = ["เสียใจ", "เศร้าใจ", "ไม่มีความสุข"];
+  assert.deepEqual(parsePhraseTags(raw + ",เสียใจ， เศร้าใจ"), expected);
+  for (const tags of [raw, [raw], expected]) {
+    const novel = normalizeNovel({ phraseLibrary: { categories: [{ entries: [{ tags }] }] } });
+    assert.deepEqual(novel.phraseLibrary.categories[0].entries[0].tags, expected);
+  }
 });

@@ -602,6 +602,16 @@ async function run() {
   submit("#phrase-entry-form");
   await until("phrase", () => $("[data-phrase-entry]")?.value === "ใจเต้นแรง");
   check(count(".lex-tag") === 2, "unique tags");
+  click("#add-phrase-entry");
+  input("#phrase-entry-tags", "เสียใจ เศร้าใจ ไม่มีความสุข หัว");
+  click("#phrase-tag-options button");
+  check($("#phrase-entry-tags").value.trim() === "เสียใจ เศร้าใจ ไม่มีความสุข หัวใจ", "complete only the last tag");
+  input("#phrase-entry-tags", "หัวใจ ตื่น");
+  for (const key of ["ArrowDown", "Enter"]) {
+    $("#phrase-entry-tags").dispatchEvent(new w.KeyboardEvent("keydown", { key, cancelable: true }));
+  }
+  check($("#phrase-entry-tags").value.trim() === "หัวใจ ตื่นเต้น", "keyboard tag selection");
+  click("#cancel-phrase-entry-dialog");
   click('[data-tag="หัวใจ"]');
   check($("#phrase-search").value === "#หัวใจ" && count(".lex-phrase") === 1, "exact tag");
   click("#clear-phrase-search");

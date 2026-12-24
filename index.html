@@ -758,7 +758,13 @@
       <div class="dialog-heading"><h2 id="phrase-entry-dialog-title">เพิ่มสำนวน</h2><button class="close-button" type="button" id="close-phrase-entry-dialog" aria-label="ปิด">×</button></div>
       <div class="field"><label for="phrase-destination">หมวดสำนวน</label><select id="phrase-destination" required></select></div>
       <div class="field"><label for="phrase-entry-text">ข้อความสำนวน</label><textarea id="phrase-entry-text" rows="5" required maxlength="4000" placeholder="พิมพ์สำนวนหรือข้อความที่อยากเก็บไว้"></textarea></div>
-      <div class="field"><label for="phrase-entry-tags">แท็ก</label><input id="phrase-entry-tags" type="text" maxlength="300" placeholder="คั่นแต่ละแท็กด้วย , เช่น ฝน, บรรยากาศ, เศร้า"></div>
+      <div class="field">
+        <label for="phrase-entry-tags">แท็ก</label>
+        <input id="phrase-entry-tags" type="text" maxlength="300" autocomplete="off"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="phrase-tag-options"
+          placeholder="เว้นวรรคหรือใช้ , เช่น เสียใจ เศร้าใจ ไม่มีความสุข">
+        <div id="phrase-tag-options" role="listbox" aria-label="แท็กที่เคยใช้" hidden></div>
+      </div>
       <div class="dialog-actions"><button class="button delete-button" type="button" id="delete-phrase-entry" hidden>ลบสำนวน</button><div class="dialog-actions-right"><button class="button" type="button" id="cancel-phrase-entry-dialog">ยกเลิก</button><button class="button primary" type="submit">บันทึกสำนวน</button></div></div>
     </form>
   </dialog>

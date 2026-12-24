@@ -203,3 +203,15 @@
   .lexicon.active { overflow:auto; }
   .lex-workspace,.lex-main,.lex-results { overflow:visible; flex:none; }
 }
+
+#phrase-tag-options:not([hidden]) {
+  display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;
+}
+#phrase-tag-options button {
+  color:var(--accent); background:var(--soft-ink); border:1px solid transparent;
+  border-radius:var(--chip); padding:5px 10px; font-size:14px; overflow-wrap:anywhere;
+}
+#phrase-tag-options button::before { content:"#"; }
+#phrase-tag-options button:is(:hover,[aria-selected=true]) {
+  background:var(--accent); color:var(--accent-ink);
+}
