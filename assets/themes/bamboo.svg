@@ -24,7 +24,10 @@
 <path d="M-7-47Q-4-49 0-48T7-47L6-45Q3-47-7-46" fill="#c2cd89" opacity=".76"/>
 <path d="M-3-5V-36M3-18V-43" stroke="#eff9b1" opacity=".19" stroke-width=".45"/>
 </g>
-<path id="blade" d="M0 0Q12-7 36 3Q22 3 13 4T0 0"/>
+<g id="blade">
+<path d="M0 0C2-3 8-4 14-3C22-2 29 2 37 4C27 3 21 4 13 3C6 2 2 2 0 0Z"/>
+<path d="M.5 0Q13-1 31 3Q11-.28.5 0" fill="#e3e790" opacity=".4"/>
+</g>
 <g id="spray">
 <path d="M0 0Q49-17 97 9Q49-15 0 2M34-6Q55-17 69-18L40-5M54-4Q69 13 81 13L54-7"/>
 <use href="#blade" transform="translate(7 -2) rotate(-68) scale(0.54 0.54)"/>

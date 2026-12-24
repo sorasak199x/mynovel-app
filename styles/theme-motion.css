@@ -148,7 +148,7 @@
 
 /* Falling and swaying use independent clocks. Rotate the shape as it turns
    edge-on, without stopping its downward travel at each change of direction. */
-.theme-fx :is(.fx-snow,.fx-leaf,.fx-petal) {
+.theme-fx .fx-snow {
   animation-timing-function:linear, ease-in-out;
 }
 @keyframes wind-sway {
@@ -191,38 +191,14 @@
   100% { translate:0 calc(-.72 * var(--rise)); }
 }
 
-.theme-fx .fx-petal {
-  background:radial-gradient(ellipse at 50% 110%,#be4b6f,transparent 64%),linear-gradient(110deg,#f78da6,#ffe1e6 53%,#e685a1);
-  clip-path:polygon(50% 100%,16% 73%,2% 44%,5% 20%,18% 6%,35% 2%,49% 19%,62% 0,85% 7%,97% 24%,98% 47%,86% 71%);
-  width:calc(var(--size) * 1.6); height:calc(var(--size) * 2.36); animation-name:blossom,wind-sway;
+.theme-fx :is(.fx-leaf,.fx-cherry,.fx-petal) {
+  top:0; left:0; opacity:1; width:calc(var(--size) * var(--span)); height:auto; aspect-ratio:1;
+  background:none; contain:strict;
 }
-.theme-weather .fx-petal:nth-child(odd) { background:linear-gradient(40deg,#ef97a6,#fff4de); }
-.theme-sky .fx-petal { background:linear-gradient(105deg,#bd3d6c,#ea83a3 56%,#d36a8f); }
-@keyframes blossom {
-  0% { transform:translate(0,-120%) rotate(var(--tilt)) rotateY(0); opacity:0; }
-  12%,83% { opacity:calc(.39 + var(--light) * .6); }
-  26% { transform:translate(3cqmin,22cqh) rotate(calc(.3 * var(--spin))) rotateY(73deg); }
-  54% { transform:translate(7cqmin,53cqh) rotate(calc(.79 * var(--spin))) rotateY(176deg); }
-  78% { transform:translate(10cqmin,74cqh) rotate(var(--spin)) rotateY(294deg); }
-  100% { transform:translate(14cqmin,104cqh) rotate(calc(1.3 * var(--spin))) rotateY(358deg); opacity:0; }
-}
-
-.theme-fx .fx-leaf {
-  width:calc(var(--size) * 3.45); height:calc(var(--size) * .86); border-radius:100% 0 100% 0;
-  background:linear-gradient(166deg,#bcc964 5%,#769543 47%,#c6d87c 50%,#42703e 56%,#275738);
-  animation-name:bamboo-leaf,wind-sway;
-}
-.theme-weather .fx-leaf:nth-child(3n) {
-  background:linear-gradient(165deg,#ffea93,#c7c755 46%,#f8ed94 50%,#829342 57%);
-}
-@keyframes bamboo-leaf {
-  0% { opacity:0; transform:translate(-5cqmin,-500%) rotate(var(--tilt)) rotateX(0); }
-  11%,85% { opacity:calc(.4 + .6 * var(--light)); }
-  28% { transform:translate(9cqmin,24cqh) rotate(calc(.22 * var(--spin))) rotateX(62deg); }
-  47% { transform:translate(18cqmin,49cqh) rotate(calc(.41 * var(--spin))) rotateX(156deg); }
-  74% { transform:translate(25cqmin,69cqh) rotate(calc(.55 * var(--spin))) rotateX(210deg); }
-  100% { opacity:0; transform:translate(38cqmin,105cqh) rotate(var(--spin)) rotateX(345deg); }
-}
+.theme-fx .fx-leaf { --span:4.8; }
+.theme-fx .fx-cherry { --span:4.1; }
+.theme-fx .fx-petal { --span:3.55; }
+.theme-fx canvas { display:block; width:100%; height:100%; }
 .theme-fx .fx-dust {
   width:calc(var(--size) * .33); height:calc(var(--size) * .33); border-radius:50%;
   background:#fffbcc; box-shadow:0 0 5px 1px #ffe983a1; animation-name:sun-dust;
@@ -273,8 +249,14 @@ span.theme-burst {
 .theme-burst[data-effect=paper] i { --size:20px; border-radius:0; background:#5987b0; }
 .theme-burst[data-effect=amber] i { border:1px solid #358781; border-radius:50%; background:#d9f8fc; }
 .theme-burst[data-effect=ink] i { border-radius:50%; box-shadow:0 0 7px #e2f770; }
-.theme-burst[data-effect=bamboo] i { width:14px; height:5px; left:43px; top:47.5px; background:linear-gradient(160deg,#b6c661,#3d7241); }
-.theme-burst[data-effect=sakura] i { --size:13px; border-radius:50% 50% 0 50%; background:#dc83a1; }
+.theme-burst[data-effect=bamboo] i {
+  width:19px; height:4px; left:40px; top:48px; border-radius:80% 0 95% 15%;
+  background:linear-gradient(169deg,#b8db66 42%,#e0ed88 48%,#3d7241 56%);
+}
+.theme-burst[data-effect=sakura] i {
+  --size:14px; border-radius:0; background:linear-gradient(#ffe5eb,#d74e85);
+  clip-path:polygon(50% 100%,17% 69%,4% 45%,3% 25%,10% 8%,24% 1%,39% 2%,50% 19%,61% 2%,76% 1%,90% 8%,97% 25%,96% 45%,83% 69%);
+}
 .theme-burst::before {
   content:""; position:absolute; width:34px; height:34px; left:32px; top:32px;
   border:1px solid var(--mote); border-radius:50%; animation:button-wave .36s ease-out both;

@@ -1,3 +1,4 @@
+import { startLeaves, stopLeaves, setLeafSpeed } from "./leaf-layer.js";
 import { createMotionSettings } from "./theme-settings.js";
 
 // Animate a bounded set of small elements, independently of editor input and map rendering.
@@ -25,11 +26,48 @@ function makeLayer(host, type) {
 
 const main = document.querySelector(".app > .main");
 const sky = main && makeLayer(main, "theme-sky");
+// Scale the count with the square root of the visible area. Bound the
+// reference so a tiny phone doesn't overcrowd its cards or a large monitor
+// leave the same cards empty.
+const areas = new WeakMap();
+const scales = new WeakMap();
+const sizes = new ResizeObserver(entries => {
+  for (const { target, contentRect } of entries) {
+    areas.set(target, contentRect.width * contentRect.height);
+  }
+  const reference = Math.max(1200 * 800, Math.min(1920 * 1080, areas.get(sky) || 0));
+  for (const layer of liveScenes) {
+    const area = areas.get(layer);
+    if (!area) continue;
+    const scale = Math.min(1, Math.sqrt(area / reference));
+    const previous = scales.get(layer);
+    if (previous === scale) continue;
+    scales.set(layer, scale);
+    const theme = layer.dataset.effect;
+    if (previous && theme) {
+      const { size, frequency } = settings.get(theme);
+      setSize(layer, size);
+      // Keep the current flight paths when a resize only affects the scale.
+      if (profiles[theme].every(({ count }) =>
+        particleCount(count, frequency, previous) === particleCount(count, frequency, scale))) continue;
+    }
+    populate(layer, true);
+  }
+});
+if (sky) sizes.observe(sky);
+
 const views = new IntersectionObserver(entries => {
   for (const { target, isIntersecting } of entries) {
-    if (isIntersecting) liveScenes.add(target);
-    else liveScenes.delete(target);
-    populate(target);
+    if (isIntersecting) {
+      liveScenes.add(target);
+      sizes.observe(target);
+    } else {
+      liveScenes.delete(target);
+      sizes.unobserve(target);
+      areas.delete(target);
+      scales.delete(target);
+      populate(target);
+    }
   }
 });
 for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-scenery, .sidebar-scene, #motion-preview")) {
@@ -37,7 +75,7 @@ for (const host of document.querySelectorAll(".writing-scene, .lex-art, .theme-s
 }
 
 // Stagger each kind of motion independently so scenes stay active without rapid flashes.
-// Keep particle counts bounded even on large screens. Cards and the sidebar use smaller sets.
+// Counts below are for the workspace. Every illustration uses its measured area.
 const profiles = {
   original: [
     { kind: "rain", count: 34, duration: .62, spread: .72, falling: true },
@@ -53,9 +91,9 @@ const profiles = {
   ],
   paper: [{ kind: "snow", count: 36, duration: 5.2, spread: 4.7, falling: true, sway: 1 }],
   ink: [{ kind: "firefly", count: 18, duration: 5.1, spread: 4.3 }],
-  sakura: [{ kind: "petal", count: 22, duration: 5.5, spread: 4.4, falling: true, sway: 2.15 }],
+  sakura: [{ kind: "petal", count: 22 }],
   bamboo: [
-    { kind: "leaf", count: 12, duration: 5.9, spread: 4.8, falling: true, sway: 2.7 },
+    { kind: "leaf", count: 12 },
     { kind: "dust", count: 14, duration: 5.3, spread: 5.7 },
   ],
 };
@@ -77,8 +115,6 @@ function placeParticle(kind, i, count, sky, variation) {
       return [45 + vary([31, 6, 53][i % 3], 54), 2 + vary([6, 0, 14][i % 3], 18), vary(.08 + i / count, 1)];
     case "star":
       return [x, sky ? y : 4 + y * .36, phase];
-    case "leaf":
-      return [x - 8, 0, phase];
     case "dust":
       return [sky ? x : 23 + x * .56, 15 + y * .95, phase];
     case "gull":
@@ -96,14 +132,14 @@ function placeParticle(kind, i, count, sky, variation) {
 
 // Distance determines apparent size, fall speed and brightness. Phase offsets keep
 // the pattern varied even at 0% randomness, where it must be repeatable.
-function styleParticle(particle, profile, i, phase, isSky, miniature) {
+function styleParticle(particle, profile, i, phase, isSky) {
   const { kind, duration, spread } = profile;
   const depth = (i * 13 % 7) / 6;
   const offset = (i * .418) % 1;
   const distance = profile.falling ? .76 * (1 - depth) + .24 * offset : offset;
   const seconds = (duration + distance * spread) * (isSky ? 1.35 : 1);
   const style = particle.style;
-  style.setProperty("--base-size", (4 + depth * 6) * (miniature ? .68 : 1) + "px");
+  style.setProperty("--base-size", (4 + depth * 6) + "px");
   style.setProperty("--light", (.39 + depth * .59).toFixed(2));
   style.animationDuration = seconds + "s";
   style.animationDelay = -seconds * phase + "s";
@@ -122,7 +158,7 @@ function styleParticle(particle, profile, i, phase, isSky, miniature) {
     style.setProperty("--rise", (8 + depth * 17) + "cqh");
   } else if (profile.sway) {
     // The side-to-side period is independent of the fall. It continues across
-    // passes so that two consecutive leaves do not trace the same path.
+    // passes so that two consecutive passes do not trace the same path.
     const sweep = (i % 2 ? 1 : -1) * (2 + offset * 5) * profile.sway;
     style.setProperty("--sweep", sweep.toFixed(2) + "cqmin");
     style.setProperty("--spin", (i % 3 ? 1 : -1) * (55 + offset * 150) + "deg");
@@ -132,8 +168,20 @@ function styleParticle(particle, profile, i, phase, isSky, miniature) {
   }
 }
 
+function particleCount(count, frequency, scale) {
+  // Keep rare effects like meteors visible even in the smallest cards.
+  return Math.max(1, Math.round(Math.max(1, count * scale) * frequency / 100));
+}
+
+function setSize(layer, size) {
+  // Shrink the shapes more gradually so fine branches and veins stay visible.
+  const factor = Math.cbrt(scales.get(layer) ?? 1);
+  layer.style.setProperty("--motion-size", size / 100 * factor);
+}
+
 function setSpeed(layer, speed) {
   // Changing playback rate preserves each particle's position as the slider moves.
+  setLeafSpeed(layer, speed);
   for (const animation of layer.getAnimations({ subtree: true })) {
     animation.playbackRate = speed / 100;
   }
@@ -143,7 +191,7 @@ function updateScene(theme, setting) {
   for (const layer of [sky, ...liveScenes]) {
     if (layer?.dataset.effect !== theme) continue;
     const prefs = settings.get(theme);
-    if (setting === "size") layer.style.setProperty("--motion-size", prefs.size / 100);
+    if (setting === "size") setSize(layer, prefs.size);
     else if (setting === "speed") setSpeed(layer, prefs.speed);
     else populate(layer, true);
   }
@@ -151,27 +199,32 @@ function updateScene(theme, setting) {
 
 function populate(layer, rebuild = false) {
   const host = layer.parentElement;
-  const miniature = host.matches(".theme-scenery, .sidebar-scene");
   const isSky = layer === sky;
-  const active = motionAllowed() && (isSky || liveScenes.has(layer));
+  const scale = isSky ? 1 : scales.get(layer);
+  const active = motionAllowed() && Boolean(scale);
   const theme = host.closest("[data-skin]")?.dataset.skin || activeTheme();
   if (!rebuild && layer.dataset.effect === (active ? theme : "")) return;
+  stopLeaves(layer);
   layer.replaceChildren();
   layer.dataset.effect = active ? theme : "";
   if (!active) return;
-  const { size, speed, frequency, randomness } = settings.get(theme);
-  layer.style.setProperty("--motion-size", size / 100);
+  const prefs = settings.get(theme);
+  const { size, speed, frequency, randomness } = prefs;
+  setSize(layer, size);
   const fragment = document.createDocumentFragment();
   for (const profile of profiles[theme]) {
     const { kind, count, sceneOnly } = profile;
     if (isSky && sceneOnly) continue;
-    const baseline = miniature ? Math.ceil(count * .59) : count;
-    const total = Math.max(1, Math.round(baseline * frequency / 100));
+    const total = particleCount(count, frequency, scale);
+    if (kind === "leaf" || kind === "petal") {
+      startLeaves(layer, total, prefs, isSky);
+      continue;
+    }
     for (let i = 0; i < total; i++) {
       const particle = document.createElement("i");
       particle.className = "fx-" + kind;
       const [x, y, phase] = placeParticle(kind, i, total, isSky, randomness / 100);
-      styleParticle(particle, profile, i, phase, isSky, miniature);
+      styleParticle(particle, profile, i, phase, isSky);
       particle.style.left = x + "%";
       particle.style.top = y + "%";
       if (randomness && kind !== "star") {

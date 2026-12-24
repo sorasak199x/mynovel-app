@@ -344,8 +344,8 @@ async function run() {
   check($("#appearance-dialog").open, "appearance dialog");
   const themeEffects = {
     original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
-    paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: ["blossom", "wind-sway"],
-    bamboo: ["bamboo-leaf", "wind-sway", "sun-dust"],
+    paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: [],
+    bamboo: ["sun-dust"],
   };
   const motion = !w.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const [name, animations] of Object.entries(themeEffects)) {
@@ -358,6 +358,14 @@ async function run() {
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
       const running = new Set($(".theme-sky").getAnimations({ subtree: true }).map(animation => animation.animationName));
       for (const animation of animations) check(running.has(animation), name + " plays " + animation);
+      if (name === "sakura") {
+        for (const kind of ["petal", "cherry"]) {
+          const blade = $(".theme-sky .fx-" + kind + " canvas");
+          check(blade, "sakura includes " + kind);
+          const initial = blade.parentElement.style.transform;
+          await until(kind + " in flight", () => blade.parentElement.style.transform !== initial);
+        }
+      }
     }
   }
   click('.theme-option input[value="original"]');
@@ -366,20 +374,30 @@ async function run() {
     click('.theme-option input[value="bamboo"]');
     await until("workspace bamboo", () => $(".theme-sky .fx-leaf"));
     const leaf = $(".theme-sky .fx-leaf");
-    check(leaf.style.animationDuration.split(",").length === 2, "independent fall and sway");
-    check(leaf.style.animationDelay !== leaf.nextElementSibling.style.animationDelay, "stagger leaf motion");
+    const initial = leaf.style.transform;
+    await until("bamboo in flight", () => leaf.style.transform && leaf.style.transform !== initial);
+    check(leaf.querySelector("canvas") && leaf.style.transform !== leaf.nextElementSibling.style.transform, "independent bamboo blades");
+    const firstSize = parseFloat(w.getComputedStyle(leaf).width);
+    input("#motion-size", 150);
+    check(parseFloat(w.getComputedStyle(leaf).width) > firstSize, "scale bamboo blades");
     input("#motion-speed", 65);
-    check(leaf.getAnimations().every(animation => animation.playbackRate === .65), "scale both leaf animations");
+    check($(".theme-sky .fx-dust").getAnimations()[0].playbackRate === .65, "scale bamboo dust");
     const snow = ".theme-sky .fx-snow";
     click('.theme-option input[value="paper"]');
     await until("workspace snow", () => $(snow));
     check($("#motion-speed").value === "100", "snow speed independent of bamboo");
+    check(!leaf.isConnected, "release bamboo layer on theme switch");
     click('.theme-option input[value="bamboo"]');
     await until("restore bamboo speed", () => $("#motion-speed").value === "65");
     click("#motion-reset");
     click('.theme-option input[value="paper"]');
     await until("return to snow", () => $(snow));
     const flakes = count(snow);
+    const sample = "#motion-preview .fx-snow";
+    const thumbnail = '.theme-option[data-skin="paper"] .fx-snow';
+    await until("scaled snow previews", () => $(sample) && $(thumbnail));
+    const sampleCount = count(sample);
+    check(count(thumbnail) < sampleCount && sampleCount < flakes, "smaller pictures get fewer flakes");
     const width = () => parseFloat(w.getComputedStyle($(snow)).width);
     const normalWidth = width();
     click("#motion-preview");
@@ -392,6 +410,9 @@ async function run() {
     check(width() === normalWidth * 1.5, "workspace size");
     check($(snow).getAnimations()[0].playbackRate === .75, "workspace speed after frequency change");
     click("#motion-preview");
+    await until("restore scaled preview after workspace tuning", () => count(sample) > sampleCount);
+    check(count(sample) < count(snow) && count(thumbnail) < count(sample), "preview stays sparse at 200%");
+    check(parseFloat(w.getComputedStyle($(sample)).width) < width(), "scale preview without shrinking the workspace");
     click('.theme-option input[value="original"]');
     await until("independent rain size", () => $("#motion-size").value === "100");
     input("#motion-size", 120);
