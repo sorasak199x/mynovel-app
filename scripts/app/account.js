@@ -36,7 +36,8 @@ import { setSaveStatus } from "../ui/feedback.js";
 let firebaseAuth = null;
 
 function setLibraryLoading(loading) {
-  $("#library .heading-actions").inert = loading;
+  $("#library .desk-hero").inert = loading;
+  $("#library .shelf-tools").inert = loading;
   $("#library-calendar").inert = loading;
   $("#novel-grid").setAttribute("aria-busy", String(loading));
 }

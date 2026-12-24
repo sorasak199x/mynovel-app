@@ -55,14 +55,11 @@
 
 /* Novel library */
 .empty-note { color:var(--muted); text-align:center; padding:45px 10px; }
-.library-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:25px; }
 .novel-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(245px,1fr)); gap:15px; }
 .novel-card { position:relative; border:1px solid var(--line); background:var(--panel); border-radius:var(--radius); padding:0; text-align:left; transition:border .15s, transform .15s; }
 .novel-card:hover { border-color:#758365; transform:translateY(-2px); }
-.novel-open-button { display:block; width:100%; border:0; border-radius:inherit; background:transparent; color:inherit; padding:19px 19px 48px; text-align:left; }
+.novel-open-button { width:100%; border:0; border-radius:inherit; background:transparent; color:inherit; text-align:left; }
 .novel-open-button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
-.novel-card-top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
-.novel-cover { width:38px; height:45px; flex:none; border-radius:8px 10px 10px 8px; display:grid; place-items:center; background:var(--appearance-panel-soft, #394238); color:var(--accent); font-size:17px; }
 .novel-title { display:block; font-size:15px; line-height:1.4; margin:0 0 4px; font-weight:650; }
 .novel-genre { display:block; color:var(--muted); font-size:11px; }
 .novel-meta { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--line); margin-top:17px; padding-top:12px; color:var(--muted); font-size:11px; }
@@ -84,7 +81,6 @@
 .section-note { color:var(--muted); font-size:11px; margin:-8px 0 15px; }
 #project-nav[hidden], #project-nav-label[hidden], .save-state[hidden] { display:none; }
 .library-calendar { margin-top:30px; scroll-margin-top:24px; }
-.library-calendar-heading { margin-bottom:16px; }
 .checkin-project-select { min-width:190px; width:auto !important; }
 .checklist { display:grid; gap:9px; }
 .checklist-row { display:grid; grid-template-columns:20px minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--line); background:var(--appearance-panel, #242825); border-radius:9px; }

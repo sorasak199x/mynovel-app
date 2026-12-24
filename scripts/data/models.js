@@ -454,7 +454,8 @@ export function projectChecklistStatus(project) {
     items.find(item => item.id === project.checklist?.currentId && !item.done) ||
     items.find(item => !item.done) ||
     null;
-  return current?.title?.trim() || (items.length ? "เช็กลิสต์เสร็จแล้ว" : "ยังไม่ได้กำหนดความคืบหน้า");
+  if (current) return current.title?.trim() || "รายการที่ยังไม่มีชื่อ";
+  return items.length ? "เช็กลิสต์เสร็จแล้ว" : "ยังไม่ได้กำหนดความคืบหน้า";
 }
 
 export function summarizeProject(project) {

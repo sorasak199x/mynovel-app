@@ -29,6 +29,70 @@ export function checklistStatus(project) {
   return projectChecklistStatus(project);
 }
 
+// The cover stays with its book when the shelf is filtered. Use all six
+// illustrations before repeating one, without writing to the project.
+export function jacketIndex(index) {
+  return Math.max(index, 0) % 6;
+}
+
+function recentKey() {
+  return ACCOUNT_CACHE_PREFIX + (authenticatedUser?.uid || "local") + ":last-open";
+}
+
+function updateDesk(cards, loading) {
+  let recent;
+  if (!loading) {
+    try {
+      const id = localStorage.getItem(recentKey());
+      recent = cards.find(card => card.id === id);
+    } catch {}
+  }
+  const resume = $("#resume-novel");
+  resume.hidden = !recent;
+  resume.dataset.projectId = recent?.id || "";
+  resume.querySelector("strong").textContent = recent ? recent.title || "นิยายไม่มีชื่อ" : "";
+  $("#desk-intro").hidden = Boolean(recent);
+  $("#desk-intro").textContent = loading
+    ? "กำลังโหลดชั้นหนังสือ…"
+    : cards.length
+      ? "เขียนเรื่องใหม่ หรือเปิดนิยายจากชั้นหนังสือ"
+      : "เริ่มต้นเรื่องแรกของคุณได้ที่นี่";
+  $("#journal-link").hidden = !cards.length || loading;
+  $("#shelf-search").disabled = !cards.length || loading;
+}
+
+function filterShelf() {
+  const query = $("#shelf-search").value.trim().toLowerCase();
+  const books = $("#novel-grid").querySelectorAll(".novel-card");
+  let count = 0;
+  for (const book of books) {
+    const match = !query || book.querySelector(".book-heading").textContent.toLowerCase().includes(query);
+    book.hidden = !match;
+    if (match) count++;
+    else book.querySelector("details[open]")?.removeAttribute("open");
+  }
+  $("#shelf-count").textContent = query ? `${count} จาก ${books.length} เรื่อง` : `${count} เรื่อง`;
+  $("#shelf-no-match").hidden = !books.length || count > 0;
+}
+
+$("#shelf-search").addEventListener("input", filterShelf);
+$("#clear-search").addEventListener("click", () => {
+  $("#shelf-search").value = "";
+  filterShelf();
+  $("#shelf-search").focus();
+});
+
+$("#resume-novel").addEventListener("click", event => openNovel(event.currentTarget.dataset.projectId));
+$("#journal-link").addEventListener("click", () => {
+  $("#calendar-today").click();
+  $("#calendar-heading").focus({ preventScroll: true });
+  $("#library-calendar").scrollIntoView({ block: "start" });
+});
+
+function chapterCount(project) {
+  return project.chapterIndex?.length ?? project.chapters?.length ?? project.chapterCount ?? 0;
+}
+
 export function renderLibrary() {
   const loading = Boolean(authenticatedUser && !cloudWorkspaceLoaded);
   let cards = workspace.projects;
@@ -42,25 +106,35 @@ export function renderLibrary() {
           cards = saved.filter(card => card && typeof card.id === "string" && typeof card.title === "string");
       } catch {}
     } else {
-      const summary = cards.map(({ id, title, genre, characters, characterCount }) => ({
-        id,
-        title,
-        genre,
-        characterCount: characterCount ?? characters?.length ?? 0,
+      const summary = cards.map(project => ({
+        id: project.id,
+        title: project.title,
+        genre: project.genre,
+        characterCount: project.characterCount ?? project.characters?.length ?? 0,
+        chapterCount: chapterCount(project),
       }));
       try {
         localStorage.setItem(key, JSON.stringify(summary));
       } catch {}
     }
   }
+  updateDesk(cards, loading);
   $("#novel-grid").innerHTML = cards.length
     ? cards
         .map(
-          project => `
+          (project, index) => `
         <article class="novel-card">
           <button type="button" class="novel-open-button" data-open-novel="${escapeHTML(project.id)}" ${loading ? "disabled" : ""}>
-            <span class="novel-card-top"><span><span class="novel-title">${escapeHTML(project.title || "นิยายไม่มีชื่อ")}</span><span class="novel-genre">${escapeHTML(project.genre || "ยังไม่ได้ระบุแนวเรื่อง")}</span></span><span class="novel-cover">${escapeHTML((project.title || "น").slice(0, 1))}</span></span>
-            <span class="novel-meta"><span>${loading ? "กำลังโหลด…" : escapeHTML(checklistStatus(project))}</span><span>${Number(project.characterCount ?? project.characters?.length) || 0} ตัวละคร</span></span>
+            <span class="book-jacket" style="--jacket:${jacketIndex(index)}" aria-hidden="true"></span>
+            <span class="book-heading">
+              <span class="novel-title">${escapeHTML(project.title || "นิยายไม่มีชื่อ")}</span>
+              <span class="novel-genre">${escapeHTML(project.genre || "ยังไม่ได้ระบุแนวเรื่อง")}</span>
+            </span>
+            <span class="book-counts">
+              <span><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-book"></use></svg>${Number(chapterCount(project)) || 0} ตอน</span>
+              <span><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-users"></use></svg>${Number(project.characterCount ?? project.characters?.length) || 0} ตัวละคร</span>
+            </span>
+            <span class="novel-meta"><span>${loading ? "กำลังโหลด…" : escapeHTML(checklistStatus(project))}</span></span>
           </button>
           ${
             loading
@@ -76,6 +150,7 @@ export function renderLibrary() {
     : loading
       ? `<div class="library-empty" role="status">กำลังโหลดรายชื่อนิยาย…</div>`
       : `<div class="library-empty"><strong>ยังไม่มีนิยายในพื้นที่ทำงาน</strong>สร้างนิยายเรื่องแรกเพื่อเริ่มวางโครงเรื่องและเก็บไอเดีย</div>`;
+  filterShelf();
   $("#novel-grid")
     .querySelectorAll("[data-open-novel]")
     .forEach(card => card.addEventListener("click", () => openNovel(card.dataset.openNovel)));
@@ -159,7 +234,11 @@ async function openNovel(id) {
     showProjectLoadError(document.querySelector(".page.active")?.id || "library", error);
     return;
   }
+  try {
+    localStorage.setItem(recentKey(), id);
+  } catch {}
   showPage("overview");
+  window.scrollTo(0, 0);
   save(0, "catalog");
 }
 
@@ -184,6 +263,8 @@ const closeDeleteNovelDialog = () => {
 
 export function resetLibrarySession() {
   ++openNovelGeneration;
+  $("#shelf-search").value = "";
+  updateDesk([], false);
   novelDialog.close();
   $("#novel-form").reset();
   closeDeleteNovelDialog();
@@ -254,6 +335,7 @@ $("#novel-form").addEventListener("submit", event => {
   event.preventDefault();
   const project = makeNovel($("#new-novel-title").value.trim(), $("#new-novel-genre").value.trim());
   workspace.projects.push(project);
+  $("#shelf-search").value = "";
   save(250, "catalog");
   novelDialog.close();
   renderLibrary();

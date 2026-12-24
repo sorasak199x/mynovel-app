@@ -335,6 +335,8 @@ async function run() {
   );
   await active("library");
   check(count(".calendar-day") === 42, "calendar size");
+  check($("#resume-novel").hidden && $("#shelf-search").disabled, "empty bookshelf");
+  check(!$("#library .desk-hero").inert && !$("#library .shelf-tools").inert, "library ready");
   const month = $("#calendar-month-label").textContent;
   click("#calendar-next");
   check($("#calendar-month-label").textContent !== month, "calendar next");
@@ -446,6 +448,16 @@ async function run() {
   }
   input("#tagline", "คำโปรยจำลอง");
   once("#add-checklist-item", "[data-checklist-row]");
+  check($("#tagline-count").textContent === `${$("#tagline").value.length} / 300`, "tagline counter");
+  check($("#progress-percent").textContent === "0%", "new checklist progress");
+  check($("#current-progress").textContent.includes("รายการที่ยังไม่มีชื่อ"), "untitled task is pending");
+  input("[data-checklist-title]", "จบองก์แรก");
+  click("[data-checklist-done]");
+  check($("#progress-percent").textContent === "100%" && !$(".checklist-row.is-current"), "finished checklist");
+  click("[data-checklist-done]");
+  check($("#current-progress").textContent.includes("จบองก์แรก"), "resume unfinished checklist");
+  input("#genre", "แฟนตาซี · ดราม่า");
+  check($("#story-genre").textContent === $("#genre").value, "live story genre");
   log("OK novel creation, overview, checklist");
   const loaded = path => w.performance.getEntriesByType("resource").some(entry => entry.name.endsWith(path));
   for (const name of ["characters", "story", "word/index", "legacy-chapters"]) {
@@ -652,7 +664,8 @@ async function run() {
   mapControl("toggle-panel").click();
   log("OK map iframe, edit, undo, redo, place list, labels, drawing tools and panel");
   await page("overview");
-  await page("treatment");
+  click('#overview [data-goto="treatment"]');
+  await active("treatment");
   await checkTreatmentEditor();
   await page("timeline");
   await checkTimelineEditor();
@@ -661,18 +674,33 @@ async function run() {
   check(count("[data-open-novel]") === 1, "one library item");
   check(!$("#cartographer-frame").hasAttribute("src"), "closed map released");
   await until("check-ins loaded", () => !$("#checkin-notes").disabled);
-  click("[data-open-novel]");
+  check($("#resume-novel strong").textContent === $("#title").value, "recent book");
+  input("#shelf-search", " ดราม่า ");
+  check(!$(".novel-card").hidden, "find a book by genre");
+  input("#shelf-search", "ไม่พบข้อมูล");
+  check($(".novel-card").hidden && !$("#shelf-no-match").hidden, "empty search results");
+  click("#clear-search");
+  check(!$(".novel-card").hidden && $("#shelf-no-match").hidden, "clear the filter");
+  click("#resume-novel");
   await active("overview");
   check($("#tagline").value === "คำโปรยจำลอง", "rehydrated overview");
   click("#library-link");
   await active("library");
   await until("check-ins loaded again", () => !$("#checkin-notes").disabled);
+  click("#journal-link");
+  check($(".calendar-day.today.selected"), "open today's writing log");
+  input("#checkin-words", "123");
+  check($("#journal-total").textContent.includes("123 คำ"), "live count for selected month");
+  click("#calendar-prev");
+  check($("#journal-total").textContent.includes("0 คำ"), "separate months");
+  click("#calendar-today");
   input("#checkin-notes", "ตรวจร่างหลังกลับคลัง");
   const notesSaved = () => $("#checkin-save-status").textContent === "บันทึกในเครื่องแล้ว";
   await until("local check-in", notesSaved);
   log("OK repeated navigation, one change per action, return to library and reopen");
   click("#signout-button");
   await until("sign out", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
+  check($("#resume-novel").hidden && $("#resume-novel strong").textContent === "", "recent book cleared on sign out");
   click("#google-signin");
   await until(
     "mock sign in",

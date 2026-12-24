@@ -80,9 +80,27 @@
   <link rel="stylesheet" href="styles/advisor.css?v=4">
   <link rel="stylesheet" href="styles/appearance.css">
   <link rel="stylesheet" href="styles/theme-motion.css">
+  <link rel="stylesheet" href="styles/home.css">
   <script type="module" src="scripts/ui/theme-motion.js"></script>
 </head>
 <body class="auth-required">
+  <svg class="desk-symbols" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <path id="desk-plus" d="M12 5v14M5 12h14"/>
+      <path id="desk-calendar" d="M8 3v4m8-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm4 10 2 2 4-4"/>
+      <path id="desk-shelf" d="M3 5h4v15H3zM10 3h4v17h-4zM16 6l4-1 3 14-4 1z"/>
+      <path id="desk-search" d="M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0Zm-2 5.5 5 5"/>
+      <path id="desk-download" d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
+      <path id="desk-upload" d="M12 15V3M7 8l5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
+      <path id="desk-mark" d="M5 4q0-1 1-1h12q1 0 1 1v17l-7-4-7 4z"/>
+      <path id="desk-pen" d="M14 6l4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16zM13 21h8"/>
+      <path id="desk-book" d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
+      <path id="desk-list" d="M3 6l1.6 1.6L8 4m3 2h10M3 13l1.6 1.6L8 11m3 2h10M3 20l1.6 1.6L8 18m3 2h10"/>
+      <path id="desk-treatment" d="M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z"/>
+      <path id="desk-time" d="M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0ZM12 6v6l4 2"/>
+      <path id="desk-users" d="M13 8a4 4 0 1 0-8 0 4 4 0 1 0 8 0ZM2 20v-1q0-4 7-4t7 4v1m0-16a4 4 0 0 1 0 8m2 3q4 1 4 4v1"/>
+    </defs>
+  </svg>
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
@@ -120,19 +138,34 @@
       <header class="topbar"><div class="crumb"><button class="crumb-link" id="crumb-library">นิยายของฉัน</button><span id="crumb-separator" hidden>&nbsp; / &nbsp;</span><span id="crumb-page"></span></div><div class="save-state" id="save-state" hidden><span class="save-dot"></span><span id="save-label">บันทึกในเครื่องแล้ว</span></div></header>
       <div class="content">
         <section class="page active" id="library">
-          <div class="library-heading">
-            <div class="writing-scene"><div class="eyebrow">YOUR WRITING DESK</div><h1>นิยายของฉัน</h1><p class="subtitle">เรื่องราวแต่ละเรื่องมีพื้นที่ทำงานและเครื่องมือเป็นของตัวเอง</p></div>
-            <div class="heading-actions">
-              <button class="button" type="button" id="export-workspace">ส่งออกข้อมูลสำรอง</button>
-              <button class="button" type="button" id="import-workspace">นำเข้าข้อมูลสำรอง</button>
-              <input type="file" id="import-workspace-file" accept="application/json,.json" hidden>
-              <button class="button primary" id="create-novel">＋ สร้างนิยายใหม่</button>
+          <header class="writing-scene desk-hero">
+            <div class="eyebrow">Writing desk</div>
+            <h1>นิยายของฉัน</h1>
+            <p id="desk-intro">เขียนเรื่องใหม่ หรือเปิดนิยายจากชั้นหนังสือ</p>
+            <button type="button" id="resume-novel" hidden><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-mark"></use></svg>เปิดล่าสุด <strong></strong><svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
+            <div class="desk-actions">
+              <button class="button primary" type="button" id="create-novel"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-plus"></use></svg>สร้างนิยายใหม่</button>
+              <button class="button" type="button" id="journal-link"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-calendar"></use></svg>บันทึกวันนี้</button>
             </div>
-          </div>
-          <div class="novel-grid" id="novel-grid"></div>
+            <span class="desk-art" aria-hidden="true"></span>
+          </header>
+          <section class="bookshelf" aria-labelledby="shelf-title">
+            <div class="shelf-tools">
+              <h2 id="shelf-title"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-shelf"></use></svg>ชั้นหนังสือ <span id="shelf-count" role="status"></span></h2>
+              <label class="shelf-search"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-search"></use></svg><input id="shelf-search" type="search" placeholder="ค้นหาชื่อหรือแนวเรื่อง" aria-label="ค้นหาชื่อหรือแนวเรื่อง" autocomplete="off" aria-controls="novel-grid"></label>
+              <div class="backup-tools">
+                <button class="button" type="button" id="export-workspace" aria-label="ส่งออกข้อมูลสำรอง" title="ส่งออกข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"></use></svg><span>ส่งออกข้อมูล</span></button>
+                <button class="button" type="button" id="import-workspace" aria-label="นำเข้าข้อมูลสำรอง" title="นำเข้าข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"></use></svg><span>นำเข้าข้อมูล</span></button>
+                <input type="file" id="import-workspace-file" accept="application/json,.json" hidden>
+              </div>
+            </div>
+            <div class="novel-grid" id="novel-grid"></div>
+            <div class="library-empty" id="shelf-no-match" hidden>ไม่พบนิยายที่ค้นหา <button type="button" id="clear-search">ล้างคำค้น</button></div>
+          </section>
           <section class="library-calendar" id="library-calendar" aria-labelledby="calendar-heading">
-            <div class="page-heading library-calendar-heading">
-              <div><div class="eyebrow">DAILY WRITING LOG</div><h1 id="calendar-heading">ปฏิทินเช็คอิน</h1><p class="subtitle">ดูวันและบันทึกความคืบหน้ารายวันได้จากหน้าแรกของพื้นที่ทำงาน</p></div>
+            <div class="library-calendar-heading">
+              <h2 id="calendar-heading" tabindex="-1"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-calendar"></use></svg>ปฏิทินการเขียน</h2>
+              <span id="journal-total"></span>
             </div>
             <div class="calendar-layout">
               <div class="card">
@@ -155,32 +188,46 @@
           </section>
         </section>
         <section class="page" id="overview">
-          <div class="page-heading">
-            <div class="writing-scene"><div class="eyebrow">YOUR STORY SPACE</div><h1 id="novel-heading">หน้าหลักของนิยาย</h1><p class="subtitle">ข้อมูลเบื้องต้นและเช็กลิสต์ความคืบหน้า</p></div>
-          </div>
-          <div class="card">
-            <h2 class="card-title">ข้อมูลเบื้องต้น <span>แก้ไขได้ทุกเมื่อ</span></h2>
-            <div class="field"><label for="title">ชื่อเรื่อง</label><input id="title" data-key="title" placeholder="ตั้งชื่อเรื่องของคุณ"></div>
-            <div class="two-fields">
-              <div class="field"><label for="genre">แนวเรื่อง</label><div class="genre-picker" id="genre-picker">
-                <input id="genre" data-key="genre" placeholder="เลือกหมวดหมู่หรือพิมพ์แนวเรื่อง" autocomplete="off">
-                <button type="button" class="genre-picker-toggle" id="genre-picker-toggle" aria-label="เลือกหมวดหมู่นิยาย" aria-expanded="false" aria-controls="genre-category-menu">
-                  <svg class="ui-arrow-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg>
-                </button>
-                <div class="genre-category-menu" id="genre-category-menu" role="listbox" aria-label="หมวดหมู่นิยาย" aria-multiselectable="true" hidden></div>
+          <header class="writing-scene story-hero">
+            <span class="book-jacket" id="story-cover" aria-hidden="true"></span>
+            <div class="story-intro">
+              <div class="eyebrow">Story studio</div>
+              <h1 id="novel-heading">หน้าหลักของนิยาย</h1>
+              <p id="story-genre"></p>
+              <div class="desk-actions">
+                <button type="button" class="button primary" data-goto="chapters"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-pen"></use></svg>เปิดต้นฉบับ</button>
+                <button type="button" class="button" data-goto="treatment"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-treatment"></use></svg>ทรีตเมนต์</button>
+                <button type="button" class="button" data-goto="timeline"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-time"></use></svg>ไทม์ไลน์</button>
               </div>
-              </div>
-              <div class="field"><label for="status">สถานะ</label><select id="status" aria-label="สถานะนิยาย"></select></div>
             </div>
-            <div class="field"><label for="tagline">คำโปรย</label><textarea id="tagline" data-key="tagline" maxlength="300" placeholder="เขียนประโยคสั้น ๆ ชวนให้อยากอ่านเรื่องนี้"></textarea></div>
-            <div class="field"><label for="synopsis">เรื่องย่อ / แก่นของเรื่อง</label><textarea id="synopsis" data-key="synopsis" placeholder="เรื่องนี้เกี่ยวกับอะไร และคุณอยากให้คนอ่านรู้สึกอย่างไร…"></textarea></div>
-          </div>
-          <div class="card" style="margin-top:18px">
-            <h2 class="card-title">เช็กลิสต์ความคืบหน้า <span id="progress-count">0 จาก 0 รายการ</span></h2>
-            <div class="meter"><div class="meter-fill" id="progress-fill"></div></div>
-            <div class="meter-caption"><span id="current-progress">กำหนดรายการและเลือกว่ากำลังทำส่วนไหน</span><span id="progress-percent">0%</span></div>
-            <div class="checklist" id="checklist" style="margin-top:15px"></div>
-            <div class="checklist-actions"><span class="checkin-summary">แก้ชื่อรายการ เลือกส่วนที่กำลังทำ หรือทำเครื่องหมายเมื่อเสร็จ</span><button type="button" class="button" id="add-checklist-item">＋ เพิ่มรายการ</button></div>
+          </header>
+          <div class="story-panels">
+            <section class="card story-details" aria-labelledby="story-details-title">
+              <h2 id="story-details-title"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-book"></use></svg>ข้อมูลนิยาย</h2>
+              <div class="field"><label for="title">ชื่อเรื่อง</label><input id="title" data-key="title" placeholder="ตั้งชื่อเรื่องของคุณ"></div>
+              <div class="two-fields">
+                <div class="field"><label for="genre">แนวเรื่อง</label><div class="genre-picker" id="genre-picker">
+                  <input id="genre" data-key="genre" placeholder="เลือกหมวดหมู่หรือพิมพ์แนวเรื่อง" autocomplete="off">
+                  <button type="button" class="genre-picker-toggle" id="genre-picker-toggle" aria-label="เลือกหมวดหมู่นิยาย" aria-expanded="false" aria-controls="genre-category-menu">
+                    <svg class="ui-arrow-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg>
+                  </button>
+                  <div class="genre-category-menu" id="genre-category-menu" role="listbox" aria-label="หมวดหมู่นิยาย" aria-multiselectable="true" hidden></div>
+                </div>
+                </div>
+                <div class="field"><label for="status">สถานะ</label><select id="status" aria-label="สถานะนิยาย"></select></div>
+              </div>
+              <div class="field"><label for="tagline">คำโปรย <span id="tagline-count"></span></label><textarea id="tagline" data-key="tagline" maxlength="300" placeholder="เขียนประโยคสั้น ๆ ชวนให้อยากอ่านเรื่องนี้"></textarea></div>
+              <div class="field"><label for="synopsis">เรื่องย่อ / แก่นของเรื่อง</label><textarea id="synopsis" data-key="synopsis" placeholder="เรื่องนี้เกี่ยวกับอะไร และคุณอยากให้คนอ่านรู้สึกอย่างไร…"></textarea></div>
+            </section>
+            <section class="card story-progress" aria-labelledby="story-progress-title">
+              <h2 id="story-progress-title"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-list"></use></svg>เช็กลิสต์ความคืบหน้า</h2>
+              <div class="progress-summary">
+                <div id="progress-fill"><strong id="progress-percent">0%</strong></div>
+                <div><span id="progress-count"></span><strong id="current-progress"></strong></div>
+              </div>
+              <div class="checklist" id="checklist"></div>
+              <button type="button" class="button" id="add-checklist-item"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-plus"></use></svg>เพิ่มรายการ</button>
+            </section>
           </div>
         </section>
         <section class="page" id="characters">
@@ -711,13 +758,17 @@
   </dialog>
   <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <section class="auth-card">
-      <div class="auth-brand"><div class="brand-mark">f</div><div><div class="brand-name">fable</div><div class="brand-note">your story, taking shape</div></div></div>
-      <h1 id="auth-title">พื้นที่เขียนนิยายของคุณ</h1>
-      <p class="auth-message" id="auth-message">กำลังเชื่อมต่อระบบบัญชี...</p>
-      <button class="google-signin" id="google-signin" type="button" disabled><span class="google-mark" aria-hidden="true">G</span><span>เข้าสู่ระบบด้วย Google</span></button>
-      <button class="button auth-retry" id="auth-retry" type="button" hidden>ลองเชื่อมต่ออีกครั้ง</button>
-      <button class="button auth-retry" id="auth-signout" type="button" hidden>ออกจากระบบ</button>
-      <a class="auth-setup-hint" id="auth-setup-hint" href="FIREBASE_SETUP.md" hidden>ดูขั้นตอนตั้งค่า Firebase</a>
+      <div class="welcome-art theme-scenery" aria-hidden="true"><span class="desk-art"></span></div>
+      <div class="welcome-copy">
+        <div class="auth-brand"><div class="brand-mark">f</div><div><div class="brand-name">fable</div><div class="brand-note">your story, taking shape</div></div></div>
+        <h1 id="auth-title">พื้นที่เขียนนิยายของคุณ</h1>
+        <p class="welcome-intro">เก็บไอเดีย วางเส้นเรื่อง และเขียนต้นฉบับ<br>ไปด้วยกันตั้งแต่หน้าแรกจนถึงตอนจบ</p>
+        <p class="auth-message" id="auth-message">กำลังเชื่อมต่อระบบบัญชี...</p>
+        <button class="google-signin" id="google-signin" type="button" disabled><span class="google-mark" aria-hidden="true">G</span><span>เข้าสู่ระบบด้วย Google</span></button>
+        <button class="button auth-retry" id="auth-retry" type="button" hidden>ลองเชื่อมต่ออีกครั้ง</button>
+        <button class="button auth-retry" id="auth-signout" type="button" hidden>ออกจากระบบ</button>
+        <a class="auth-setup-hint" id="auth-setup-hint" href="FIREBASE_SETUP.md" hidden>ดูขั้นตอนตั้งค่า Firebase</a>
+      </div>
     </section>
   </div>
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">

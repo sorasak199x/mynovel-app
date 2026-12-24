@@ -1,7 +1,7 @@
-import { data } from "../app/session.js";
+import { data, workspace } from "../app/session.js";
 import { genreCategories } from "../data/models.js";
 import { sectionSaver } from "../data/save.js";
-import { checklistStatus, renderLibrary } from "./library.js";
+import { checklistStatus, jacketIndex, renderLibrary } from "./library.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
 
@@ -16,15 +16,18 @@ function updateProgress() {
     items.find(item => item.id === data.checklist.currentId && !item.done) ||
     items.find(item => !item.done) ||
     null;
-  if (current) data.checklist.currentId = current.id;
+  data.checklist.currentId = current?.id ?? null;
   if (data.status !== "เขียนจบแล้ว") data.status = checklistStatus(data);
   $("#progress-count").textContent = `${count} จาก ${items.length} รายการ`;
   $("#progress-percent").textContent = `${percent}%`;
-  $("#progress-fill").style.width = `${percent}%`;
-  $("#current-progress").textContent = current ? `กำลังทำ: ${current.title || "รายการที่ยังไม่มีชื่อ"}` : "เช็คลิสต์เสร็จแล้ว";
+  $("#progress-fill").style.setProperty("--progress", `${percent}%`);
+  const label = current
+    ? `กำลังทำ · ${current.title?.trim() || "รายการที่ยังไม่มีชื่อ"}`
+    : items.length ? "ทำครบทุกข้อแล้ว" : "ยังไม่มีรายการ";
+  $("#current-progress").textContent = label;
   const status = $("#status");
   if (status) {
-    status.innerHTML = `<option value="__checklist__">${current ? `กำลังทำ: ${escapeHTML(current.title || "รายการที่ยังไม่มีชื่อ")}` : "เช็คลิสต์เสร็จแล้ว"}</option><option value="เขียนจบแล้ว">เขียนจบแล้ว</option>`;
+    status.innerHTML = `<option value="__checklist__">${escapeHTML(label)}</option><option value="เขียนจบแล้ว">เขียนจบแล้ว</option>`;
     status.value = data.status === "เขียนจบแล้ว" ? "เขียนจบแล้ว" : "__checklist__";
   }
 }
@@ -55,6 +58,7 @@ function renderGenreCategories() {
 
 function renderChecklist() {
   if (!data) return;
+  updateProgress();
   $("#checklist").innerHTML = data.checklist.items.length
     ? data.checklist.items
         .map(
@@ -62,13 +66,18 @@ function renderChecklist() {
         <div class="checklist-row ${item.done ? "is-done" : ""} ${item.id === data.checklist.currentId ? "is-current" : ""}" data-checklist-row="${escapeHTML(item.id)}">
           <input type="checkbox" aria-label="ทำ ${escapeHTML(item.title)} เสร็จแล้ว" data-checklist-done="${escapeHTML(item.id)}" ${item.done ? "checked" : ""}>
           <input class="checklist-title" aria-label="ชื่อรายการที่ ${index + 1}" data-checklist-title="${escapeHTML(item.id)}" value="${escapeHTML(item.title)}" placeholder="ตั้งชื่อความคืบหน้าหรือตอน">
-          <button type="button" class="current-pill ${item.id === data.checklist.currentId ? "selected" : ""}" data-checklist-current="${escapeHTML(item.id)}">${item.id === data.checklist.currentId ? "กำลังทำ" : "ตั้งเป็นปัจจุบัน"}</button>
+          <button type="button" ${item.done ? "hidden" : ""} class="current-pill ${item.id === data.checklist.currentId ? "selected" : ""}" data-checklist-current="${escapeHTML(item.id)}">${item.id === data.checklist.currentId ? "กำลังทำ" : "ตั้งเป็นปัจจุบัน"}</button>
           <button type="button" class="checklist-remove" data-checklist-delete="${escapeHTML(item.id)}" aria-label="ลบรายการ">×</button>
         </div>`
         )
         .join("")
-    : `<div class="empty-note">ยังไม่มีรายการ เพิ่มเช็กลิสต์ตามเป้าหมายของนิยายได้เลย</div>`;
-  updateProgress();
+    : `<div class="empty-note">เริ่มจากเป้าหมายเล็ก ๆ เช่น วางโครงเรื่อง<br>หรือเขียนตอนแรกให้จบ</div>`;
+}
+
+function updateStoryPreview() {
+  $("#novel-heading").textContent = data.title || "นิยายไม่มีชื่อ";
+  $("#story-genre").textContent = data.genre || "ยังไม่ได้ระบุแนวเรื่อง";
+  $("#tagline-count").textContent = `${$("#tagline").value.length} / 300`;
 }
 
 export function syncFields() {
@@ -78,7 +87,9 @@ export function syncFields() {
   });
   renderGenreCategories();
   $("#status").value = data.status === "เขียนจบแล้ว" ? "เขียนจบแล้ว" : "__checklist__";
-  $("#novel-heading").textContent = data.title || "หน้าหลักของนิยาย";
+  const index = workspace.projects.findIndex(project => project.id === data.id);
+  $("#story-cover").style.setProperty("--jacket", jacketIndex(index));
+  updateStoryPreview();
   renderChecklist();
 }
 
@@ -86,9 +97,9 @@ document.querySelectorAll("[data-key]").forEach(input =>
   input.addEventListener("input", () => {
     if (!data) return;
     data[input.dataset.key] = input.value;
+    if (input.dataset.key !== "synopsis") updateStoryPreview();
     if (input.dataset.key === "genre") renderGenreCategories();
     if (input.dataset.key === "title") {
-      $("#novel-heading").textContent = input.value || "หน้าหลักของนิยาย";
       $("#crumb-page").textContent = `${input.value || "นิยายไม่มีชื่อ"} / หน้าหลัก`;
     }
     save();
@@ -138,6 +149,7 @@ $("#checklist").addEventListener("input", event => {
   const item = data.checklist.items.find(entry => entry.id === input.dataset.checklistTitle);
   if (!item) return;
   item.title = input.value;
+  input.closest(".checklist-row").querySelector("input[type=checkbox]").setAttribute("aria-label", `ทำ ${item.title} เสร็จแล้ว`);
   updateProgress();
   save();
 });

@@ -54,6 +54,29 @@ async function loadCheckinProject(project) {
 
 const weekdayLabels = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
+function hasWritingEntry(entry) {
+  return Boolean(entry && (entry.notes || entry.words || entry.mood || entry.chapterId));
+}
+
+function updateMonthSummary(project) {
+  const summary = $("#journal-total");
+  if (!checkinsReady(project)) {
+    summary.textContent = "";
+    return;
+  }
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  const last = new Date(year, month + 1, 0).getDate();
+  let days = 0, words = 0;
+  for (let day = 1; day <= last; day++) {
+    const entry = project.checkins?.[localDateKey(new Date(year, month, day))];
+    if (!hasWritingEntry(entry)) continue;
+    days++;
+    words += Number(entry.words) || 0;
+  }
+  summary.textContent = `บันทึก ${days} วัน · ${words.toLocaleString("th-TH")} คำ`;
+}
+
 function renderCalendar() {
   const project = currentCheckinProject();
   const year = calendarMonth.getFullYear(),
@@ -79,13 +102,14 @@ function renderCalendar() {
     } else date = new Date(year, month, dayNumber);
     const key = localDateKey(date);
     const entry = project?.checkins?.[key];
-    const hasEntry = entry && (entry.notes || entry.words || entry.mood || entry.chapterId);
+    const hasEntry = hasWritingEntry(entry);
     const today = key === localDateKey(new Date());
     cells.push(
-      `<button type="button" class="calendar-day ${outside ? "outside" : ""} ${key === selectedCheckinDate ? "selected" : ""} ${today ? "today" : ""} ${hasEntry ? "has-entry" : ""}" data-calendar-date="${key}" aria-label="${date.toLocaleDateString("th-TH")}">${date.getDate()}</button>`
+      `<button type="button" class="calendar-day ${outside ? "outside" : ""} ${key === selectedCheckinDate ? "selected" : ""} ${today ? "today" : ""} ${hasEntry ? "has-entry" : ""}" data-calendar-date="${key}" aria-pressed="${key === selectedCheckinDate}" aria-label="${date.toLocaleDateString("th-TH")}">${date.getDate()}</button>`
     );
   }
   $("#calendar-grid").innerHTML = cells.join("");
+  updateMonthSummary(project);
 }
 
 export function renderCheckins() {
@@ -154,6 +178,7 @@ function updateCheckin(field, value) {
   const project = currentCheckinProject();
   if (!checkinsReady(project)) return;
   project.checkins ||= {};
+  const hadEntry = hasWritingEntry(project.checkins[selectedCheckinDate]);
   const entry = {
     ...(project.checkins[selectedCheckinDate] || { chapterId: "", words: "", mood: "", notes: "" }),
     [field]: value,
@@ -161,7 +186,9 @@ function updateCheckin(field, value) {
   };
   project.checkins[selectedCheckinDate] = entry;
   const day = $("#calendar-grid").querySelector(`[data-calendar-date="${selectedCheckinDate}"]`);
-  day?.classList.toggle("has-entry", Boolean(entry.notes || entry.words || entry.mood || entry.chapterId));
+  const hasEntry = hasWritingEntry(entry);
+  day?.classList.toggle("has-entry", hasEntry);
+  if (field === "words" || hadEntry !== hasEntry) updateMonthSummary(project);
   void saveCheckins(project, selectedCheckinDate);
 }
 

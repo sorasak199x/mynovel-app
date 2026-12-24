@@ -17,19 +17,23 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 #assistant-launcher { color:var(--accent-ink); }
 @media (max-width:600px) {
-  .app:has(#library.active) > .sidebar {
+  .app:has(#library.active,#overview.active) > .sidebar {
     display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:4px; align-items:center; max-height:45dvh;
   }
-  .app:has(#library.active) .brand { padding:0 3px; }
-  .app:has(#library.active) .nav { padding:0; }
-  .app:has(#library.active) .workspace-label { display:none; }
-  .app:has(#library.active) .side-bottom { grid-column:1/-1; }
-  .app:has(#library.active) .nav .nav-text { display:none; }
-  .app:has(#library.active) #library-link .nav-text { display:inline; }
-  .app:has(#library.active) .account { padding:5px 0 0; }
-  .app:has(#library.active) .topbar { height:37px; }
+  .app:has(#library.active,#overview.active) .brand { grid-area:1/1; padding:0 3px; }
+  .app:has(#library.active,#overview.active) .nav { padding:0; }
+  .app:has(#library.active,#overview.active) .workspace-label { display:none; }
+  .app:has(#library.active,#overview.active) .side-bottom { grid-column:1/-1; }
+  .app:has(#library.active,#overview.active) .settings-nav .nav-text { display:none; }
+  .app:has(#overview.active) #project-nav-label { display:none; }
+  .app:has(#overview.active) #project-nav { grid-column:1/-1; grid-row:2; padding-block:5px; margin-top:5px; }
+  .app:has(#overview.active) .settings-nav { grid-column:3; grid-row:1; }
+  .app:has(#overview.active) .nav:not(.nested) { grid-row:1; }
+  .app:has(#library.active,#overview.active) .brand-note { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .app:has(#library.active,#overview.active) .account { padding:5px 0 0; }
+  .app:has(#library.active,#overview.active) .topbar { height:37px; }
 }
-.brand-mark::before,.novel-cover::before,.theme-caption::before {
+.brand-mark::before,.theme-caption::before {
   content:""; background:currentColor; display:block; width:25px; height:25px;
   mask:url("../assets/themes/marks.svg") center var(--mark-y) / 100% 600% no-repeat;
 }
@@ -67,21 +71,13 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root :is(.nav-label,.workspace-label,.eyebrow) { color:var(--muted); }
 :root .eyebrow { color:var(--accent); font-weight:650; }
 :root .subtitle { color:var(--muted); }
-.app .novel-card .novel-cover { border-radius:var(--seal); color:var(--accent); font-size:0; }
-.app .novel-card-top > span:first-child { min-width:0; }
 .app .novel-card:hover { border-color:var(--accent); }
-.app .novel-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr)); }
-.app .novel-card:only-child { max-width:540px; }
 .app .novel-title { font-size:17px; overflow-wrap:anywhere; }
 .app .novel-meta,.app .novel-genre { font-size:12px; }
 .app .novel-meta { border-top-style:var(--rule); }
 .app .novel-options-menu button:hover { color:var(--text); }
 .app .side-bottom .writing-tip { color:var(--accent); }
-.app .library-heading { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; margin-bottom:18px; }
-.app .library-heading .heading-actions { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
-.library-heading #create-novel { margin-left:auto; }
 .app .main:has(#library.active,#overview.active) .content { width:min(1250px,100%); padding-top:24px; }
-#overview > .page-heading { display:block; margin-bottom:20px; }
 .writing-scene {
   --veil:var(--panel);
   isolation:isolate; position:relative; display:flex; flex-direction:column; justify-content:center;
@@ -93,7 +89,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   background:linear-gradient(90deg,var(--veil),transparent 34%),var(--scene) center/cover no-repeat;
 }
 .writing-scene h1 { font-size:clamp(27px,2.65vw,42px); margin:10px 0 5px; line-height:1.45; overflow-wrap:anywhere; }
-.writing-scene .subtitle { font-size:14px; line-height:1.7; margin:0; }
 .writing-scene .eyebrow { letter-spacing:.19em; font-size:11px; }
 :root .lex-sidebar .lex-art { background:var(--scene) center/cover no-repeat; }
 .sidebar-scene { display:none; }
@@ -116,7 +111,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   border-radius:17px 5px; box-shadow:inset 3px 0 var(--accent); background:#354034;
 }
 :root:not([data-theme]) .writing-scene { --veil:#23362c; border-radius:34px 8px; }
-:root:not([data-theme]) .writing-scene .subtitle { color:#bac9b6; }
 :root:not([data-theme]) .novel-card { border-left:4px solid #8eab74; }
 :root:not([data-theme]) :is(.lex-word,.lex-phrase,.card) { border-bottom-color:#51634c; }
 :root:not([data-theme]) .brand-name { font-family:Georgia,serif; font-style:italic; font-size:24px; }
@@ -130,7 +124,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="midnight"] .app .topbar { background:linear-gradient(90deg,var(--sidebar),var(--panel) 55%,var(--bg)); }
 :root[data-theme="midnight"] .writing-scene { --veil:#28344c; }
 :root[data-theme="midnight"] .eyebrow::before { content:"✦  ✧  "; color:#ecd9b1; }
-:root[data-theme="midnight"] .app .novel-cover { border:1px solid #90a5bf; }
 :root[data-theme="midnight"] .app .novel-meta { border-top:1px dotted #778aa9; }
 :root[data-theme="midnight"] .app .save-dot { background:#b1d9ed; box-shadow:0 0 8px #88bdda; }
 :root[data-theme="midnight"] :is(.lex-primary,.button.primary) { box-shadow:0 3px 14px #a0c6ed21; }
@@ -140,7 +133,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="amber"] .writing-scene { --veil:#e2eee7; border-radius:8px 42px; }
 :root[data-theme="amber"] .eyebrow::before { content:"≈ "; font-size:18px; line-height:1; }
 :root[data-theme="amber"] .app .novel-meta { border-top:3px double var(--line); }
-:root[data-theme="amber"] .app .novel-cover { background:#d8eae2; }
 :root[data-theme="amber"] .app .save-dot { border-radius:50% 50% 50% 0; background:var(--accent); }
 
 :root[data-theme="paper"] .brand-name { font:600 23px/1.35 Georgia,serif; letter-spacing:.08em; }
@@ -149,7 +141,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="paper"] .writing-scene { --veil:#e5edf7; box-shadow:inset 0 2px #fafcffaa; }
 :root[data-theme="paper"] .eyebrow::before { content:"❄  "; font-size:16px; }
 :root[data-theme="paper"] .app .nav button.active { box-shadow:0 3px 9px #68799214; background:var(--panel); }
-:root[data-theme="paper"] .app .novel-cover { background:var(--panel-soft); border:1px solid var(--line); }
 :root[data-theme="paper"] .app .save-dot { background:var(--accent); }
 
 :root[data-theme="ink"] .brand-name { font:500 24px/1.4 Georgia,serif; letter-spacing:.12em; }
@@ -160,7 +151,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   background:var(--accent); box-shadow:0 0 6px #e3f887aa,0 0 14px #ccd68a88; border-radius:50%;
 }
 :root[data-theme="ink"] .app .writing-scene { --veil:#172023; }
-:root[data-theme="ink"] .app :is(.novel-cover,.lex-letter) { background:#2b3328; color:var(--accent); }
+:root[data-theme="ink"] .app .lex-letter { background:#2b3328; color:var(--accent); }
 
 :root[data-theme="sakura"] .brand-name { font:italic bold 25px/1.3 Georgia,serif; color:var(--accent); }
 :root[data-theme="sakura"] .writing-scene { --veil:#f3e4ea; border-radius:36px 8px 36px 8px; }
@@ -168,13 +159,13 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="sakura"] .sidebar .nav button.active { background:#e6d3dc; color:#75455b; box-shadow:0 4px 10px #85506810; }
 :root[data-theme="sakura"] .app :is(.novel-card,.lex-phrase) { border-radius:25px 8px 25px 8px; }
 :root[data-theme="sakura"] .app .lex-tag { border-radius:18px; }
-:root[data-theme="sakura"] .app :is(.lex-letter,.novel-cover) { border-radius:50% 50% 50% 10%; }
+:root[data-theme="sakura"] .app .lex-letter { border-radius:50% 50% 50% 10%; }
 :root[data-theme="sakura"] .app .calendar-day { border-radius:15px 6px; }
 :root[data-theme="sakura"] :is(.button.primary,.lex-primary) { box-shadow:0 5px 11px #84546c1c; }
 :root[data-theme="sakura"] .app .save-dot { background:var(--accent); border-radius:90% 0; }
 
 /* Bamboo uses a bamboo sprig cutout in the seal and the book covers. */
-:root[data-theme="bamboo"] :is(.brand-mark,.novel-cover)::before,
+:root[data-theme="bamboo"] .brand-mark::before,
 [data-skin="bamboo"] .theme-caption::before {
   mask:url("../assets/themes/reed.svg") center/contain no-repeat;
 }
@@ -188,7 +179,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   background:var(--accent); mask:url("../assets/themes/reed.svg") center/contain no-repeat;
 }
 :root[data-theme="bamboo"] .app .save-dot { background:#54793d; border-radius:100% 0; }
-:root[data-theme="bamboo"] .app .novel-cover { background:#e2ead6; }
 :root[data-theme="bamboo"] .app .novel-meta { border-top:1px dashed #b9c6a6; }
 :root[data-theme="bamboo"] .app .novel-card { border-left:3px double #92a87f; }
 :root[data-theme="bamboo"] .app :is(.lex-word,.lex-phrase) { border-top-color:#9db68e; }
@@ -241,8 +231,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 @media (max-width:960px) {
   .writing-scene { padding:19px 46% 19px 22px; }
   .writing-scene::before { width:57%; }
-  .app .library-heading .heading-actions { gap:6px; }
-  .library-heading .button { padding-inline:11px; }
 }
 @media (max-width:600px) {
   .sidebar .brand-mark { width:30px; height:30px; }
@@ -253,11 +241,6 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   .writing-scene::before { width:60%; background-image:linear-gradient(90deg,var(--veil),transparent 49%),var(--scene); }
   .writing-scene .eyebrow { font-size:9px; letter-spacing:.08em; }
   .writing-scene h1 { font-size:23px; margin:5px 0 0; }
-  .writing-scene .subtitle { display:none; }
-  .app .library-heading { gap:11px; margin-bottom:14px; }
-  .app .library-heading .heading-actions { display:grid; grid-template-columns:1fr 1fr; }
-  .app .library-heading .button { justify-content:center; padding-inline:5px; }
-  .library-heading #create-novel { grid-column:1/-1; margin:0; }
 }
 
 /* The selected scene stays in view next to its controls. */

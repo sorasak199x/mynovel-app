@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 168" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#16274c"/><stop offset=".45" stop-color="#6567a0"/><stop offset=".78" stop-color="#ffbf9c"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#123742"/><stop offset=".54" stop-color="#268384"/><stop offset="1" stop-color="#f6d582"/>
+    </linearGradient>
+    <linearGradient id="peach" x2=".35" y2="1">
+      <stop stop-color="#863252"/><stop offset=".58" stop-color="#e9908c"/><stop offset="1" stop-color="#ffe9c5"/>
+    </linearGradient>
+    <linearGradient id="day" x2="0" y2="1">
+      <stop stop-color="#6b7386"/><stop offset=".51" stop-color="#eba764"/><stop offset="1" stop-color="#ffe0a5"/>
+    </linearGradient>
+    <linearGradient id="wood" x2=".2" y2="1">
+      <stop stop-color="#16463c"/><stop offset=".52" stop-color="#9bb271"/><stop offset="1" stop-color="#f3d892"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#304a75"/><stop offset=".65" stop-color="#99c4ce"/><stop offset="1" stop-color="#e3d6ab"/>
+    </linearGradient>
+    <path id="spark" fill="#ffefb9" d="M0-6Q0 0 4 0Q0 0 0 6Q0 0-4 0Q0 0 0-6"/>
+    <g id="stars" fill="#fff1c2">
+      <use href="#spark" x="24" y="49"/><use href="#spark" x="92" y="23"/>
+      <use href="#spark" x="52" y="19" transform="scale(.6)"/>
+      <circle cx="43" cy="35" r="1.4"/><circle cx="75" cy="17" r="1"/><circle cx="51" cy="54" r="1"/>
+      <circle cx="15" cy="26" r="1"/><circle cx="105" cy="59" r="1.3"/><circle cx="32" cy="74" r=".9"/>
+      <circle cx="68" cy="84" r="1.4"/><circle cx="87" cy="67" r="1"/><circle cx="15" cy="87" r="1.1"/>
+    </g>
+    <path id="pine" d="M0 0l-2-34-12 1 8-13-5 2 8-15-4 1L0-79l8 21-5-1 9 16-6-2 9 13-13-2L2 0Z"/>
+    <g id="woods">
+      <use href="#pine" x="14" y="170"/><use href="#pine" transform="translate(30 168) scale(.63)"/>
+      <use href="#pine" transform="translate(101 178) scale(.95)"/><use href="#pine" x="115" y="155"/>
+    </g>
+    <path id="birds" d="M0 0q7 1 9 6 1-8 12-11Q11 0 10 10 5 3 0 0m24-8q3 0 5 2 0-4 6-6-5 4-5 9z"/>
+    <path id="petal" d="M0 0Q-12-6-6-14L-2-13 0-16Q8-12 0 0" fill="#ffe1c0"/>
+    <g id="bloom">
+      <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+      <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+      <circle r="4" fill="#d65d64"/><circle r="2" fill="#ffca74"/>
+    </g>
+    <path id="wave" d="M0 0Q20-7 40 0T80 0T120 0" stroke="#fae4af" stroke-width="1.5" fill="none"/>
+  </defs>
+  <!-- Observatory -->
+  <svg width="120" height="168">
+    <path fill="url(#dusk)" d="M0 0h120v168H0z"/>
+    <circle fill="#ffefc4" cx="72" cy="57" r="25"/>
+    <use href="#stars"/>
+    <path d="M100 10 50 51l31-28" fill="#ffebbd"/>
+    <path fill="#925e83" d="M0 79 30 104 43 99 64 122 120 77V168H0"/>
+    <path fill="#5f4d78" d="M0 112 18 100 61 131 98 94 120 113V168H0"/>
+    <path fill="#222647" d="M0 138 22 129 42 111H51V89l-3-1 10-25 8 25-3 1v11h6V80l-3-2 9-23 7 23-2 2v23h8v14l32 26v25H0"/>
+    <path d="M57 92v6m18-15v7m0 6v4m-19 10v5m7-7v5m10-6v5" stroke="#ffd07c" stroke-width="2.5"/>
+    <path fill="#13192f" d="M0 141q30-25 61-12t60-8v47H0"/>
+    <use href="#woods" fill="#141932"/>
+  </svg>
+  <!-- Tide -->
+  <svg x="120" width="120" height="168">
+    <path fill="url(#sea)" d="M0 0h120v168H0z"/>
+    <circle cx="65" cy="74" r="38" fill="#ffdb8f"/>
+    <path fill="#fff4c6" d="M-5 60h62Q49 55 35 55T9 56zm60 25h70V70L83 81z"/>
+    <use href="#birds" transform="translate(45 37)" fill="#184252"/>
+    <path d="M0 115Q13 98 45 110t80-10V168H0" fill="#49827d"/>
+    <path fill="#123947" d="M24 107h65l-13 11H37zm31-54h2v52h-2zm-3 8v42H31q14-11 21-42m8-1q20 29 19 41H60z"/>
+    <path d="M0 108Q30 124 65 117T120 96V168H0" fill="#16626a"/>
+    <path d="M0 110Q50 107 72 132T120 114V168H0" fill="#0e3e50"/>
+    <use href="#wave" y="122"/><use href="#wave" y="133" opacity=".7"/><use href="#wave" y="150" opacity=".35"/>
+    <use href="#stars"/>
+  </svg>
+  <!-- Plum blossom -->
+  <svg x="240" width="120" height="168">
+    <path fill="url(#peach)" d="M0 0h120v168H0z"/>
+    <circle fill="#fff0cc" cx="68" cy="90" r="32"/>
+    <path fill="#b7626a" d="M0 134q20-30 52-11t70-31v76H0"/>
+    <path fill="#793e57" d="M0 119q33-10 57 8t66 4v39H0"/>
+    <path fill="#4f2a45" d="M0 125Q70 163 120 111V168H0M0 18q31 31 79 32L44 43 26 15l9 24L0 4M120 19l-13 46-24 25 24-17-9 31 22-49"/>
+    <g fill="#843f55"><use href="#birds" transform="translate(46 90) rotate(-8)"/></g>
+    <use href="#bloom" x="27" y="44"/><use href="#bloom" transform="translate(49 38) scale(.8)"/>
+    <use href="#bloom" transform="translate(65 53) scale(.57)"/><use href="#bloom" transform="translate(102 67) scale(.79)"/>
+    <use href="#bloom" transform="translate(95 85) scale(.55)"/><use href="#bloom" transform="translate(18 66) scale(.62)"/>
+    <use href="#petal" transform="translate(35 99) rotate(-33) scale(.55)"/><use href="#petal" transform="translate(78 111) rotate(43) scale(.44)"/>
+    <use href="#stars" opacity=".7"/>
+  </svg>
+  <!-- Summit -->
+  <svg x="360" width="120" height="168">
+    <path fill="url(#day)" d="M0 0h120v168H0z"/>
+    <circle fill="#ffecb3" cx="61" cy="71" r="33"/>
+    <use href="#birds" x="23" y="47" fill="#6d4451"/>
+    <path fill="#b56954" d="M0 104 28 75 45 88 64 58 81 79 99 69 120 96V168H0"/>
+    <path fill="#ffe5bb" d="M39 98 64 58 83 82 64 70l4 11-9-8-8 15 1-7Z"/>
+    <path fill="#813e3d" d="M0 81 59 127 120 78V168H0"/>
+    <path fill="#512d37" d="M0 129 26 102 57 118 83 122 120 91V168H0"/>
+    <path fill="#f8b765" d="M58 116q25 1 4 8t1 17q30 13 8 27H44q31-13 7-24t6-21q15-5 1-7"/>
+    <use href="#woods" fill="#332939"/>
+  </svg>
+  <!-- Forest gate -->
+  <svg x="480" width="120" height="168">
+    <path fill="url(#wood)" d="M0 0h120v168H0z"/>
+    <circle cx="64" cy="84" r="37" fill="#fae0a0"/>
+    <path fill="#638462" d="M0 74q56 45 120 5v89H0"/>
+    <path fill="#12463f" d="M0 0h120v168H0Zm63 23Q27 45 28 71v55h69V71Q97 44 63 23Z" fill-rule="evenodd"/>
+    <path d="M20 121V70Q20 38 63 14q42 23 42 57v50M11 117h28m51 0h26" stroke="#d5b871" fill="none" stroke-width="2"/>
+    <path fill="#315d49" d="M0 126q50-45 124-18v60H0Z"/>
+    <path fill="#ffda88" d="M55 107h17l3 4H51zm-7 8h31l4 5H43zm-7 9h43l7 6H34zm-11 10h63l12 9H15Z"/>
+    <path fill="#0d302d" d="M0 108q30 9 47 51l29-1q12-35 44-55v65H0Z"/>
+    <use href="#woods" fill="#102e2b"/><use href="#stars"/>
+  </svg>
+  <!-- Winter -->
+  <svg x="600" width="120" height="168">
+    <path fill="url(#lake)" d="M0 0h120v168H0z"/>
+    <path fill="#f8e4c2" d="M64 29a28 28 0 1 0 28 42A32 32 0 0 1 64 29"/>
+    <use href="#stars"/>
+    <path fill="#f5e6ce" d="M0 96 27 82 52 112 85 74 120 106V168H0Z"/>
+    <path fill="#6081a0" d="M0 97 27 86 22 94 36 93 52 112 85 74 76 101 86 89 120 109V168H0Z"/>
+    <path fill="#304462" d="M0 91Q41 107 54 122Q99 116 120 94V168H0Z"/>
+    <path fill="#83a3ad" d="M0 125h120v43H0Z"/><use href="#wave" y="132"/>
+    <use href="#woods" fill="#1c334b"/>
+    <path fill="#1c334b" d="M0 140q30-3 47 10t77-20v38H0"/>
+  </svg>
+</svg>
