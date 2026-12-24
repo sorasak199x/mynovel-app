@@ -1,7 +1,8 @@
-import { data, workspace } from "../app/session.js";
+import { renderStoryCover } from "./covers.js";
+import { data } from "../app/session.js";
 import { genreCategories } from "../data/models.js";
 import { sectionSaver } from "../data/save.js";
-import { checklistStatus, jacketIndex, renderLibrary } from "./library.js";
+import { checklistStatus, renderLibrary } from "./library.js";
 import { requestDeleteConfirmation } from "../ui/dialogs.js";
 import { $, escapeHTML } from "../ui/dom.js";
 
@@ -87,8 +88,7 @@ export function syncFields() {
   });
   renderGenreCategories();
   $("#status").value = data.status === "เขียนจบแล้ว" ? "เขียนจบแล้ว" : "__checklist__";
-  const index = workspace.projects.findIndex(project => project.id === data.id);
-  $("#story-cover").style.setProperty("--jacket", jacketIndex(index));
+  renderStoryCover();
   updateStoryPreview();
   renderChecklist();
 }

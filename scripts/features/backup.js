@@ -1,3 +1,4 @@
+import { isCoverPhoto, isPresetCover } from "../data/covers.js";
 import { authenticatedUser, data, libraryStore, setActiveProject, workspace } from "../app/session.js";
 import { hasLegacyProjectContent, normalizeNovel } from "../data/models.js";
 import { readProjectSection } from "../data/projects.js";
@@ -62,6 +63,9 @@ $("#import-workspace-file").addEventListener("change", async event => {
       projects.some(project => !project || typeof project !== "object" || typeof project.id !== "string")
     ) {
       throw new Error("ไฟล์นี้ไม่ใช่ข้อมูลสำรอง Fable ที่รองรับ");
+    }
+    if (projects.some(({ cover }) => cover != null && !isPresetCover(cover) && !isCoverPhoto(cover))) {
+      throw new Error("รูปปกในไฟล์สำรองไม่ถูกต้อง กรุณาตรวจสอบไฟล์อีกครั้ง");
     }
     const imported = projects.map(normalizeNovel);
     const merged = new Map(workspace.projects.map(project => [project.id, project]));

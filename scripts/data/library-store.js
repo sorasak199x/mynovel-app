@@ -1,3 +1,4 @@
+import { isCoverPhoto, isPresetCover } from "./covers.js";
 import {
   authenticatedUser, data, firebaseDatabase, firebaseDatabaseApi, libraryStore, setActiveProject,
   workspace
@@ -13,9 +14,16 @@ import { PROJECT_DATA_STORE, PROJECT_SECTIONS } from "./schema.js";
 
 const separateFields = new Set([
   ...Object.values(PROJECT_SECTIONS).flat(),
-  "id", "title", "genre", "storageSchema", "sectionVersions", "checklistStatus", "chapterIndex", "characterCount"
+  "id", "title", "genre", "cover", "storageSchema", "sectionVersions", "checklistStatus", "chapterIndex", "characterCount"
 ]);
 separateFields.delete("checklist");
+
+// The catalog contains a preset ID or a reference into this account's
+// immutable records. Older catalog rows without a cover stay valid.
+function coverRecord(row) {
+  const key = row?.cover;
+  return typeof key === "string" && /^image:[a-f0-9-]{36}$/.test(key) ? key.slice(6) : null;
+}
 
 function overviewFields(project) {
   return Object.fromEntries(Object.entries(project).filter(([key]) => !separateFields.has(key)));
@@ -138,8 +146,14 @@ export class LibraryStore {
         worlds.length!==(old.worlds?.length || 0) || worlds.some((w,i)=>this.worldVersions.get(w)!==old.worlds[i].ref))
         state.dirty.add("maps");
     }
-    if(!state.dirty.size && old.title===p.title && (old.genre||"")===(p.genre||""))return old;
+    const coverChanged=state.cover!==p.cover;
+    if(!coverChanged && !state.dirty.size && old.title===p.title && (old.genre||"")===(p.genre||""))return old;
     const row={...old,id:p.id,title:p.title,genre:p.genre||"",parts:{...old.parts}};
+    if(coverChanged){
+      if(isPresetCover(p.cover))row.cover=p.cover;
+      else if(isCoverPhoto(p.cover))row.cover="image:"+this.token(p.cover);
+      else delete row.cover;
+    }
     for(const section of state.dirty){
       if(!state.loaded.has(section))continue;
       if(section==="chapters"){
@@ -163,6 +177,7 @@ export class LibraryStore {
         row.parts[section]=this.token(value,old.parts?.[section]);
       }
     }
+    state.cover=p.cover;
     state.overview=overview;
     state.atlas=p.cartographer;
     state.forceWorlds=false;
@@ -221,8 +236,12 @@ export class LibraryStore {
   project(row){
     const p={id:row.id,title:row.title,genre:row.genre||"",checklistStatus:row.checklistStatus,characterCount:row.characterCount||0,
       chapterIndex:(row.chapters||[]).map(({id,title})=>({id,title}))};
-    this.rows.set(p,{entry:row,loaded:new Set(),dirty:new Set()});
+    if(isPresetCover(row.cover))p.cover=row.cover;
+    this.rows.set(p,{entry:row,cover:p.cover,loaded:new Set(),dirty:new Set()});
     return p;
+  }
+  coverRef(p){
+    return p.cover ? null : coverRecord(this.rows.get(p)?.entry);
   }
   async hydrate(p,sections){
     const state=this.rows.get(p);
@@ -277,6 +296,8 @@ export class LibraryStore {
     const row=this.packProject(p);
     const copy=this.project(row);
     await this.hydrate(copy,Object.keys(PROJECT_SECTIONS));
+    const photo=coverRecord(row);
+    if(photo)copy.cover=await this.read(photo);
     if(copy.cartographer)copy.cartographer.worlds=await Promise.all(copy.cartographer.worlds.map(w=>this.read(w.fableWorldRef)));
     for(const field of ["characterCount","chapterIndex","checklistStatus"])delete copy[field];
     return copy;
@@ -383,6 +404,8 @@ export class LibraryStore {
   references(manifest){
     const keys=new Set(Object.values(manifest.assistantChats||{}));
     for(const p of manifest.projects){
+      const photo=coverRecord(p);
+      if(photo)keys.add(photo);
       for(const ref of Object.values(p.parts||{}))keys.add(ref);
       for(const item of p.chapters||[])keys.add(item.ref);
       for(const item of p.worlds||[])keys.add(item.ref);

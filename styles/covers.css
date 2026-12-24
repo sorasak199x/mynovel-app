@@ -1,0 +1,103 @@
+/* A matte jacket with a single fold at the spine. User artwork fills the same frame. */
+.book-jacket {
+  display:block; position:relative; width:82px; aspect-ratio:5/7; align-self:center;
+  overflow:hidden; border-radius:3px 5px 5px 3px;
+  background:#303d59 url("../assets/book-jackets.svg") calc(var(--jacket,0) * 20%) center/600% 100% no-repeat;
+  box-shadow:0 2px 3px #17171324,0 5px 12px #17171318;
+}
+.book-jacket::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(90deg,#0002,transparent 4%,#0002 6%,#fff2 7%,transparent 9%);
+  box-shadow:inset 0 0 0 1px #ffffff18;
+}
+.book-jacket img { display:block; width:100%; height:100%; object-fit:cover; }
+#edit-story-cover {
+  flex:none; display:grid; gap:7px; padding:0; color:var(--text);
+  background:none; border:none; border-radius:5px;
+}
+#story-cover { width:100%; }
+.cover-edit-label { display:flex; align-items:center; justify-content:center; gap:5px; font-size:12px; }
+.cover-edit-label .desk-icon { width:14px; height:14px; }
+#edit-story-cover:is(:focus-visible,:hover) { color:var(--accent); }
+#edit-story-cover:is(:focus-visible,:hover) .book-jacket { outline:2px solid var(--accent); outline-offset:2px; }
+#library .novel-options-menu [data-edit-cover] { color:var(--text); }
+#library .novel-options-menu [data-edit-cover]:hover { color:var(--accent); }
+
+#cover-dialog {
+  width:min(680px,calc(100% - 24px)); max-width:none; max-height:calc(100dvh - 24px);
+  padding:24px; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+  overscroll-behavior:contain; scrollbar-width:thin;
+}
+#cover-dialog [hidden] { display:none; }
+#cover-dialog .dialog-heading { align-items:start; gap:10px; }
+#cover-dialog h2 { font-size:21px; }
+#cover-dialog p { margin:0; font-size:13px; color:var(--muted); line-height:1.55; }
+#cover-dialog #cover-book { margin-top:2px; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+#close-cover { flex:none; width:36px; height:36px; border-radius:var(--control); line-height:1; font-size:25px; }
+#close-cover:hover { background:var(--panel-soft); color:var(--text); }
+.cover-layout { display:grid; grid-template-columns:40% 1fr; gap:25px; }
+.cover-studio {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+  padding:18px 12px; min-width:0; border-radius:var(--radius); background:var(--backdrop),var(--bg);
+}
+#cover-preview, #cover-crop {
+  width:min(170px,85%); height:auto; border-radius:4px 7px 7px 4px;
+  box-shadow:0 12px 19px -6px #10131350,0 2px 5px #10131329;
+}
+#cover-crop { display:block; touch-action:none; cursor:grab; }
+#cover-crop:active { cursor:grabbing; }
+#cover-adjust { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; font-size:13px; }
+#cover-zoom { flex:1; min-width:0; max-width:140px; accent-color:var(--accent); cursor:pointer; }
+#cover-center, #restore-crop { color:var(--accent); background:none; border:0; padding:4px; }
+#restore-crop { font-size:13px; }
+#cover-center:hover, #restore-crop:hover { text-decoration:underline; }
+#cover-dialog #cover-caption { text-align:center; }
+.cover-choices, #cover-dialog fieldset { min-width:0; }
+#cover-dialog fieldset { border:0; margin:0; padding:0; }
+#cover-dialog legend { padding:0; font-weight:600; margin-bottom:12px; font-size:15px; }
+#cover-presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 8px; }
+#cover-presets label {
+  display:grid; justify-items:center; position:relative; cursor:pointer;
+  gap:8px; color:var(--muted); font-size:13px; line-height:1.5;
+}
+#cover-presets input { position:absolute; width:1px; height:1px; opacity:0; }
+#cover-presets .book-jacket { width:70px; max-width:90%; }
+#cover-presets label:hover, #cover-presets label:has(:checked) { color:var(--accent); }
+#cover-presets label:hover .book-jacket { outline:1px solid var(--accent); outline-offset:3px; }
+#cover-presets input:checked + .book-jacket { outline:2px solid var(--accent); outline-offset:3px; }
+#cover-presets input:focus-visible + .book-jacket { outline:3px double var(--text); outline-offset:4px; }
+#cover-presets input:checked + .book-jacket::before {
+  content:"✓"; position:absolute; right:5px; top:5px; display:grid; place-items:center; width:20px; height:20px;
+  color:var(--accent-ink); background:var(--accent); border-radius:50%; font:bold 13px system-ui;
+}
+#cover-dialog .button { font-size:14px; min-height:42px; padding:9px 18px; }
+#cover-dialog .button:disabled { opacity:.45; cursor:default; transform:none; }
+#upload-cover {
+  display:flex; align-items:center; justify-content:center; gap:8px; margin:20px 0 8px; width:100%;
+  color:var(--accent); border:1px dashed var(--accent);
+}
+#cover-dialog .cover-hint { font-size:12px; text-align:center; }
+#cover-dialog #cover-message:not(:empty) { color:var(--text); background:var(--panel-soft); padding:8px 12px; margin-top:12px; border-radius:var(--control); }
+#cover-dialog footer { border-top:1px solid var(--line); padding-top:16px; margin-top:20px; display:flex; justify-content:end; gap:10px; }
+
+@container (max-width:610px) {
+  #edit-story-cover { gap:4px; }
+  .cover-edit-label { font-size:11px; gap:3px; }
+  .cover-edit-label .desk-icon { width:12px; }
+}
+@media (max-width:620px) {
+  #cover-dialog { padding:16px; }
+  #cover-dialog .dialog-heading { margin-bottom:12px; }
+  #cover-dialog h2 { font-size:18px; }
+  .cover-layout { grid-template-columns:minmax(0,1fr); gap:13px; }
+  .cover-studio { gap:7px; padding:13px 8px 10px; }
+  #cover-preview, #cover-crop { width:clamp(90px,15dvh,135px); }
+  #cover-dialog legend { font-size:14px; margin-bottom:10px; }
+  #cover-presets { gap:9px; }
+  #cover-presets .book-jacket { width:clamp(44px,7dvh,60px); }
+  #cover-presets label { font-size:12px; gap:6px; }
+  #cover-presets input:checked + .book-jacket::before { width:15px; height:15px; font-size:10px; right:3px; top:3px; }
+  #upload-cover { margin:12px 0 6px; }
+  #cover-dialog footer { margin-top:12px; padding-top:12px; }
+  #cover-dialog footer button { flex:1; }
+}

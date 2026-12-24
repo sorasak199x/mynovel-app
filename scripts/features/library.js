@@ -1,3 +1,5 @@
+import { renderShelfCovers, resetCovers } from "./covers.js";
+import { isPresetCover } from "../data/covers.js";
 import { showPage } from "../app/router.js";
 import {
   authGeneration,
@@ -27,12 +29,6 @@ function libraryCardCacheKey(uid) {
 
 export function checklistStatus(project) {
   return projectChecklistStatus(project);
-}
-
-// The cover stays with its book when the shelf is filtered. Use all six
-// illustrations before repeating one, without writing to the project.
-export function jacketIndex(index) {
-  return Math.max(index, 0) % 6;
 }
 
 function recentKey() {
@@ -110,6 +106,7 @@ export function renderLibrary() {
         id: project.id,
         title: project.title,
         genre: project.genre,
+        cover: isPresetCover(project.cover) ? project.cover : undefined,
         characterCount: project.characterCount ?? project.characters?.length ?? 0,
         chapterCount: chapterCount(project),
       }));
@@ -122,10 +119,10 @@ export function renderLibrary() {
   $("#novel-grid").innerHTML = cards.length
     ? cards
         .map(
-          (project, index) => `
+          project => `
         <article class="novel-card">
           <button type="button" class="novel-open-button" data-open-novel="${escapeHTML(project.id)}" ${loading ? "disabled" : ""}>
-            <span class="book-jacket" style="--jacket:${jacketIndex(index)}" aria-hidden="true"></span>
+            <span class="book-jacket" aria-hidden="true"></span>
             <span class="book-heading">
               <span class="novel-title">${escapeHTML(project.title || "นิยายไม่มีชื่อ")}</span>
               <span class="novel-genre">${escapeHTML(project.genre || "ยังไม่ได้ระบุแนวเรื่อง")}</span>
@@ -141,7 +138,7 @@ export function renderLibrary() {
               ? ""
               : `<details class="novel-options">
             <summary aria-label="ตัวเลือกเพิ่มเติมสำหรับ ${escapeHTML(project.title || "นิยายไม่มีชื่อ")}" title="ตัวเลือกเพิ่มเติม">⋯</summary>
-            <div class="novel-options-menu">${project.syncConflictBackups?.length ? `<button type="button" data-download-sync-backup="${escapeHTML(project.id)}">ดาวน์โหลดข้อมูลที่ซิงก์ขัดกัน</button>` : ""}<button type="button" data-delete-novel="${escapeHTML(project.id)}">ลบนิยายถาวร</button></div>
+            <div class="novel-options-menu"><button type="button" data-edit-cover="${escapeHTML(project.id)}" aria-haspopup="dialog" aria-controls="cover-dialog">เปลี่ยนปกนิยาย</button>${project.syncConflictBackups?.length ? `<button type="button" data-download-sync-backup="${escapeHTML(project.id)}">ดาวน์โหลดข้อมูลที่ซิงก์ขัดกัน</button>` : ""}<button type="button" data-delete-novel="${escapeHTML(project.id)}">ลบนิยายถาวร</button></div>
           </details>`
           }
         </article>`
@@ -150,6 +147,7 @@ export function renderLibrary() {
     : loading
       ? `<div class="library-empty" role="status">กำลังโหลดรายชื่อนิยาย…</div>`
       : `<div class="library-empty"><strong>ยังไม่มีนิยายในพื้นที่ทำงาน</strong>สร้างนิยายเรื่องแรกเพื่อเริ่มวางโครงเรื่องและเก็บไอเดีย</div>`;
+  renderShelfCovers(cards);
   filterShelf();
   $("#novel-grid")
     .querySelectorAll("[data-open-novel]")
@@ -263,6 +261,7 @@ const closeDeleteNovelDialog = () => {
 
 export function resetLibrarySession() {
   ++openNovelGeneration;
+  resetCovers();
   $("#shelf-search").value = "";
   updateDesk([], false);
   novelDialog.close();

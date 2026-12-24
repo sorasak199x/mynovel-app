@@ -468,6 +468,7 @@ export function summarizeProject(project) {
   return {
     storageSchema: 2,
     id: project.id,
+    ...(project.cover ? { cover: project.cover } : {}),
     title: project.title || "นิยายไม่มีชื่อ",
     genre: project.genre || "",
     status: project.status || "กำลังวางโครงเรื่อง",

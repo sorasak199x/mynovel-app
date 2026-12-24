@@ -81,6 +81,7 @@
   <link rel="stylesheet" href="styles/appearance.css">
   <link rel="stylesheet" href="styles/theme-motion.css">
   <link rel="stylesheet" href="styles/home.css">
+  <link rel="stylesheet" href="styles/covers.css">
   <script type="module" src="scripts/ui/theme-motion.js"></script>
 </head>
 <body class="auth-required">
@@ -189,7 +190,10 @@
         </section>
         <section class="page" id="overview">
           <header class="writing-scene story-hero">
-            <span class="book-jacket" id="story-cover" aria-hidden="true"></span>
+            <button type="button" id="edit-story-cover" aria-label="เปลี่ยนปกนิยาย" aria-haspopup="dialog" aria-controls="cover-dialog">
+              <span class="book-jacket" id="story-cover" aria-hidden="true"></span>
+              <span class="cover-edit-label"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-pen"></use></svg>เปลี่ยนปก</span>
+            </button>
             <div class="story-intro">
               <div class="eyebrow">Story studio</div>
               <h1 id="novel-heading">หน้าหลักของนิยาย</h1>
@@ -632,6 +636,38 @@
       </div>
     </main>
   </div>
+  <dialog id="cover-dialog" aria-labelledby="cover-title">
+    <div class="dialog-heading">
+      <div><h2 id="cover-title">เปลี่ยนปกนิยาย</h2><p id="cover-book"></p></div>
+      <button class="close-button" id="close-cover" type="button" aria-label="ปิด">×</button>
+    </div>
+    <div class="cover-layout">
+      <div class="cover-studio">
+        <span class="book-jacket" id="cover-preview" aria-hidden="true"></span>
+        <canvas id="cover-crop" width="350" height="490" tabindex="0" aria-label="ลากหรือใช้ปุ่มลูกศรเพื่อจัดตำแหน่งรูปปก" hidden></canvas>
+        <div id="cover-adjust" hidden>
+          <label for="cover-zoom">ซูม</label>
+          <input id="cover-zoom" type="range" min="1" max="3" value="1" step="0.01">
+          <button id="cover-center" type="button">ตั้งใหม่</button>
+        </div>
+        <p id="cover-caption">ตัวอย่างปก</p>
+        <button type="button" id="restore-crop" hidden>กลับไปใช้รูปที่อัปโหลด</button>
+      </div>
+      <div class="cover-choices">
+        <fieldset><legend>เลือกปกสำเร็จรูป</legend><div id="cover-presets"></div></fieldset>
+        <input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp" hidden>
+        <button type="button" id="upload-cover" class="button">
+          <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"></use></svg>อัปโหลดรูปปก
+        </button>
+        <p class="cover-hint">JPG, PNG หรือ WebP ไม่เกิน 10 MB · ปกแนวตั้ง 5:7</p>
+      </div>
+    </div>
+    <p id="cover-message" role="status"></p>
+    <footer>
+      <button type="button" class="button" id="cancel-cover">ยกเลิก</button>
+      <button type="button" class="button primary" id="apply-cover" disabled>บันทึกปก</button>
+    </footer>
+  </dialog>
   <dialog id="novel-dialog">
     <form id="novel-form" class="dialog-inner">
       <div class="dialog-heading"><h2>สร้างนิยายใหม่</h2><button class="close-button" type="button" aria-label="ปิด" id="close-novel-dialog">×</button></div>
