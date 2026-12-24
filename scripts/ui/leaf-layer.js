@@ -5,19 +5,11 @@ import { drawLeaf, shapeFor } from "./leaf-art.js";
 // has to be repainted in a full-screen canvas. Only live layers register.
 const layers = new Map();
 let frame = 0;
-const resize = new ResizeObserver(entries => {
-  for (const { target, contentRect } of entries) {
-    const state = layers.get(target);
-    if (state) {
-      state.width = contentRect.width;
-      state.height = contentRect.height;
-    }
-  }
-});
 
 function paint(now) {
   for (const state of layers.values()) {
-    const { flight, width, height, contexts, rate } = state;
+    const { flight, bounds, contexts, rate } = state;
+    const { width, height } = bounds;
     if (!width || !height) continue;
     const elapsed = state.last ? Math.min(.08, (now - state.last) / 1000) : 0;
     state.last = now;
@@ -38,7 +30,7 @@ function paint(now) {
   frame = requestAnimationFrame(paint);
 }
 
-export function startLeaves(layer, count, settings, sky) {
+export function startLeaves(layer, count, settings, sky, bounds) {
   const flight = createFlight(count, settings.randomness, Math.random() * 1e8);
   const theme = layer.dataset.effect;
   const contexts = flight.leaves.map(p => {
@@ -54,9 +46,8 @@ export function startLeaves(layer, count, settings, sky) {
     ctx.translate(56, 56);
     return { ctx, kind };
   });
-  layers.set(layer, { flight, contexts, rate: 1, scale: sky ? .74 : 1, last: 0 });
+  layers.set(layer, { flight, bounds, contexts, rate: 1, scale: sky ? .74 : 1, last: 0 });
   setLeafSpeed(layer, settings.speed);
-  resize.observe(layer);
   if (!frame) frame = requestAnimationFrame(paint);
 }
 
@@ -67,7 +58,6 @@ export function setLeafSpeed(layer, speed) {
 
 export function stopLeaves(layer) {
   if (!layers.delete(layer)) return;
-  resize.unobserve(layer);
   if (!layers.size) {
     cancelAnimationFrame(frame);
     frame = 0;

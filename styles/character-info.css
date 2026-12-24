@@ -5,7 +5,7 @@
   --pad:clamp(22px,2.4vw,46px);
   --soft-text:color-mix(in srgb,var(--text),var(--muted) 70%);
 }
-:root:is([data-theme=bamboo],[data-theme=amber],[data-theme=paper],[data-theme=sakura]) #character-info { --cast-gold:#875533; }
+:root[data-scheme="light"] #character-info { --cast-gold:#875533; }
 #character-info [hidden],#character-info[aria-busy] > :not(.project-data-load-error) { display:none !important; }
 :where(#character-info) :where(button,input,textarea) { color:inherit; background:none; border:0; padding:0; min-width:0; }
 :where(#character-info) :where(button,summary) { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; }
@@ -19,7 +19,7 @@
   --ink:color-mix(in srgb,var(--person) 80%,var(--text));
   --cast-bloom:color-mix(in srgb,var(--person) 17%,var(--panel));
 }
-:root:is([data-theme=bamboo],[data-theme=amber],[data-theme=paper],[data-theme=sakura]) #character-info :is(.cast-profile,[data-pick-character],.cast-relation) {
+:root[data-scheme="light"] #character-info :is(.cast-profile,[data-pick-character],.cast-relation) {
   --ink:color-mix(in srgb,var(--person) 42%,#161722);
 }
 .cast-toolbar,.cast-modes,.cast-heading,.cast-search,.cast-filters,.cast-title,.cast-cover {

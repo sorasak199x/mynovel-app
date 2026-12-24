@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#202321">
 <title>หอแผนที่</title>
+<script src="../scripts/ui/appearance.js" data-follow-parent></script>
 <link rel="stylesheet" href="../styles/base.css">
 <link rel="stylesheet" href="../styles/projects.css">
 <link rel="stylesheet" href="../styles/appearance-palettes.css">
@@ -11,29 +15,6 @@
 <link rel="stylesheet" href="../styles/appearance.css">
 <link rel="stylesheet" href="../styles/theme-motion.css">
 <script type="module" src="../scripts/ui/theme-motion.js"></script>
-<script>
-  (() => {
-    const root = document.documentElement;
-    const key = "fable.appearance.theme";
-    function apply(theme) {
-      if (theme && theme !== "original") root.dataset.theme = theme;
-      else delete root.dataset.theme;
-    }
-    if (window.parent !== window) {
-      try {
-        const parentRoot = window.parent.document.documentElement;
-        const sync = () => apply(parentRoot.dataset.theme);
-        sync();
-        new MutationObserver(sync).observe(parentRoot, { attributes: true, attributeFilter: ["data-theme"] });
-        return;
-      } catch {}
-    }
-    try { apply(localStorage.getItem(key)); } catch {}
-    window.addEventListener("storage", event => {
-      if (event.key === key || event.key === null) apply(event.newValue);
-    });
-  })();
-</script>
 <link rel="modulepreload" href="../scripts/maps/cartographer-brushes.js">
 <link rel="modulepreload" href="../scripts/maps/cartographer-scene.js">
 </head>

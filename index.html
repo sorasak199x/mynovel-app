@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="darkreader-lock">
   <meta name="theme-color" content="#202321">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" crossorigin>
@@ -14,55 +16,7 @@
   <link rel="modulepreload" href="scripts/data/cloud-sync.js">
   <link rel="modulepreload" href="scripts/data/library-store.js">
   <script type="module" src="scripts/app.js"></script>
-  <script>
-    // Set the saved palette before the first paint, including the browser toolbar.
-    (() => {
-      const colors = { original: "#202321", midnight: "#242e42", amber: "#e7efea", paper: "#e9eff6", ink: "#141718", sakura: "#f7eff1", bamboo: "#e9ecdf" };
-      const key = "fable.appearance.theme";
-      const root = document.documentElement;
-      let selected = "original";
-      function apply(value) {
-        selected = Object.hasOwn(colors, value) ? value : "original";
-        if (selected === "original") delete root.dataset.theme;
-        else root.dataset.theme = selected;
-        document.querySelector('meta[name="theme-color"]').content = colors[selected];
-      }
-      try { apply(localStorage.getItem(key)); } catch {}
-      document.addEventListener("DOMContentLoaded", () => {
-        const dialog = document.getElementById("appearance-dialog");
-        const options = dialog.querySelectorAll('[name="appearance-theme"]');
-        const status = document.getElementById("appearance-status");
-        const open = document.getElementById("appearance-open");
-        function sync() {
-          for (const radio of options) {
-            radio.checked = radio.value === selected;
-            if (!radio.checked) continue;
-            const name = radio.closest("label").querySelector("strong").textContent;
-            status.textContent = "กำลังใช้ธีม" + name;
-            open.title = "ตั้งค่า · " + name;
-          }
-        }
-        sync();
-        open.onclick = () => {
-          dialog.showModal();
-          dialog.querySelector("input:checked").focus();
-        };
-        dialog.addEventListener("change", event => {
-          if (event.target.name !== "appearance-theme") return;
-          apply(event.target.value);
-          sync();
-          try { localStorage.setItem(key, selected); }
-          catch { status.textContent = "เปลี่ยนธีมแล้ว แต่บันทึกบนอุปกรณ์นี้ไม่ได้"; }
-        });
-        window.addEventListener("storage", event => {
-          if (event.key === key || event.key === null) {
-            apply(event.newValue);
-            sync();
-          }
-        });
-      });
-    })();
-  </script>
+  <script src="scripts/ui/appearance.js"></script>
   <title>Fable — พื้นที่เขียนนิยาย</title>
   <!-- Keep theme and advisor overrides after the shared layouts. -->
   <link rel="stylesheet" href="styles/base.css">
@@ -815,12 +769,19 @@
       <header>
         <div>
           <h2 id="appearance-title">ธีมพื้นที่เขียน</h2>
-          <p id="appearance-hint">เลือกธีมแล้วปรับแอนิเมชันบนพื้นหลังหน้าทำงานของธีมนั้น</p>
+          <p id="appearance-hint">เลือกโหมดสี ธีม และการเคลื่อนไหวของพื้นหลัง</p>
         </div>
+        <fieldset class="color-modes">
+          <legend>โหมดสี</legend>
+          <label><input type="radio" name="appearance-mode" value="theme"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-.5a2.5 2.5 0 0 1 0-5H18c4 0 4-9-6-9Z"/><path stroke-width="3" d="M7 13h.01M9 8h.01M14 7h.01"/></svg>ตามธีม</span></label>
+          <label><input type="radio" name="appearance-mode" value="system"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>ตามระบบ</span></label>
+          <label><input type="radio" name="appearance-mode" value="light"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>สว่าง</span></label>
+          <label><input type="radio" name="appearance-mode" value="dark"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>มืด</span></label>
+        </fieldset>
         <button type="submit" class="close-button" aria-label="ปิดการตั้งค่าธีม">×</button>
       </header>
       <div class="appearance-body">
-        <fieldset aria-describedby="appearance-hint">
+        <fieldset class="theme-list" aria-describedby="appearance-hint">
           <legend>เลือกธีมของเว็บไซต์</legend>
           <label class="theme-option" data-skin="original">
             <input type="radio" name="appearance-theme" value="original">

@@ -183,50 +183,87 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 :root[data-theme="bamboo"] .app .novel-card { border-left:3px double #92a87f; }
 :root[data-theme="bamboo"] .app :is(.lex-word,.lex-phrase) { border-top-color:#9db68e; }
 
-/* Each option carries its own palette regardless of the current theme. */
-#appearance-dialog {
-  padding:clamp(16px,2.3vw,30px); width:min(1150px,calc(100% - 32px)); max-width:none; max-height:92dvh;
-  border:1px solid var(--line); border-radius:var(--radius); color:var(--text); background:var(--panel);
-  scrollbar-width:thin;
+/* Accents originally chosen for just one brightness must follow the palette. */
+:root[data-alternate] .app .writing-scene {
+  --veil:color-mix(in srgb,var(--panel-soft) 60%,var(--panel));
+  box-shadow:none;
 }
-#appearance-dialog :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-#appearance-title { margin:0; line-height:1.5; font-size:24px; }
-#appearance-hint,#appearance-status { font-size:14px; color:var(--muted); margin:4px 0 0; }
+:root[data-alternate] .app .sidebar { background-image:none; }
+:root[data-alternate] .app .sidebar .nav button.active {
+  background:color-mix(in srgb,var(--accent) 14%,var(--panel));
+  color:var(--accent); box-shadow:inset 3px 0 var(--accent);
+}
+:root[data-alternate] .app .brand-mark,
+:root[data-alternate] .auth-brand .brand-mark,
+:root[data-alternate] .app .lex-letter { background:var(--panel-soft); color:var(--accent); }
+:root[data-alternate] .app .eyebrow::before { color:var(--accent); }
+:root[data-alternate] .app .save-dot { background:var(--accent); box-shadow:none; }
+:root[data-alternate] .app :is(.lex-word,.lex-phrase,.card,.novel-card,.novel-meta) { border-color:var(--line); }
+:root[data-alternate] #timeline {
+  --horizon:color-mix(in srgb,var(--accent) 16%,var(--panel));
+  --brass:var(--accent); --note:var(--accent);
+}
+:root[data-alternate] #treatment { --note:var(--peach); }
+:root[data-scheme="light"] .auth-message[role="alert"] { color:#963f40; }
+
+/* The mode is independent of the theme. Each row previews its effective colors. */
+#appearance-dialog {
+  padding:clamp(16px,2vw,26px); width:min(1110px,calc(100% - 32px)); max-width:none; max-height:94dvh;
+  border:1px solid var(--line); border-radius:var(--radius); color:var(--text); background:var(--panel);
+  scrollbar-width:thin; overscroll-behavior:contain; --picker-ring:var(--accent);
+}
+#appearance-dialog :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+#appearance-title { margin:0; line-height:1.45; font-size:23px; }
+#appearance-hint,#appearance-status { font-size:13px; color:var(--muted); margin:2px 0 0; }
 #appearance-dialog .close-button { align-self:start; width:36px; height:36px; border-radius:var(--control); font:24px/1.15 system-ui; }
 #appearance-dialog .close-button:hover { color:var(--text); background:var(--panel-soft); }
-#appearance-dialog fieldset { padding:0; margin:0; min-width:0; border:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:1fr 1fr auto; gap:14px; }
+#appearance-dialog fieldset { padding:0; margin:0; min-width:0; border:0; }
 #appearance-dialog legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#appearance-dialog .color-modes {
+  display:flex; align-items:center; margin-left:auto; padding:4px; gap:3px;
+  border:1px solid var(--line); background:var(--bg); border-radius:13px;
+}
+.color-modes label { position:relative; cursor:pointer; flex:auto; }
+.color-modes input { position:absolute; width:1px; height:1px; opacity:0; }
+.color-modes span {
+  display:flex; align-items:center; justify-content:center; gap:6px; min-height:35px; padding:4px 13px;
+  color:var(--muted); font-size:13px; font-weight:550; white-space:nowrap; border-radius:9px;
+}
+.color-modes svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.color-modes label:hover span { background:var(--panel-soft); color:var(--text); }
+.color-modes input:checked + span { background:var(--accent); color:var(--accent-ink); }
+.color-modes input:focus-visible + span { outline:2px solid var(--text); outline-offset:1px; }
+
+.theme-list { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
 .theme-option {
-  display:flex; flex-direction:column; min-width:0; overflow:hidden; position:relative; cursor:pointer;
-  background-color:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:12px;
+  display:grid; grid-template-columns:49% minmax(0,1fr) auto; align-items:center; position:relative;
+  min-height:clamp(60px,7.7dvh,82px); min-width:0; overflow:hidden; cursor:pointer;
+  background:var(--panel-soft); color:var(--text); border:1px solid var(--line); border-radius:11px;
 }
-.theme-option[data-skin="bamboo"] {
-  grid-column:1/-1; display:grid; grid-template-columns:55% 1fr;
-  background:var(--panel-soft); min-height:76px;
-}
-.theme-option[data-skin="bamboo"] .theme-scenery {
-  height:100%; aspect-ratio:auto; mask-image:linear-gradient(90deg,black 83%,transparent);
-}
-.theme-option[data-skin="bamboo"] .theme-caption { align-content:center; padding-right:30px; }
-.theme-option:has(:checked) { outline:2px solid var(--picker-ring); outline-offset:3px; }
-#appearance-dialog { --picker-ring:var(--accent); }
-.theme-option:has(:focus-visible) { outline:3px double var(--picker-ring); outline-offset:3px; }
+.theme-option:has(:checked) { outline:2px solid var(--picker-ring); outline-offset:2px; }
+.theme-option:has(:focus-visible) { outline:3px double var(--picker-ring); outline-offset:2px; }
 .theme-option input {
-  appearance:none; position:absolute; z-index:1; right:10px; top:10px; width:23px; height:23px; margin:0;
-  background:#171a2066; border:1.5px solid #fffc; border-radius:50%; cursor:pointer; box-shadow:0 1px 4px #17151c35;
+  grid-area:1/3; appearance:none; position:relative; width:22px; height:22px; margin:0 15px 0 0;
+  background:transparent; border:1.5px solid color-mix(in srgb,var(--muted) 65%,var(--panel)); border-radius:50%; cursor:pointer;
 }
 .theme-option input:checked { background:var(--accent); border-color:var(--accent); }
 .theme-option input:checked::after {
   content:""; position:absolute; width:5px; height:10px; transform:rotate(43deg);
   left:7px; top:3px; border:solid var(--accent-ink); border-width:0 2px 2px 0;
 }
-.theme-scenery { width:100%; aspect-ratio:2.65; background:var(--scene) center/cover no-repeat; }
-.theme-caption { display:grid; grid-template-columns:30px 1fr; align-items:center; column-gap:10px; padding:13px; background:var(--backdrop); }
+.theme-scenery { background:var(--scene) center/cover no-repeat; }
+.theme-option .theme-scenery {
+  grid-area:1/1; align-self:stretch; min-width:0; mask-image:linear-gradient(90deg,black 78%,transparent);
+}
+.theme-caption {
+  grid-area:1/2; display:grid; grid-template-columns:25px minmax(0,1fr); align-items:center;
+  gap:1px 11px; padding:7px 10px 7px 14px;
+}
 .theme-caption::before { grid-row:span 2; color:var(--accent); }
-.theme-caption strong { font:var(--title-weight) 17px/1.55 var(--display); }
-.theme-caption span { color:var(--muted); font-size:12px; }
-.theme-option:hover .theme-caption { background-color:var(--panel-soft); }
-#appearance-dialog footer { border-top:1px solid var(--line); padding-top:17px; }
+.theme-caption strong { font:var(--title-weight) 16px/1.45 var(--display); }
+.theme-caption span { color:var(--muted); font-size:12px; line-height:1.5; }
+.theme-option:hover { border-color:var(--accent); }
+#appearance-dialog footer { border-top:1px solid var(--line); padding-top:15px; }
 #appearance-dialog footer .button { min-width:96px; justify-content:center; font-size:14px; padding:10px 18px; }
 @media (max-width:960px) {
   .writing-scene { padding:19px 46% 19px 22px; }
@@ -245,8 +282,8 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 
 /* The selected scene stays in view next to its controls. */
 .appearance-body {
-  display:grid; grid-template-columns:minmax(0,1fr) clamp(325px,31vw,380px);
-  align-items:stretch; gap:clamp(18px,2vw,30px); margin:22px 0;
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,32vw,382px);
+  align-items:stretch; gap:clamp(18px,2vw,26px); margin:19px 0;
 }
 .motion-panel {
   min-width:0; border:1px solid var(--line); border-radius:14px; padding:15px 17px;
@@ -332,23 +369,15 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .motion-panel:has(input:disabled) .motion-sliders, #motion-reset:disabled { opacity:.54; }
 #motion-help,#motion-error { margin:0; font-size:12px; color:var(--muted); }
 #motion-error { color:var(--text); }
-@media (min-width:981px) {
-  .theme-scenery { flex:1; aspect-ratio:auto; min-height:86px; }
-  .theme-caption { padding:9px 11px; grid-template-columns:25px 1fr; gap:0 9px; }
-  .theme-caption strong { font-size:16px; }
-  .theme-caption span { line-height:1.55; }
-}
-@media (min-width:981px) and (max-width:1080px) {
-  .theme-caption { padding:10px; }
-  .theme-caption span { display:none; }
+@media (min-width:981px) and (max-height:750px) {
+  #appearance-dialog { padding-block:16px; }
+  .appearance-body { margin-block:13px; }
 }
 @media (max-width:980px) {
-  .appearance-body { grid-template-columns:1fr; margin:16px 0; }
-  #appearance-dialog fieldset { gap:12px; }
-  .theme-caption { padding:9px; }
-  .theme-caption span { display:none; }
-  .theme-caption strong { font-size:15px; }
-  .theme-scenery { aspect-ratio:3; }
+  .appearance-body { grid-template-columns:minmax(0,1fr); margin:16px 0; }
+  .theme-option { min-height:68px; }
+  #appearance-dialog header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; }
+  #appearance-dialog .color-modes { grid-area:2/1/3/-1; margin-left:0; }
 }
 @media (min-width:681px) and (max-width:980px) {
   .motion-panel { display:grid; grid-template-columns:minmax(0,1fr) 52%; gap:8px 22px; align-items:center; }
@@ -359,15 +388,17 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   #appearance-dialog { padding:14px; width:calc(100% - 18px); }
   #appearance-title { font-size:21px; }
   #appearance-hint,#appearance-status { font-size:12px; }
-  .theme-scenery { aspect-ratio:2; }
-  .theme-caption { display:block; text-align:center; padding:6px 2px; }
-  .theme-caption::before { display:none; }
-  .theme-caption strong { font-size:clamp(11px,3.15vw,14px); display:block; line-height:1.6; }
-  .theme-option input { width:18px; height:18px; right:4px; top:4px; }
+  .color-modes span { padding:3px 4px; font-size:12px; gap:4px; }
+  .color-modes svg { width:15px; height:15px; }
+  .theme-list { gap:9px; }
+  .theme-option { min-height:clamp(54px,7.4dvh,68px); grid-template-columns:43% minmax(0,1fr) auto; }
+  .theme-caption { padding:6px 4px 6px 8px; grid-template-columns:19px minmax(0,1fr); column-gap:7px; }
+  .theme-caption::before { width:19px; height:19px; }
+  .theme-caption strong { font-size:14px; }
+  .theme-caption span { font-size:11px; }
+  .theme-option input { width:18px; height:18px; margin-right:9px; }
   .theme-option input:checked::after { left:5px; top:1px; width:4px; height:9px; }
   .appearance-body { gap:14px; }
-  .theme-option[data-skin="bamboo"] { min-height:52px; grid-template-columns:50% 1fr; }
-  .theme-option[data-skin="bamboo"] .theme-caption { padding-right:18px; }
   .motion-panel { padding:10px 12px 12px; gap:6px; }
   #motion-heading { font-size:14px; }
   .motion-sliders { gap:0; }
@@ -376,7 +407,15 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   .motion-sliders input::-webkit-slider-thumb { width:19px; height:19px; }
   #appearance-dialog footer { padding-top:10px; }
 }
+@media (max-width:440px) {
+  .theme-caption { grid-template-columns:minmax(0,1fr); }
+  .theme-caption::before { display:none; }
+}
+@media (max-width:365px) {
+  .color-modes svg,.theme-caption span { display:none; }
+}
 @media (forced-colors:active) {
+  .color-modes input:checked + span { outline:2px solid Highlight; }
   .motion-sliders input { appearance:auto; }
   .theme-option input { appearance:auto; }
   .theme-option input:checked::after { display:none; }

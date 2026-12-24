@@ -8,6 +8,7 @@ const toggle = document.querySelector("#appearance-motion");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const key = "fable.appearance.motion";
 const liveScenes = new Set();
+const bounds = new WeakMap();
 const sparks = new Set();
 let enabled = true;
 try { enabled = localStorage.getItem(key) !== "off"; } catch {}
@@ -20,6 +21,7 @@ function makeLayer(host, type) {
   const layer = document.createElement("span");
   layer.className = "theme-fx " + type;
   layer.setAttribute("aria-hidden", "true");
+  bounds.set(layer, { width: 0, height: 0 });
   host.prepend(layer);
   return layer;
 }
@@ -29,15 +31,20 @@ const sky = main && makeLayer(main, "theme-sky");
 // Scale the count with the square root of the visible area. Bound the
 // reference so a tiny phone doesn't overcrowd its cards or a large monitor
 // leave the same cards empty.
-const areas = new WeakMap();
 const scales = new WeakMap();
 const sizes = new ResizeObserver(entries => {
+  // Share the measured box with the leaf renderer. Registering another
+  // observer while populating these same layers causes a resize loop.
   for (const { target, contentRect } of entries) {
-    areas.set(target, contentRect.width * contentRect.height);
+    const box = bounds.get(target);
+    box.width = contentRect.width;
+    box.height = contentRect.height;
   }
-  const reference = Math.max(1200 * 800, Math.min(1920 * 1080, areas.get(sky) || 0));
+  const viewport = bounds.get(sky);
+  const reference = Math.max(1200 * 800, Math.min(1920 * 1080, viewport ? viewport.width * viewport.height : 0));
   for (const layer of liveScenes) {
-    const area = areas.get(layer);
+    const { width, height } = bounds.get(layer);
+    const area = width * height;
     if (!area) continue;
     const scale = Math.min(1, Math.sqrt(area / reference));
     const previous = scales.get(layer);
@@ -64,7 +71,6 @@ const views = new IntersectionObserver(entries => {
     } else {
       liveScenes.delete(target);
       sizes.unobserve(target);
-      areas.delete(target);
       scales.delete(target);
       populate(target);
     }
@@ -217,7 +223,7 @@ function populate(layer, rebuild = false) {
     if (isSky && sceneOnly) continue;
     const total = particleCount(count, frequency, scale);
     if (kind === "leaf" || kind === "petal") {
-      startLeaves(layer, total, prefs, isSky);
+      startLeaves(layer, total, prefs, isSky, bounds.get(layer));
       continue;
     }
     for (let i = 0; i < total; i++) {

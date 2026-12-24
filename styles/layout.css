@@ -242,12 +242,12 @@ dialog::backdrop { background:#101210b8; backdrop-filter:blur(3px); }
 .atlas-options strong {font-size:19px}
 
 /* Theme overrides and appearance settings */
-:root[data-theme] :is(.auth-card,dialog,.assistant-history-sidebar,.writing-tip,.custom-select-menu) {background-color:var(--panel);border-color:var(--line)}
-:root[data-theme] :is(.field input,.field select,.custom-select-trigger,.field textarea,.button,.account-drive-connect,.assistant-compose textarea) {background-color:var(--panel-soft);color:var(--text);border-color:var(--line)}
-:root[data-theme] .chapter-editor .chapter-page-input {background-color:transparent}
-:root[data-theme] :is(.button.primary,.google-signin) {background:var(--accent);color:var(--accent-ink)}
-:root[data-theme] .nav button:is(:hover,.active) {background:var(--panel-soft);color:var(--accent)}
-:root[data-theme] :is(.sidebar,.topbar) {border-color:var(--line)}
+:root:is([data-theme],[data-scheme="light"]) :is(.auth-card,dialog,.assistant-history-sidebar,.writing-tip,.custom-select-menu) {background-color:var(--panel);border-color:var(--line)}
+:root:is([data-theme],[data-scheme="light"]) :is(.field input,.field select,.custom-select-trigger,.field textarea,.button,.account-drive-connect,.assistant-compose textarea) {background-color:var(--panel-soft);color:var(--text);border-color:var(--line)}
+:root:is([data-theme],[data-scheme="light"]) .chapter-editor .chapter-page-input {background-color:transparent}
+:root:is([data-theme],[data-scheme="light"]) :is(.button.primary,.google-signin) {background:var(--accent);color:var(--accent-ink)}
+:root:is([data-theme],[data-scheme="light"]) .nav button:is(:hover,.active) {background:var(--panel-soft);color:var(--accent)}
+:root:is([data-theme],[data-scheme="light"]) :is(.sidebar,.topbar) {border-color:var(--line)}
 
 /* Embedded cartographer */
 .content:has(#maps.active) {display:flex;flex-direction:column}

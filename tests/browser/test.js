@@ -350,6 +350,16 @@ async function run() {
     bamboo: ["sun-dust"],
   };
   const motion = !w.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const root = w.document.documentElement;
+  const matchesScheme = (node, tone) => {
+    const tokens = w.getComputedStyle(node).colorScheme.split(" ");
+    return tokens.includes("only") && tokens.includes(tone);
+  };
+  const rows = [...w.document.querySelectorAll(".theme-option")];
+  check(rows.length === 7 && rows.every((row, i) => {
+    const rect = row.getBoundingClientRect();
+    return rect.width > 2 * rect.height && (!i || rect.top >= rows[i - 1].getBoundingClientRect().bottom);
+  }), "seven horizontal rows");
   for (const [name, animations] of Object.entries(themeEffects)) {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
@@ -360,8 +370,22 @@ async function run() {
     check(w.getComputedStyle($(".desk-bookmark"), "::before").maskImage.includes(
       name === "bamboo" ? "reed.svg" : "marks.svg"), name + " library bookmark");
     check(w.getComputedStyle($("#overview .story-hero"), "::before").backgroundImage.includes(name + ".svg"), "themed story scene");
-    const light = ["amber", "paper", "sakura", "bamboo"].includes(name);
-    check(w.getComputedStyle(w.document.documentElement).colorScheme === (light ? "light" : "dark"), name + " controls");
+    const nativeScheme = ["amber", "paper", "sakura", "bamboo"].includes(name) ? "light" : "dark";
+    check(matchesScheme(root, nativeScheme), name + " native colors");
+    const nativeBackground = w.getComputedStyle(root).getPropertyValue("--bg").trim();
+    for (const mode of ["dark", "light", "system", "theme"]) {
+      click(`[name="appearance-mode"][value="${mode}"]`);
+      const effective = mode === "system" ? (w.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : mode === "theme" ? nativeScheme : mode;
+      check(matchesScheme(root, effective), name + " " + mode);
+      const background = w.getComputedStyle(root).getPropertyValue("--bg").trim();
+      check((background === nativeBackground) === (effective === nativeScheme), name + " palette");
+      check(w.getComputedStyle($(".theme-option:has(:checked)")).getPropertyValue("--bg").trim() === background,
+        "selected swatch matches workspace");
+      check(w.document.querySelector('meta[name="theme-color"]').content === background, "theme toolbar");
+      if (mode !== "theme") check(rows.every(row => matchesScheme(row, effective)), "match preview colors");
+      check((root.dataset.theme || "original") === name, "mode preserves theme");
+    }
     if (motion) {
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
       const running = new Set($(".theme-sky").getAnimations({ subtree: true }).map(animation => animation.animationName));
@@ -647,6 +671,15 @@ async function run() {
     18000
   );
   const atlas = $("#cartographer-frame").contentDocument;
+  click("#appearance-open");
+  click('[name="appearance-mode"][value="dark"]');
+  click('[name="appearance-theme"][value="bamboo"]');
+  await until("map receives theme and dark mode", () =>
+    atlas.documentElement.dataset.theme === "bamboo" && matchesScheme(atlas.documentElement, "dark"));
+  click('[name="appearance-mode"][value="theme"]');
+  await until("map restores native palette", () => matchesScheme(atlas.documentElement, "light"));
+  click('[name="appearance-theme"][value="original"]');
+  $("#appearance-dialog").close();
   const title = atlas.getElementById("title");
   title.value = "ดินแดนทดสอบ";
   title.dispatchEvent(new w.Event("change"));

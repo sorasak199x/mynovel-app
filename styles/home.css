@@ -16,7 +16,7 @@
 .welcome-copy .auth-message { border-top:1px solid var(--line); padding-top:20px; font-size:13px; overflow-wrap:anywhere; }
 #auth-message[role=alert] { color:color-mix(in srgb,#d34a3f 45%,var(--text)); }
 .welcome-copy .google-signin { border-radius:var(--control); }
-#auth-gate .welcome-art { aspect-ratio:auto; background-position:70% center; }
+#auth-gate .welcome-art { background-position:70% center; }
 .desk-art {
   position:absolute; pointer-events:none; aspect-ratio:480/234;
   background:url("../assets/writing-desk.svg") center/contain no-repeat;

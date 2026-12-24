@@ -41,13 +41,13 @@
 .chapter-word-spelling-results[hidden] { display:none; }
 .chapter-word-spelling-item { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 0; border-bottom:1px solid #343a35; font-size:11px; }
 .chapter-word-spelling-item:last-child { border-bottom:0; }
-.chapter-word-spelling-item strong { color:#f0d99a; }
+.chapter-word-spelling-item strong { color:var(--peach); }
 .chapter-word-spelling-item .button { min-height:27px; padding:4px 7px; font-size:10px; }
 .chapter-word-preview-pages { width:max-content; min-width:100%; }
 .chapter-word-preview-pages[contenteditable="true"],
 .chapter-word-preview-pages[contenteditable="true"]:focus,
 .chapter-word-preview-pages[contenteditable="true"]:focus-visible { outline:none; }
-.chapter-word-preview-page { box-sizing:border-box; width:210mm; height:297mm; margin:0 auto 22px; overflow:visible; overflow-wrap:anywhere; border:1px solid #404640; border-radius:1px; background:#222623; color:var(--text); box-shadow:0 6px 20px #0007; padding:25.4mm; font:12pt/1.5 Calibri,Arial,sans-serif; white-space:pre-wrap; }
+.chapter-word-preview-page { box-sizing:border-box; width:210mm; height:297mm; margin:0 auto 22px; overflow:visible; overflow-wrap:anywhere; border:1px solid #404640; border-radius:1px; background:var(--appearance-panel,#222623); color:var(--text); box-shadow:0 6px 20px #0007; padding:25.4mm; font:12pt/1.5 Calibri,Arial,sans-serif; white-space:pre-wrap; }
 .chapter-word-preview-page { tab-size:4; }
 .chapter-word-preview-measure { position:absolute; top:0; left:-100000px; visibility:hidden; pointer-events:none; }
 .chapter-word-preview-page.is-editing .chapter-word-edit-run { cursor:text; }
@@ -67,7 +67,7 @@
 .chapter-word-reader-toolbar { display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
 .chapter-word-reader-content { flex:1; overflow:auto; padding:18px 12px; }
 .chapter-word-reader-content .chapter-word-preview-page { pointer-events:none; }
-.chapter-word-preview-error { padding:18px; border:1px solid #8a5648; border-radius:10px; color:#ffd2c5; background:var(--appearance-panel-soft, #482d28); line-height:1.6; }
+.chapter-word-preview-error { padding:18px; border:1px solid #8a5648; border-radius:10px; color:color-mix(in srgb,#d55b56 40%,var(--text)); background:var(--appearance-panel-soft, #482d28); line-height:1.6; }
 
 /* Chapter editor and spell checking */
 .chapter-editor .field { margin-bottom:12px; }
@@ -125,7 +125,7 @@ body.chapter-reading-active { overflow:hidden; }
 .chapter-spelling-selection-options { display:grid; gap:4px; }
 .chapter-spelling-selection-option { display:flex; flex-wrap:wrap; gap:4px; }
 .chapter-spelling-selection-option .button { min-height:32px; padding:7px 10px; pointer-events:auto; }
-.spelling-alert { margin:10px 0 12px; padding:11px 12px; border:1px solid #6c5434; border-radius:9px; background:var(--appearance-panel-soft, #332b20); color:#f0d7a6; font-size:11px; }
+.spelling-alert { margin:10px 0 12px; padding:11px 12px; border:1px solid #6c5434; border-radius:9px; background:var(--appearance-panel-soft, #332b20); color:var(--peach); font-size:11px; }
 .spelling-alert[hidden] { display:none; }
 
 .quick-add-floating { position:fixed; z-index:49; right:94px; bottom:22px; white-space:nowrap; box-shadow:0 8px 24px #0007; }
