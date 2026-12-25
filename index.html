@@ -38,9 +38,11 @@
   <link rel="stylesheet" href="styles/covers.css">
   <link rel="stylesheet" href="styles/theme-details.css">
   <link rel="stylesheet" href="styles/music.css">
+  <link rel="stylesheet" href="styles/codex.css">
   <script type="module" src="scripts/ui/theme-art.js"></script>
   <script type="module" src="scripts/ui/theme-motion.js"></script>
   <script type="module" src="scripts/ui/music.js"></script>
+  <script type="module" src="scripts/ui/codex.js"></script>
 </head>
 <body class="auth-required">
   <svg class="desk-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -790,6 +792,31 @@
       </div>
     </section>
   </div>
+  <dialog id="codex-dialog" aria-labelledby="codex-title">
+    <header>
+      <h2 id="codex-title">เชื่อมต่อ Codex</h2>
+      <button type="button" class="button" id="codex-close" aria-label="ปิดหน้าต่าง">×</button>
+    </header>
+    <p id="codex-account"></p>
+    <form id="codex-form" hidden>
+      <label class="field">เลือกนิยายหนึ่งเรื่อง<select id="codex-project" required></select></label>
+      <label class="field">รหัสเครื่องจาก Codex
+        <input id="codex-device" autocomplete="off" spellcheck="false" required
+          pattern="[a-zA-Z0-9_\-]{24}" maxlength="24" placeholder="รหัส 24 ตัวจาก fable_device">
+      </label>
+      <label class="codex-write"><input type="checkbox" id="codex-write"> อนุญาตให้เพิ่มและแก้ไขข้อมูล</label>
+      <p>Codex จะอ่านทรีตเมนต์ ไทม์ไลน์ ตัวละคร และสารานุกรมของเรื่องนี้จากคลาวด์ได้ 30 วัน แม้ปิดเว็บหรือออกจากระบบแล้ว คุณยกเลิกได้ที่นี่</p>
+      <p>ใช้เฉพาะรหัสจาก Codex ของคุณเอง ห้ามใช้รหัสที่คนอื่นส่งมา ระบบจะให้ยืนยันบัญชี Google อีกครั้ง</p>
+      <button class="button primary" id="codex-connect" type="submit">ยืนยันสิทธิ์อ่านอย่างเดียว</button>
+    </form>
+    <div id="codex-linked" hidden>
+      <strong id="codex-book"></strong>
+      <p id="codex-access"></p>
+      <button class="button" type="button" id="codex-revoke">ยกเลิกสิทธิ์ Codex</button>
+    </div>
+    <p id="codex-status" role="status"></p>
+  </dialog>
+
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <form method="dialog">
       <header>
@@ -960,6 +987,7 @@
           <span id="motion-label">แอนิเมชันพื้นหลังและปุ่ม</span>
         </label>
         <span id="music-hint" hidden>ฟังเพลงวนซ้ำได้ระหว่างเขียน</span>
+        <button class="button" type="button" id="codex-open" aria-haspopup="dialog">เชื่อมต่อ Codex</button>
         <span id="appearance-status" role="status"></span>
         <button class="button primary" type="submit">เสร็จ</button>
       </footer>

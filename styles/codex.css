@@ -1,0 +1,22 @@
+#codex-dialog {
+  width:min(480px,calc(100% - 28px)); max-height:92dvh; padding:24px; overflow:auto;
+  background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:var(--frame);
+}
+#codex-dialog header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#codex-title { margin:0; font-size:21px; }
+#codex-close { font:22px/1 system-ui; padding:6px 10px; }
+#codex-dialog p { margin:10px 0; font-size:14px; line-height:1.7; color:var(--muted); overflow-wrap:anywhere; }
+#codex-dialog .field { display:grid; gap:6px; margin-block:14px; font-size:14px; }
+#codex-dialog input:not([type=checkbox]) { width:100%; font-size:15px; }
+#codex-dialog .codex-write { display:flex; gap:9px; align-items:center; font-size:15px; cursor:pointer; }
+.codex-write input { accent-color:var(--accent); width:18px; height:18px; }
+#codex-dialog #codex-status { color:var(--text); margin-bottom:0; }
+#codex-status:empty { display:none; }
+#codex-book { overflow-wrap:anywhere; }
+#codex-dialog :is(#codex-connect,#codex-revoke) { margin-top:10px; }
+#appearance-dialog #codex-open { font-size:13px; padding:8px 12px; }
+#appearance-dialog.preview-workspace #codex-open { display:none; }
+@media (max-width:860px) {
+  #appearance-dialog footer { flex-wrap:wrap; }
+  #appearance-dialog #codex-open { order:3; }
+}
