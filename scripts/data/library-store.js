@@ -9,7 +9,7 @@ import {
 import { firebaseSafeKey } from "./keys.js";
 import { normalizeAssistantChatState } from "./chat-models.js";
 import { cloneWorkspaceSnapshot, mergeWorkspaceField, sameWorkspaceValue, unresolvedEdit } from "./merge.js";
-import { normalizeProjectRecords, projectChecklistStatus, projectSectionPayload } from "./models.js";
+import { normalizeProjectRecords, projectChecklistStatus, projectSectionPayload, splitStoredPhraseTags } from "./models.js";
 import { PROJECT_DATA_STORE, PROJECT_SECTIONS } from "./schema.js";
 
 const separateFields = new Set([
@@ -243,6 +243,21 @@ export class LibraryStore {
   coverRef(p){
     return p.cover ? null : coverRecord(this.rows.get(p)?.entry);
   }
+  async readPhraseSection(p) {
+    const state = this.rows.get(p);
+    const ref = state.entry.parts.phrases;
+    const value = await this.read(ref);
+    const changed = splitStoredPhraseTags(value.phraseLibrary);
+    // The reader also serves exports and concurrent page opens. Only stage a
+    // replacement for a live, unchanged record in this account's catalog.
+    if (changed && this.current() && workspace.projects.includes(p) &&
+        !state.loaded.has("phrases") && state.entry.parts.phrases === ref) {
+      const parts = { ...state.entry.parts, phrases: this.token(value, ref) };
+      state.entry = { ...state.entry, parts };
+      this.onPhraseRepair?.();
+    }
+    return value;
+  }
   async hydrate(p,sections){
     const state=this.rows.get(p);
     if(!state)return;
@@ -251,6 +266,8 @@ export class LibraryStore {
       let value;
       if(section==="chapters"){
         value={chapters:await Promise.all((state.entry.chapters||[]).map(c=>this.read(c.ref)))};
+      }else if(section==="phrases"){
+        value=await this.readPhraseSection(p);
       }else{
         value=await this.read(state.entry.parts[section]);
         if(section==="maps" && value.cartographer){

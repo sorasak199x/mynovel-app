@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeNovel, parsePhraseTags } from "../scripts/data/models.js";
+import { normalizeNovel, parsePhraseTags, splitStoredPhraseTags } from "../scripts/data/models.js";
 import { collectWords, wordInitial, phraseMatches, searchKey } from "../scripts/features/lexicon-utils.js";
 
 test("Thai headings use the consonant after a preposed vowel", () => {
@@ -43,4 +43,15 @@ test("space-separated Thai phrase tags are restored from both legacy formats", (
     const novel = normalizeNovel({ phraseLibrary: { categories: [{ entries: [{ tags }] }] } });
     assert.deepEqual(novel.phraseLibrary.categories[0].entries[0].tags, expected);
   }
+});
+
+test("repair only saved tags with separators and preserve the original entries", () => {
+  const item = { text: "ยังมี ช่องว่าง", tags: ["เสียใจ\tเศร้าใจ", "ไม่มีความสุข\u200bเสียใจ", "สุข， ฝน"] };
+  const clean = ["สงบ"];
+  const library = { categories: [{ entries: [item, { tags: clean }] }] };
+  assert.equal(splitStoredPhraseTags(library), 1);
+  assert.deepEqual(item.tags, ["เสียใจ", "เศร้าใจ", "ไม่มีความสุข", "สุข", "ฝน"]);
+  assert.equal(item.text, "ยังมี ช่องว่าง");
+  assert.equal(library.categories[0].entries[1].tags, clean);
+  assert.equal(splitStoredPhraseTags(library), 0);
 });

@@ -822,6 +822,7 @@ async function run() {
   click("#signout-button");
   await until("sign out", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
   check($("#resume-novel").hidden && $("#resume-novel strong").textContent === "", "recent book cleared on sign out");
+  const savedTags = w.seedCombinedTags();
   click("#google-signin");
   await until(
     "mock sign in",
@@ -834,6 +835,15 @@ async function run() {
   await active("overview");
   check($("#tagline").value === "คำโปรยจำลอง", "cloud overview");
   await until("cover read from simulated cloud", () => $("#story-cover img")?.src === savedPhoto);
+  await page("phrases");
+  check(count(".lex-tag") === 3, "split saved V3 tags before rendering");
+  click('[data-tag="เศร้าใจ"]');
+  check($("#phrase-search").value === "#เศร้าใจ" && count(".lex-phrase") === 1, "repaired tag filters exactly");
+  click("#clear-phrase-search");
+  click("#add-phrase-entry");
+  input("#phrase-entry-tags", "ไม่มี");
+  check($("#phrase-tag-options button")?.textContent === "ไม่มีความสุข", "repaired tag in suggestions");
+  click("#cancel-phrase-entry-dialog");
   await page("vocabulary");
   input("#spelling-search", "คำสั่งของสภา");
   check(count(".lex-word") === 1 && $(".lex-word strong").textContent === "อนุญาต", "search meaning after sync");
@@ -891,6 +901,8 @@ async function run() {
   check(window.posts === before + 3, "stop does not auto-retry");
   click("#signout-button");
   await until("sign out with paused answer", () => !$("#auth-gate").hidden && !$("#google-signin").disabled);
+  check(savedTags().join("|") === "เสียใจ|เศร้าใจ|ไม่มีความสุข", "repaired tags persisted without editing");
+  log("OK combined V3 tags repaired, filtered, suggested and synced");
   click("#google-signin");
   await until(
     "restore conversation",

@@ -370,11 +370,7 @@ function normalizePhraseLibrary(savedLibrary) {
                       ? entry.id
                       : `phrase-entry-legacy-${index}-${entryIndex}`,
                   text: typeof entry.text === "string" ? entry.text : "",
-                  tags: Array.isArray(entry.tags)
-                    ? parsePhraseTags(entry.tags.filter(tag => typeof tag === "string").join(","))
-                    : typeof entry.tags === "string"
-                      ? parsePhraseTags(entry.tags)
-                      : [],
+                  tags: parsePhraseTags(entry.tags),
                 }))
             : [],
         }))
@@ -497,10 +493,11 @@ export function projectChapterOptions(project = data) {
     : [];
 }
 
-export const tagSeparator = /[\s,，]/;
+export const tagSeparator = /[\s,，\u200b]/;
 
 export function parsePhraseTags(value) {
-  const tags = String(value ?? "")
+  const raw = Array.isArray(value) ? value.filter(tag => typeof tag === "string").join(",") : value;
+  const tags = (typeof raw === "string" ? raw : "")
     .split(tagSeparator)
     .map(tag => tag.trim())
     .filter(Boolean);
@@ -511,6 +508,24 @@ export function parsePhraseTags(value) {
     seen.add(key);
     return true;
   });
+}
+
+// V3 records may already contain an array, with several tags inside a single
+// element. Keep the rest of the saved section (including unknown fields) intact.
+export function splitStoredPhraseTags(library) {
+  let changed = 0;
+  if (!Array.isArray(library?.categories)) return changed;
+  for (const category of library.categories) {
+    if (!Array.isArray(category?.entries)) continue;
+    for (const entry of category.entries) {
+      const tags = entry?.tags;
+      if (typeof tags !== "string" &&
+          !(Array.isArray(tags) && tags.some(tag => typeof tag === "string" && tagSeparator.test(tag)))) continue;
+      entry.tags = parsePhraseTags(tags);
+      changed++;
+    }
+  }
+  return changed;
 }
 
 export const colorFor = index => palette[index % palette.length];

@@ -4,6 +4,7 @@ import {
   firebaseDatabaseApi,
   setCloudWorkspaceLoaded,
   setLibraryStore,
+  workspace,
 } from "../app/session.js";
 import { firebaseSafeKey } from "./keys.js";
 import { LibraryStore, catalogData } from "./library-store.js";
@@ -23,6 +24,44 @@ import { save } from "./save.js";
 import { LEGACY_CACHE_OWNER_KEY } from "./schema.js";
 
 let stopWorkspaceListener = null;
+
+// Check only phrase records, one at a time after the shelf is interactive.
+// Immutable IDs let us skip clean records on subsequent visits. A lost draft
+// or a failed upload leaves the old, unverified ID eligible for another pass.
+export async function repairSavedPhraseTags(store) {
+  const key = "fable-phrase-tags-v1:" + store.uid;
+  let checked = new Set();
+  try {
+    checked = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+  } catch { /* Storage is optional. */ }
+  const clean = new Set();
+  for (const project of [...workspace.projects]) {
+    if (!store.current()) return;
+    const state = store.rows.get(project);
+    const ref = state?.entry.parts?.phrases;
+    if (!ref) continue;
+    if (checked.has(ref) || state.loaded.has("phrases")) {
+      clean.add(ref);
+      continue;
+    }
+    await new Promise(resolve => window.setTimeout(resolve, 0));
+    if (!store.current()) return;
+    if (!workspace.projects.includes(project) || state.entry.parts.phrases !== ref) continue;
+    try {
+      await store.readPhraseSection(project);
+      if (!store.current()) return;
+      clean.add(state.entry.parts.phrases);
+    } catch (error) {
+      // An unreadable record must not block other novels or be marked complete.
+      if (store.current()) console.warn("Could not check saved phrase tags", error);
+    } finally {
+      if (!state.loaded.has("phrases") && !store.pending.has(ref)) store.values.delete(ref);
+    }
+  }
+  if (store.current()) {
+    try { localStorage.setItem(key, JSON.stringify([...clean])); } catch { /* optional cache */ }
+  }
+}
 
 export async function loadSignedInWorkspace(user, generation, view) {
   const store = new LibraryStore(user, view);
@@ -142,6 +181,7 @@ export async function loadSignedInWorkspace(user, generation, view) {
   }
   setCloudWorkspaceLoaded(true);
   view.setLoading(false);
+  store.onPhraseRepair = () => save(250, "catalog");
   store.apply(visible);
   if (!localStorage.getItem(LEGACY_CACHE_OWNER_KEY)) localStorage.setItem(LEGACY_CACHE_OWNER_KEY, user.uid);
   if (stopWorkspaceListener) stopWorkspaceListener();
@@ -174,6 +214,7 @@ export async function loadSignedInWorkspace(user, generation, view) {
   if (draft) save(0, "catalog");
   view.setStatus(cloudProjectMetadataRecovered ? "กู้คืนเนื้อหาแล้ว—กรุณาตรวจชื่อเรื่อง" : "ซิงก์ข้อมูลแล้ว");
   view.onReady();
+  void repairSavedPhraseTags(store);
 }
 
 export function stopWorkspaceSync() {

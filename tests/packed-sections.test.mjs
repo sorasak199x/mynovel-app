@@ -3,6 +3,7 @@ import test from "node:test";
 import { fakeFirebase, installBrowser } from "./storage-fixtures.cjs";
 import * as session from "../scripts/app/session.js";
 import { firebaseSafeKey } from "../scripts/data/keys.js";
+import { repairSavedPhraseTags } from "../scripts/data/cloud-sync.js";
 import { LibraryStore } from "../scripts/data/library-store.js";
 import { makeNovel } from "../scripts/data/models.js";
 import { cancelPendingSaves, sectionSaver, save } from "../scripts/data/save.js";
@@ -162,4 +163,100 @@ test("leaving a chat before sync retains its latest payload locally and deletes 
   store.dropChat(id);
   await store.commit();
   assert.equal(store.base.assistantChats[key], undefined);
+});
+
+test("scan unopened V3 phrase sections, save only changed records and reopen from the catalog", async t => {
+  const { store, records, reads, uploads } = fixture(t, 3);
+  const entry = (id, tags) => ({ id, text: "ข้อความ ต้นฉบับ", custom: 42, tags });
+  const library = (...entries) => ({ categories: entries.map(e => ({ id: e.id, entries: [e] })) });
+  workspace.projects[0].phraseLibrary = library(
+    entry("a", ["เสียใจ เศร้าใจ ไม่มีความสุข", "เสียใจ"]), entry("b", "หมอก ฝน")
+  );
+  workspace.projects[1].phraseLibrary = library(entry("c", ["แสง", "เงา"]));
+  workspace.projects[2].phraseLibrary = library(entry("d", ["ยามเช้า\u00a0ยามเย็น"]));
+  await store.commit();
+  const before = structuredClone(store.base);
+  const path = ref => store.root + "/records/" + ref;
+  workspace.projects = [];
+  setActiveProject(null);
+  store.values.clear();
+  store.apply(store.base);
+  reads.length = 0;
+  uploads.clear();
+  await repairSavedPhraseTags(store);
+  assert.deepEqual(reads, before.projects.map(row => path(row.parts.phrases)));
+  assert.ok(workspace.projects.every(p => !p.phraseLibrary));
+  await store.commit();
+  const after = records.get(store.index);
+  assert.deepEqual([...uploads], [0,2].map(i => path(after.projects[i].parts.phrases)));
+  assert.deepEqual(after.projects[1], before.projects[1]);
+  for (const i of [0, 2]) {
+    const old = before.projects[i], next = after.projects[i];
+    assert.deepEqual(next, { ...old, parts: { ...old.parts, phrases: next.parts.phrases } });
+  }
+  reads.length = 0;
+  await repairSavedPhraseTags(store);
+  assert.equal(reads.length, 0);
+  store.values.clear();
+  workspace.projects = [];
+  store.apply(after);
+  const restored = workspace.projects[0];
+  await store.hydrate(restored, ["phrases"]);
+  assert.deepEqual(restored.phraseLibrary, library(
+    entry("a", ["เสียใจ", "เศร้าใจ", "ไม่มีความสุข"]), entry("b", ["หมอก", "ฝน"])
+  ));
+  assert.equal(store.pending.size, 0);
+});
+
+test("a delayed phrase scan coalesces with an open and preserves newer edits", async t => {
+  const { store, project, api, records } = fixture(t);
+  project.phraseLibrary = { categories: [{ entries: [{ tags: ["เก่า เดิม"] }] }] };
+  await store.commit();
+  workspace.projects = [];
+  setActiveProject(null);
+  store.apply(store.base);
+  const p = workspace.projects[0];
+  store.values.clear();
+  const get = api.get;
+  let resume;
+  api.get = async path => {
+    await new Promise(resolve => { resume = resolve; });
+    return get(path);
+  };
+  const scan = store.readPhraseSection(p);
+  const open = store.hydrate(p, ["phrases"]);
+  resume();
+  await Promise.all([open, scan]);
+  assert.equal(store.pending.size, 1);
+  const item = p.phraseLibrary.categories[0].entries[0];
+  assert.deepEqual(item.tags, ["เก่า", "เดิม"]);
+  item.tags = ["ใหม่"];
+  store.markSectionChanged(p, "phrases");
+  await repairSavedPhraseTags(store);
+  assert.deepEqual(item.tags, ["ใหม่"]);
+  await store.commit();
+  const saved = records.get(store.root + "/records/" + store.base.projects[0].parts.phrases);
+  assert.deepEqual(JSON.parse(saved.join("")).phraseLibrary.categories[0].entries[0].tags, ["ใหม่"]);
+});
+
+test("switching accounts during a saved tag read cannot publish any repairs", async t => {
+  const { store, project, api } = fixture(t);
+  project.phraseLibrary = { categories: [{ entries: [{ tags: ["เก่า เดิม"] }] }] };
+  await store.commit();
+  workspace.projects = [];
+  setActiveProject(null);
+  store.apply(store.base);
+  store.values.clear();
+  const get = api.get;
+  let resume;
+  api.get = async path => {
+    await new Promise(resolve => { resume = resolve; });
+    return get(path);
+  };
+  const check = store.readPhraseSection(workspace.projects[0]);
+  session.setLibraryStore(null);
+  resume();
+  await check;
+  assert.equal(store.pending.size, 0);
+  assert.deepEqual(store.pack(), store.base);
 });

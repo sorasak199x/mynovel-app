@@ -59,6 +59,18 @@ window.switchTestAccount = email => {
   authCallback({ ...user, uid, email });
   return database.users[uid];
 };
+// Publish a pre-fix V3 record while signed out, bypassing the current form.
+window.seedCombinedTags = () => {
+  const db = database.users[user.uid].workspaceV3;
+  const parts = db.catalog.projects[0].parts;
+  const readSection = () => JSON.parse(db.records[db.catalog.projects[0].parts.phrases].join(""));
+  const entry = section => section.phraseLibrary.categories.flatMap(group => group.entries)[0];
+  const section = readSection();
+  entry(section).tags = ["เสียใจ เศร้าใจ ไม่มีความสุข"];
+  parts.phrases = crypto.randomUUID();
+  db.records[parts.phrases] = [JSON.stringify(section)];
+  return () => entry(readSection()).tags;
+};
 const read = p => p.split("/").reduce((v, k) => v?.[k], database);
 const snap = v => ({ val: () => structuredClone(v ?? null), exists: () => v != null, child: k => snap(v?.[k]) });
 export const get = async p => snap(read(p));

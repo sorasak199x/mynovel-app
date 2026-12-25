@@ -14,7 +14,7 @@ import {
 } from "./indexed-db.js";
 import { projectSectionReference } from "./keys.js";
 import { legacyProjectKey, pendingLegacyProjectPayloads } from "./local.js";
-import { makeNovel, normalizeProjectSection } from "./models.js";
+import { makeNovel, normalizeProjectSection, splitStoredPhraseTags } from "./models.js";
 import { PAGE_PROJECT_SECTIONS, PROJECT_SECTIONS } from "./schema.js";
 
 export async function readProjectSection(project, section) {
@@ -38,7 +38,12 @@ export async function readProjectSection(project, section) {
       record = { key, projectId: project.id, section, value, revision: remoteRevision };
     }
   }
-  if (record) return record.value;
+  if (record) {
+    if (section === "phrases" && splitStoredPhraseTags(record.value?.phraseLibrary)) {
+      await writeLocalProjectSection(project.id, section, record.value, owner, record.revision);
+    }
+    return record.value;
+  }
   const legacy = pendingLegacyProjectPayloads.get(legacyProjectKey(project.id, owner));
   const legacyValue = legacy
     ? Object.fromEntries(
