@@ -7,14 +7,29 @@ export function requireValue(ok, reason = "คำขอไม่ถูกต้�
   if (!ok) throw requestError(reason, status);
 }
 export const invalidSession = "ให้เปิด Fable เพื่ออนุญาตการเชื่อมต่อใหม่";
+
+// Our Workers compatibility date does not support redirect: "error".
+// Reject redirects explicitly, without forwarding credentials to another URL.
+export async function firebaseFetch(url, options) {
+  let result;
+  try {
+    result = await fetch(url, { ...options, redirect: "manual" });
+  } catch {
+    throw requestError("เซิร์ฟเวอร์ Fable ติดต่อ Firebase ไม่สำเร็จ โปรดลองอีกครั้ง", 502);
+  }
+  requireValue(result.status < 300 || result.status >= 400,
+    "Firebase ขอเปลี่ยนเส้นทาง ระบบจึงหยุดการเชื่อมต่อเพื่อป้องกันข้อมูลบัญชี", 502);
+  return result;
+}
+
 export function cloud(uid, token) {
   requireValue(/^[a-zA-Z0-9_-]{1,128}$/.test(uid) && token, invalidSession, 401);
   return async function database(path, body, expected) {
     const url = new URL(base + uid + "/workspaceV3/" + path + ".json");
     url.searchParams.set("auth", token);
     const write = body !== undefined;
-    const result = await fetch(url, {
-      method: write ? "PUT" : "GET", redirect: "error",
+    const result = await firebaseFetch(url, {
+      method: write ? "PUT" : "GET",
       headers: write ? { "Content-Type": "application/json", "If-Match": expected }
         : { "X-Firebase-ETag": "true" },
       body: write ? JSON.stringify(body) : undefined,
@@ -66,6 +81,6 @@ export async function readJson(request, limit) {
 
 export function errorResponse(e) {
   const known = Number.isInteger(e.status) && e.status >= 400 && e.status < 600;
-  return Response.json({ error: known ? e.message : "การเชื่อมต่อล้มเหลว โปรดตรวจสอบข้อมูลอีกครั้ง" },
+  return Response.json({ error: known ? e.message : "บริการเชื่อมต่อ Codex ขัดข้อง โปรดลองอีกครั้ง" },
     { status: known ? e.status : 502, headers: { "Cache-Control": "no-store" } });
 }

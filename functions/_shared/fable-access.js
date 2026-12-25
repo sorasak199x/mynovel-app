@@ -1,5 +1,5 @@
 import { validateDriveRequest } from "./drive-oauth.js";
-import { cloud, findProject, invalidSession, requireValue } from "./fable-cloud.js";
+import { cloud, findProject, firebaseFetch, invalidSession, requireValue } from "./fable-cloud.js";
 
 const utf8 = new TextEncoder();
 const storePath = "codexAccess";
@@ -44,9 +44,9 @@ async function getGrant(env, device) {
   return grant;
 }
 async function renew(env, refreshToken, uid) {
-  const response = await fetch("https://securetoken.googleapis.com/v1/token?key=" +
+  const response = await firebaseFetch("https://securetoken.googleapis.com/v1/token?key=" +
     encodeURIComponent(env.FIREBASE_API_KEY.trim()), {
-    method: "POST", redirect: "error",
+    method: "POST",
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
   });
   requireValue(response.ok, invalidSession, 401);

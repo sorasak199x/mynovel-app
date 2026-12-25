@@ -15,7 +15,7 @@ const timeline = book.treatment.timelines[0].id;
 const uid = "some-user";
 const prefix = "/users/" + uid + "/workspaceV3/";
 
-function fixture(t) {
+function fixture(t, { redirectHost } = {}) {
   const kv = new Map();
   const env = {
     FIREBASE_API_KEY: "mock",
@@ -54,6 +54,13 @@ function fixture(t) {
   globalThis.fetch = async (url, options) => {
     const address = new URL(url);
     if (address.hostname === "identitytoolkit.googleapis.com") return Response.json({ users: [{ localId: uid }] });
+    // Match the Workers compatibility date in wrangler.toml. These two
+    // requests must work without fetch_redirect_error and never follow 3xx.
+    if (options.redirect === "error") throw new TypeError("Unsupported redirect mode");
+    assert.equal(options.redirect, "manual");
+    if (address.hostname === redirectHost) {
+      return Response.redirect("https://example.invalid/other", 307);
+    }
     if (address.hostname === "securetoken.googleapis.com") {
       const refresh = options.body.get("refresh_token");
       return Response.json({ id_token: "new-id", user_id: refresh === "renew" ? uid : "other", refresh_token: refresh });
@@ -81,6 +88,26 @@ function fixture(t) {
 
 const connect = { action: "connect", project, write: false, device, refreshToken: "renew" };
 const episode = { project, action: "create", type: "episode", revision: "t1", changes: { title: "ดวงดาว" } };
+
+test("the signed-in status check can show the pairing form before a grant exists on Workers", async t => {
+  const { web, puts, kv } = fixture(t);
+  const response = await web({ action: "status" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { connected: false });
+  assert.deepEqual(puts, []);
+  assert.equal(kv.size, 0);
+});
+
+for (const redirectHost of ["fable-novel-default-rtdb.firebaseio.com", "securetoken.googleapis.com"]) {
+  test("MCP refuses redirects from " + redirectHost + " without granting access", async t => {
+    const { web, puts, kv } = fixture(t, { redirectHost });
+    const response = await web(connect);
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /เปลี่ยนเส้นทาง/);
+    assert.deepEqual(puts, []);
+    assert.equal(kv.size, 0);
+  });
+}
 
 test("cloud grant works without a browser, has no Drive scope, rejects other accounts and revokes despite KV lag", async t => {
   const { call, web, mcp, kv, puts } = fixture(t);
