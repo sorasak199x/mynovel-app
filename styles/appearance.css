@@ -325,21 +325,21 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 .motion-sliders svg { color:var(--muted); }
 .motion-sliders output { color:var(--accent); text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
 .motion-sliders input { width:100%; }
-:is(.motion-sliders,.brightness-control) input {
+:is(.motion-sliders,.brightness-control,.music-level) input {
   appearance:none; border:none; padding:0; margin:0; min-width:0; cursor:pointer;
   height:34px; border-radius:6px; accent-color:var(--accent); touch-action:pan-y;
   background:linear-gradient(to right,var(--accent) var(--fill),var(--line) var(--fill)) center/100% 4px no-repeat;
 }
-:is(.motion-sliders,.brightness-control) input::-webkit-slider-thumb {
+:is(.motion-sliders,.brightness-control,.music-level) input::-webkit-slider-thumb {
   appearance:none; width:16px; height:16px; border-radius:50%; background:var(--accent);
   border:2px solid var(--panel); box-shadow:0 0 0 1px var(--accent);
 }
-:is(.motion-sliders,.brightness-control) input::-moz-range-track { background:transparent; }
-:is(.motion-sliders,.brightness-control) input::-moz-range-thumb {
+:is(.motion-sliders,.brightness-control,.music-level) input::-moz-range-track { background:transparent; }
+:is(.motion-sliders,.brightness-control,.music-level) input::-moz-range-thumb {
   width:12px; height:12px; border-radius:50%; background:var(--accent);
   border:2px solid var(--panel); box-shadow:0 0 0 1px var(--accent);
 }
-:is(.motion-sliders,.brightness-control) input:active::-webkit-slider-thumb { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent); }
+:is(.motion-sliders,.brightness-control,.music-level) input:active::-webkit-slider-thumb { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent); }
 .motion-panel :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .motion-panel :disabled { cursor:default; }
 .motion-panel:has(input:disabled) .motion-sliders, #motion-reset:disabled { opacity:.54; }
@@ -384,8 +384,8 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
   #motion-heading { font-size:14px; }
   .motion-sliders { gap:0; }
   .motion-sliders label { grid-template-columns:16px 51px minmax(0,1fr) 39px; gap:6px; font-size:13px; min-height:39px; }
-  :is(.motion-sliders,.brightness-control) input { height:39px; }
-  :is(.motion-sliders,.brightness-control) input::-webkit-slider-thumb { width:19px; height:19px; }
+  :is(.motion-sliders,.brightness-control,.music-level) input { height:39px; }
+  :is(.motion-sliders,.brightness-control,.music-level) input::-webkit-slider-thumb { width:19px; height:19px; }
   #appearance-dialog footer { padding-top:10px; }
 }
 @media (max-width:540px) {
@@ -401,7 +401,7 @@ body:not(.map-interface) { font-family:"Fable Noto Thai","Leelawadee UI",system-
 }
 @media (forced-colors:active) {
   .color-modes input:checked + span { outline:2px solid Highlight; }
-  :is(.motion-sliders,.brightness-control) input { appearance:auto; }
+  :is(.motion-sliders,.brightness-control,.music-level) input { appearance:auto; }
   .theme-option input { appearance:auto; }
   .theme-option input:checked::after { display:none; }
 }

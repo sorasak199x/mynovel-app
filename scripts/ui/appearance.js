@@ -135,7 +135,9 @@
     open.addEventListener("click", () => {
       dialog.showModal();
       dialog.scrollTop = 0;
-      dialog.querySelector('[name="appearance-theme"]:checked').focus({ preventScroll: true });
+      const focus = document.getElementById("music-settings").hidden
+        ? dialog.querySelector('[name="appearance-theme"]:checked') : document.getElementById("music-play");
+      focus.focus({ preventScroll: true });
     });
     slider.addEventListener("input", () => {
       levels[mode] = level(slider.value);

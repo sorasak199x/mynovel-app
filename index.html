@@ -37,8 +37,10 @@
   <link rel="stylesheet" href="styles/home.css">
   <link rel="stylesheet" href="styles/covers.css">
   <link rel="stylesheet" href="styles/theme-details.css">
+  <link rel="stylesheet" href="styles/music.css">
   <script type="module" src="scripts/ui/theme-art.js"></script>
   <script type="module" src="scripts/ui/theme-motion.js"></script>
+  <script type="module" src="scripts/ui/music.js"></script>
 </head>
 <body class="auth-required">
   <svg class="desk-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -82,6 +84,11 @@
         <button data-page="assistant"><span class="nav-icon">✦</span><span class="nav-text">ปรึกษานิยาย</span></button>
       </nav>
       <nav class="nav settings-nav" aria-label="การตั้งค่า">
+        <button type="button" id="music-quick" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15V6l14-3v10M5 10l14-3M5 15a3 3 0 1 0 0 3Zm14-2a3 3 0 1 0 0 3Z"/></svg>
+          <span class="nav-text"></span>
+          <svg class="music-action" viewBox="0 0 24 24" aria-hidden="true"><use href="#music-play-icon"/></svg>
+        </button>
         <button type="button" id="appearance-open" aria-label="ตั้งค่า" title="ตั้งค่า" aria-haspopup="dialog" aria-controls="appearance-dialog"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">ตั้งค่า</span></button>
       </nav>
       <div class="side-bottom">
@@ -786,9 +793,15 @@
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <form method="dialog">
       <header>
-        <div>
-          <h2 id="appearance-title">ธีมพื้นที่เขียน</h2>
-          <p id="appearance-hint">เลือกสีและการเคลื่อนไหวที่ชอบ</p>
+        <div class="settings-sections" role="group" aria-label="หมวดการตั้งค่า">
+          <h2 id="appearance-title" hidden>ตั้งค่าพื้นที่เขียน</h2>
+          <button type="button" id="theme-section" aria-pressed="true" aria-controls="theme-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18q3 0 2-3-2-4 3-4 5 0 4-4-1-7-9-7Z"/><path stroke-width="3" d="M7 13h.1M9 8h.1M14 7h.1M17 10h.1"/></svg>ธีม
+          </button>
+          <button type="button" id="music-section" aria-pressed="false" aria-controls="music-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 17V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg>เพลง
+          </button>
+          <span id="appearance-hint" hidden>เลือกธีมและการเคลื่อนไหวที่ชอบ</span>
         </div>
         <fieldset class="color-modes">
           <legend>โหมดสี</legend>
@@ -803,9 +816,9 @@
             <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>
           </button>
         </div>
-        <button type="submit" class="close-button" aria-label="ปิดการตั้งค่าธีม">×</button>
+        <button type="submit" class="close-button" aria-label="ปิดการตั้งค่า">×</button>
       </header>
-      <div class="appearance-body">
+      <div class="appearance-body" id="theme-settings">
         <fieldset class="theme-list" aria-describedby="appearance-hint">
           <legend>เลือกธีมของเว็บไซต์</legend>
           <label class="theme-option" data-skin="original">
@@ -905,11 +918,48 @@
           <p id="motion-error" role="status" hidden>บันทึกค่าในอุปกรณ์นี้ไม่ได้</p>
         </section>
       </div>
+      <section class="appearance-body" id="music-settings" aria-label="เพลงประกอบการเขียน" hidden>
+        <div class="music-player">
+          <div class="music-album" aria-hidden="true">
+            <div class="music-record"></div>
+            <div class="music-sleeve">
+              <svg viewBox="0 0 220 144"><use href="#scene-bamboo"/></svg>
+            </div>
+          </div>
+          <div class="music-info">
+            <h3 id="music-title">แดดอุ่นในลมหนาว</h3>
+            <p class="music-caption">ป่าไผ่ยามเช้า · 1:54</p>
+            <p id="music-status" role="status"></p>
+          </div>
+          <div class="music-controls">
+            <button type="button" id="music-play" aria-label="เล่นเพลง">
+              <svg class="music-action" viewBox="0 0 24 24" aria-hidden="true">
+                <defs>
+                  <path id="music-play-icon" d="M7 5Q7 3 9 4L21 11Q22 12 21 13L9 20Q7 21 7 19Z"/>
+                  <path id="music-pause-icon" d="M5 5h5v14H5zM14 5h5v14h-5z"/>
+                </defs>
+                <use href="#music-play-icon"/>
+              </svg>
+            </button>
+          </div>
+          <div class="music-level">
+            <button type="button" id="music-mute" aria-label="ปิดเสียง">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Z"/>
+                <path class="volume-on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+                <path class="volume-off" d="m16 9 6 6m0-6-6 6"/>
+              </svg>
+            </button>
+            <input type="range" id="music-volume" aria-label="ระดับเสียงเพลง" min="0" max="100" value="30">
+            <output for="music-volume" aria-hidden="true">30%</output>
+          </div>
+        </div>
+      </section>
       <footer>
         <label class="motion-switch">
           <input type="checkbox" id="appearance-motion" checked>
           <span id="motion-label">แอนิเมชันพื้นหลังและปุ่ม</span>
         </label>
+        <span id="music-hint" hidden>ฟังเพลงวนซ้ำได้ระหว่างเขียน</span>
         <span id="appearance-status" role="status"></span>
         <button class="button primary" type="submit">เสร็จ</button>
       </footer>

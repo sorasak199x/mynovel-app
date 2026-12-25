@@ -358,6 +358,16 @@ async function run() {
   click("#appearance-open");
   check($("#appearance-dialog").open, "appearance dialog");
   check(count('[name="appearance-mode"]') === 2, "two color modes");
+  click("#music-section");
+  check($("#theme-settings").hidden && !$("#music-settings").hidden, "music section replaces theme controls");
+  check($("#music-title").textContent === "แดดอุ่นในลมหนาว" && $("#music-quick").hidden,
+    "bamboo soundtrack without autoplay");
+  click("#music-mute");
+  check($("#music-volume").value === "0", "mute the soundtrack");
+  click("#music-mute");
+  check($("#music-volume").value === "30", "restore the volume");
+  click("#theme-section");
+  check($("#music-settings").hidden && !$("#theme-settings").hidden, "return to themes");
   const themeEffects = {
     original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
     paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: [],
@@ -380,6 +390,8 @@ async function run() {
     click(`.theme-option input[value="${name}"]`);
     check((w.document.documentElement.dataset.theme || "original") === name, "apply " + name);
     await until("theme illustration " + name, () => $("#theme-scene")?.getAttribute("href") === "#scene-" + name);
+    check($(".music-sleeve use").getAttribute("href") === "#scene-bamboo" &&
+      $("#music-settings").dataset.state === "idle", "keep bamboo soundtrack without playback");
     check(["face", "mark"].every(id => $("#theme-" + id)?.getAttribute("href") === "#" + id + "-" + name),
       name + " updates tool headings and icons");
     check($(`.theme-option[data-skin="${name}"] use[href="#scene-${name}"]`), name + " has a matching sample");
