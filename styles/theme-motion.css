@@ -11,9 +11,13 @@
   contain:strict; container-type:size; position:absolute; inset:0;
 }
 .app > .main { isolation:isolate; }
-.theme-fx.theme-sky { position:fixed; z-index:-1; opacity:.38; }
-.theme-fx.theme-sample { opacity:.8; }
-.theme-sky[data-effect=original], .theme-sky[data-effect=ink] { opacity:.29; }
+.theme-fx.theme-sky { position:fixed; z-index:-1; }
+/* Preview and workspace share the same ink strength. Pale backgrounds
+   need more contrast, especially where the artwork has translucent edges. */
+.theme-fx { opacity:.38; }
+.theme-fx[data-effect=original], .theme-fx[data-effect=ink] { opacity:.29; }
+:root[data-scheme=light] .theme-fx { opacity:.68; }
+:root[data-scheme=light] .theme-fx[data-effect=sakura] { opacity:.8; }
 .theme-fx i,.theme-burst i {
   display:block; position:absolute; width:var(--size); height:var(--size); background:var(--mote);
   animation-iteration-count:infinite; animation-timing-function:linear;
@@ -106,6 +110,7 @@
   width:calc(var(--size) * 3); height:calc(2px * var(--motion-size)); border-radius:50%;
   background:#80b9b3; animation-name:sea-glint;
 }
+:root[data-scheme=light] .fx-wave { background:var(--accent); }
 :root[data-scheme=dark] .fx-gull::before, :root[data-scheme=dark] .fx-gull::after { background:linear-gradient(15deg,#a6d5da,#75aca8); }
 @keyframes sea-glint {
   0% { opacity:0; transform:scaleX(.05); }
@@ -115,38 +120,53 @@
   90%,100% { opacity:0; transform:translate(2.5cqw,1.5cqh) scaleX(.4); }
 }
 
-/* Snow: tiny distant specks, textured mid-ground clusters and defocused
-   foreground. Soft edges are painted once rather than blurred per frame. */
+/* Snow alone on a flat field. Every feathered edge fades to transparent
+   without a tinted rim. Keep both modes on the same live simulation. */
 .theme-burst[data-effect=paper] i {
   mask:url("../assets/themes/marks.svg") center 60% / 100% 600% no-repeat;
 }
-.theme-fx[data-effect=paper] {
-  --snow-core:#87abcf; --snow-edge:#6087b0; --snow-haze:#739dc4ac; --snow-lit:#f9fcff;
+:root[data-scheme=light] .theme-fx[data-effect=paper] {
+  --snow-core:#fffefa; --snow-fringe:#f6fbff;
+  --fine-alpha:.88; --soft-alpha:.76; --tuft-alpha:1;
+  opacity:1;
 }
 :root[data-scheme=dark] .theme-fx[data-effect=paper] {
-  --snow-core:#fff; --snow-edge:#dcf1ff; --snow-haze:#d2e7fca8; --snow-lit:#fff;
+  --snow-core:#e2efff; --snow-fringe:#9dbdea;
+  --fine-alpha:.48; --soft-alpha:.44; --tuft-alpha:.8;
+  opacity:.83;
 }
-.theme-fx.theme-sky[data-effect=paper] { opacity:.61; }
 .theme-fx .fx-snow {
-  left:0; top:0; opacity:.76; transform:translate(-100%,-100%);
-  background:radial-gradient(circle,var(--snow-core) 10%,var(--snow-edge) 38%,transparent 72%);
+  left:0; top:0; transform:translate(-100%,-100%);
+  color:var(--snow-core); background:none; opacity:var(--light);
 }
-.fx-snow[data-form=fine] { opacity:.61; }
+.fx-snow[data-form=fine] {
+  opacity:calc(var(--fine-alpha) * var(--light));
+  background:radial-gradient(ellipse 48% 42% at 50% 50%,currentColor 22%,transparent 98%);
+}
 .fx-snow[data-form=tuft] {
-  z-index:1;
-  background:radial-gradient(ellipse at 40% 38%,var(--snow-lit) 6%,transparent 35%),
-    radial-gradient(circle at 64% 49%,var(--snow-core) 11%,transparent 44%),
-    radial-gradient(ellipse at 43% 55%,var(--snow-edge) 24%,transparent 57%);
+  z-index:1; opacity:calc(var(--tuft-alpha) * var(--light));
+  background:radial-gradient(ellipse 38% 30% at 47% 50%,currentColor 33%,transparent 99%),
+    radial-gradient(ellipse 24% 23% at 60% 39%,currentColor 22%,transparent 99%),
+    radial-gradient(ellipse 24% 35% at 44% 58%,var(--snow-fringe) 10%,transparent 100%);
 }
+/* A small white aggregate with translucent branches visible as it turns. */
 .fx-snow[data-form=crystal] {
-  z-index:1; opacity:.95; mask:url("../assets/themes/snow-crystal.svg") center/contain no-repeat;
-  background:var(--snow-edge);
+  z-index:1;
+  background:radial-gradient(ellipse 37% 31% at 51% 48%,currentColor 22%,transparent 97%),
+    radial-gradient(ellipse 18% 26% at 42% 57%,var(--snow-fringe) 16%,transparent 98%);
+}
+.fx-snow[data-form=crystal]::before {
+  content:""; position:absolute; inset:6%; background:currentColor; opacity:.72;
+  mask:url("../assets/themes/snow-crystal.svg") center/contain no-repeat;
 }
 .fx-snow[data-form=soft] {
-  z-index:2; opacity:.72;
-  background:radial-gradient(ellipse 35% 29% at 42% 41%,var(--snow-lit) 6%,transparent 95%),
-    radial-gradient(ellipse 41% 38% at 55% 55%,var(--snow-haze) 23%,transparent 95%),
-    radial-gradient(ellipse 38% 44% at 45% 49%,var(--snow-haze) 16%,transparent);
+  z-index:2; opacity:calc(var(--soft-alpha) * var(--light));
+  background:radial-gradient(ellipse 27% 42% at 46% 49%,currentColor 4%,transparent 95%),
+    radial-gradient(ellipse 30% 26% at 59% 55%,var(--snow-fringe),transparent 97%);
+}
+.fx-snow[data-form=soft]:nth-child(odd) {
+  background:radial-gradient(ellipse 43% 33% at 50% 50%,currentColor,transparent 99%),
+    radial-gradient(ellipse 32% 29% at 55% 43%,var(--snow-fringe),transparent 92%);
 }
 
 .theme-fx .fx-firefly {
@@ -181,7 +201,7 @@
 .theme-fx canvas { display:block; width:100%; height:100%; }
 .theme-fx .fx-dust {
   width:calc(var(--size) * .33); height:calc(var(--size) * .33); border-radius:50%;
-  background:#9f9d55; animation-name:sun-dust;
+  background:#907328; animation-name:sun-dust;
 }
 :root[data-scheme=dark] .fx-dust { background:#fffbcc; box-shadow:0 0 5px 1px #ffe983a1; }
 @keyframes sun-dust {

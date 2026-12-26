@@ -30,12 +30,15 @@ export function createSnowfall(count, randomness, seed = Math.random()) {
     };
   });
 
-  function advance(dt, aspect) {
+  function advance(dt, aspect, night = false) {
     time += dt;
     // A gust travels across the field. Neighbours feel the same breeze,
     // but drag, orientation and eddies give each flake a different response.
     const gust = .5 + .5 * Math.sin(.71 * time + .6 * Math.sin(.37 * time));
     const breeze = .019 + .031 * Math.sin(.42 * time) + .017 * Math.sin(1.07 * time);
+    // A stiller night changes the crosswind, not the user's fall speed.
+    // Drag eases existing flakes into the new wind when the switch changes.
+    const windStrength = night ? .42 : 1;
     for (const f of flakes) {
       const phase = f.phase + time * f.flutter;
       const eddy = 1.38 * time - 4.7 * f.x + 3.1 * f.y - .71 * f.z;
@@ -43,7 +46,7 @@ export function createSnowfall(count, randomness, seed = Math.random()) {
       const wobble = f.wander * (Math.sin(phase) + .43 * Math.sin(phase * 1.72));
       const settle = f.fall * (1 + .13 * Math.cos(eddy) + .08 * Math.sin(2 * phase));
       const drag = 1 - Math.exp(-f.response * dt);
-      f.vx += (wind + wobble - f.vx) * drag;
+      f.vx += (windStrength * wind + wobble - f.vx) * drag;
       f.vy += (settle - f.vy) * drag;
 
       // The same inverse distance projects both size and speed. A small
@@ -53,7 +56,8 @@ export function createSnowfall(count, randomness, seed = Math.random()) {
       f.x += step * f.vx / aspect;
       f.y += step * f.vy;
       f.angle += dt * (f.spin + .63 * Math.sin(phase));
-      f.tilt = f.form === "crystal" ? .73 + .27 * Math.sin(phase) : .94 + .06 * Math.sin(phase);
+      f.tilt = f.form === "crystal" ? .68 + .32 * Math.sin(phase)
+        : f.form === "tuft" ? .81 + .19 * Math.sin(phase) : .94 + .06 * Math.sin(phase);
       if (f.y > 1.06) {
         f.y -= 1.12;
         f.x = random();
@@ -67,11 +71,14 @@ export function createSnowfall(count, randomness, seed = Math.random()) {
 }
 
 export function startSnow(layer, copies, bounds, count, prefs) {
+  const palette = layer.closest("[data-scheme]") || document.documentElement;
   const field = createSnowfall(count, prefs.randomness);
   const nodes = field.flakes.map(f => {
     const node = document.createElement("i");
     node.className = "fx-snow";
     node.dataset.form = f.form;
+    // Stable variation in how much light a flake catches, including its preview.
+    node.style.setProperty("--light", (.76 + .24 * Math.cos(f.phase) ** 2).toFixed(3));
     node.style.setProperty("--base-size", f.size.toFixed(2) + "px");
     layer.append(node);
     return node;
@@ -81,7 +88,7 @@ export function startSnow(layer, copies, bounds, count, prefs) {
     const dt = Math.min(.08, (now - (last ?? now)) / 1000);
     last = now;
     if (bounds.width && bounds.height) {
-      field.advance(dt * rate, bounds.width / bounds.height);
+      field.advance(dt * rate, bounds.width / bounds.height, palette.dataset.scheme === "dark");
       for (let i = 0; i < nodes.length; i++) {
         const f = field.flakes[i];
         // Container units give both surfaces exactly the same normalized path.

@@ -426,6 +426,11 @@ async function run() {
     check(!story.querySelector(".theme-weather") && w.getComputedStyle(story).backgroundImage === "none"
       && w.getComputedStyle(story, "::before").backgroundImage === "none", name + " minimal story header");
     const backgrounds = new Set();
+    if (motion) {
+      await until(name + " native effect before toggling dark mode", () =>
+        $(".theme-sky")?.dataset.effect === name && $(".theme-sample")?.dataset.effect === name &&
+        count(".theme-sky i") > 0);
+    }
     for (const dark of [false, true]) {
       if ($("#appearance-dark").checked !== dark) click("#appearance-dark");
       const mode = dark ? "dark" : nativeTone(name);
@@ -440,6 +445,28 @@ async function run() {
       check(w.document.querySelector('meta[name="theme-color"]').content === background, "theme toolbar");
       check(rows.every(row => matchesScheme(row, dark ? "dark" : nativeTone(row.dataset.skin))), "match preview colors");
       check((root.dataset.theme || "original") === name, "mode preserves theme");
+      if (motion) {
+        const sky = w.getComputedStyle($(".theme-sky"));
+        const sample = w.getComputedStyle($(".theme-sample"));
+        check(sky.opacity === sample.opacity && Number(sky.opacity) > 0,
+          name + " preview and workspace use the same opacity");
+        if (name === "paper") {
+          const stage = w.getComputedStyle($("#motion-sample"));
+          const main = w.getComputedStyle($(".app > .main"));
+          const plain = style => style.backgroundImage.split(",").every(layer => layer.trim() === "none");
+          check(stage.backgroundColor === main.backgroundColor && plain(stage) && plain(main),
+            "snow falls on the same plain color in both views");
+          const flake = $(".theme-sky .fx-snow");
+          const paint = w.getComputedStyle(flake);
+          check(paint.filter === "none" && paint.color === w.getComputedStyle($(".theme-sample .fx-snow")).color,
+            "snow uses the same light without outlines or shadows");
+          if (!dark) {
+            const rgb = color => color.match(/\d+/g).slice(0, 3).map(Number);
+            const separation = rgb(paint.color).map((v, i) => v - rgb(stage.backgroundColor)[i]);
+            check(Math.min(...separation) >= 35 && Number(sky.opacity) >= .9, "white snow is distinct in daylight");
+          }
+        }
+      }
       const shade = () => w.getComputedStyle(root).backgroundColor;
       const normal = shade();
       input("#appearance-brightness", 0);
@@ -501,11 +528,17 @@ async function run() {
     await until("exact snow preview", () => count(sample) === flakes);
     const sampleCount = count(sample);
     const near = $(snow + '[data-form="soft"]');
+    const daylight = w.getComputedStyle(near).color;
+    click("#appearance-dark");
+    check($(snow + '[data-form="soft"]') === near && w.getComputedStyle(near).color !== daylight,
+      "night changes the light without restarting snowfall");
+    click("#appearance-dark");
+    check(w.getComputedStyle(near).color === daylight, "restore daylight on the same flake");
     const far = $(snow + '[data-form="fine"]');
     const focus = $(snow + '[data-form="crystal"]');
     const middle = $(snow + '[data-form="tuft"]');
     check(near && far && (focus || middle), "mixed snow covers three distances");
-    check((!focus || w.getComputedStyle(focus).maskImage.includes("snow-crystal.svg")) &&
+    check((!focus || w.getComputedStyle(focus, "::before").maskImage.includes("snow-crystal.svg")) &&
       [near, far].every(node => w.getComputedStyle(node).backgroundImage.includes("radial-gradient")),
       "soft foreground, fine background and detailed middle crystals");
     check(parseFloat(w.getComputedStyle(near).width) > 2 * parseFloat(w.getComputedStyle(far).width), "snow depth");

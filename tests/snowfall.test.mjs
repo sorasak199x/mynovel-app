@@ -47,6 +47,23 @@ test("near snow appears larger and moves faster, with independent lateral drift"
   assert.ok(new Set(field.flakes.map(f => f.vx.toFixed(3))).size > 12);
 });
 
+test("night softens the crosswind while keeping fall speed and positions continuous", () => {
+  const day = createSnowfall(36, 0), night = createSnowfall(36, 0);
+  const drift = field => field.flakes.reduce((n, f) => n + Math.abs(f.vx), 0);
+  let daytime = 0, nighttime = 0;
+  for (let i = 0; i < 180; i++) {
+    day.advance(1 / 60, 1.6);
+    night.advance(1 / 60, 1.6, true);
+    daytime += drift(day);
+    nighttime += drift(night);
+  }
+  assert.ok(nighttime < daytime);
+  assert.deepEqual(day.flakes.map(f => f.fall), night.flakes.map(f => f.fall));
+  const positions = day.flakes.map(f => [f.x, f.y, f.vx, f.vy]);
+  day.advance(0, 1.6, true);
+  assert.deepEqual(day.flakes.map(f => [f.x, f.y, f.vx, f.vy]), positions);
+});
+
 test("density extremes survive long runs at varied frame rates and orientations", () => {
   for (const count of [9, 72]) {
     const field = createSnowfall(count, 100, .69);

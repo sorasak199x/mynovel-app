@@ -36,15 +36,14 @@
   --rule:solid; --book-shadow:0 5px 14px #406e6810;
 }
 :root[data-theme="paper"], [data-skin="paper"] {
-  --base-bg:#e9eff6; --base-sidebar:#dfe9f2; --base-panel:#f5f8fb; --base-panel-soft:#e1ebf4;
-  --base-line:#bccedd; --base-text:#31455d; --base-muted:#54687f; --base-accent:#416486; --accent-ink:#f7faff;
+  --base-bg:#acc3cf; --base-sidebar:#e3edf0; --base-panel:#f7f9f8; --base-panel-soft:#e5eef0;
+  --base-line:#a4bac3; --base-text:#213644; --base-muted:#344e60; --base-accent:#285165; --accent-ink:#f8fcfc;
   --blue:#386383; --peach:#8a5646; --lavender:#665989;
   --scene:url("../assets/themes/paper.svg"); --mark-y:60%; --title-weight:620;
   --radius:17px; --control:9px; --seal:12px;
   --display:"Fable Noto Thai","Leelawadee UI",system-ui,sans-serif;
-  --surface:linear-gradient(160deg,#fcfdff59,transparent 75%);
-  --backdrop:radial-gradient(ellipse at 75% 0%,#c3d7ec99,transparent 60%);
-  --rule:dashed; --book-shadow:inset 0 2px #ffffff9c,0 6px 16px #45658710;
+  --surface:none; --backdrop:none;
+  --rule:solid; --book-shadow:0 4px 16px #2947570a;
 }
 :root[data-theme="ink"], [data-skin="ink"] {
   --base-bg:#141718; --base-sidebar:#101314; --base-panel:#1d2122; --base-panel-soft:#282f2e;
@@ -131,8 +130,9 @@
   --blue:#a3d1e3; --peach:#edc598; --lavender:#c8c1e2;
 }
 :root[data-theme="paper"][data-alternate], [data-skin="paper"][data-alternate] {
-  --base-bg:#1d2732; --base-sidebar:#19212b; --base-panel:#263341; --base-panel-soft:#303f50;
-  --base-line:#465a6e; --base-text:#e6eef6; --base-muted:#b0c1d3; --base-accent:#b3d5f5; --accent-ink:#1b3149;
+  --base-bg:#142139; --base-sidebar:#152239; --base-panel:#1d2e49; --base-panel-soft:#273953;
+  --base-line:#405372; --base-text:#e6edf8; --base-muted:#b0c2da; --base-accent:#b4d8ed; --accent-ink:#132941;
+  --surface:none; --backdrop:none;
   --blue:#a2cce7; --peach:#efc5aa; --lavender:#c9c1ec;
 }
 :root[data-theme="sakura"][data-alternate], [data-skin="sakura"][data-alternate] {
