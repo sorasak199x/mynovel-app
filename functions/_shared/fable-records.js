@@ -1,4 +1,5 @@
 import { findProject, requireValue } from "./fable-cloud.js";
+import { exchange } from "./fable-exchange.js";
 
 const types = {
   episode: ["treatment", "title", "timeSpan", "details", "notes"],
@@ -115,11 +116,13 @@ function change(data, type, args, list) {
 export async function execute(scope, args) {
   const { project, write, db, active, expires } = scope;
   const { type, action } = args;
-  const edit = action === "create" || action === "update";
+  const edit = action === "create" || action === "update" || action === "import";
   requireValue(!edit || write === true, "ให้สิทธิ์อ่านอย่างเดียว", 403);
   const { row, path, tag } = await findProject(db, project);
   if (action === "status") return { project, title: row.title, write, expires };
   requireValue(args.project === project, "นิยายไม่ตรงกับเรื่องที่อนุญาต", 403);
+  if (["export", "validate", "import"].includes(action))
+    return exchange(scope, args, { row, path, tag });
   requireValue(typeof type === "string" && Object.hasOwn(types, type) && ["list","read","create","update"].includes(action));
   const [section, primary] = types[type];
   requireValue(args.parentId === undefined || type === "event" || type === "article",

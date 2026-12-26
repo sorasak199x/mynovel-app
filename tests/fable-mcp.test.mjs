@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { transfer } from "../mcp/transfer.mjs";
 import { makeNovel, projectSectionPayload } from "../scripts/data/models.js";
 import { execute } from "../functions/_shared/fable-records.js";
 import { deviceId } from "../functions/_shared/fable-access.js";
@@ -88,6 +92,80 @@ function fixture(t, { redirectHost } = {}) {
 
 const connect = { action: "connect", project, write: false, device, refreshToken: "renew" };
 const episode = { project, action: "create", type: "episode", revision: "t1", changes: { title: "ดวงดาว" } };
+
+test("MCP file round trip through the authenticated endpoint, backup, shared storage and replay", async t => {
+  const { web, mcp, state, puts, payload } = fixture(t);
+  assert.equal((await web({ ...connect, write: true })).status, 200);
+  const dir = await mkdtemp(join(tmpdir(), "fable-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = args => transfer({ project, ...args }, async body => {
+    const res = await mcp(body);
+    const result = await res.json();
+    assert.equal(res.status, 200, result.error);
+    return result;
+  }, dir);
+  const { path, fileId } = await run({ action: "export" });
+  const read = async path => JSON.parse(await readFile(path, "utf8"));
+  const doc = await read(path);
+  const original = structuredClone(doc.data);
+  const text = "ฝน🌧".repeat(35000);
+  doc.data.episode.push({ id: "new-1", fields: { title: "หน้าฝน", details: text } });
+  doc.data.event.push({ id: "new-2", parentId: timeline, fields: { title: "เช้า" } });
+  doc.data.character.push({ id: "new-3", fields: { name: "ลิน" } });
+  await writeFile(path, JSON.stringify(doc));
+  const count = puts.length;
+  const { review, valid } = await run({ action: "validate", fileId });
+  assert.ok(valid && review);
+  assert.equal(puts.length, count);
+  const args = { action: "import", review, fileId };
+  const failedBackup = await transfer({ ...args, project }, async body => {
+    assert.equal(body.action, "export");
+    // Simulate a disk error between reading the user's file and saving a backup.
+    await rm(dir, { recursive: true });
+    await writeFile(dir, "unavailable");
+    return (await mcp(body)).json();
+  }, dir);
+  assert.ok(failedBackup.isError);
+  assert.equal(puts.length, count);
+  await rm(dir);
+  await mkdir(dir);
+  await writeFile(path, JSON.stringify(doc));
+  const result = await run(args);
+  assert.ok(result.changed);
+  assert.deepEqual((await read(result.backupPath)).data, original);
+  assert.equal(puts.length, count + 3);
+  assert.equal(payload("treatment").treatment.episodes.at(-1).details, text);
+  assert.equal(payload("treatment").treatment.timelines[0].events.at(-1).title, "เช้า");
+  assert.equal(state.catalog.projects[0].parts.maps, "untouched");
+  assert.equal(state.catalog.projects[0].characterCount, original.character.length + 1);
+  assert.ok((await run(args)).isError);
+  const replay = await run({ action: "validate", fileId });
+  assert.equal(replay.count, 0);
+  assert.equal((await run({ ...args, review: replay.review })).changed, false);
+  assert.equal(puts.length, count + 3);
+});
+
+test("file operations enforce consent, review binding and all-or-nothing conflict checks", async t => {
+  const { scope, puts, state } = fixture(t);
+  const run = args => execute(scope, { project, ...args });
+  await assert.rejects(run({ action: "export", sections: ["maps"] }), { status: 403 });
+  await assert.rejects(run({ action: "export", project: "forbidden" }), { status: 403 });
+  const { document } = await run({ action: "export" });
+  document.data.timeline[0].fields.name = "ใหม่";
+  document.data.character.push({ id: "new-a", fields: { name: "ปั้น" } });
+  const { review } = await run({ action: "validate", document });
+  const args = { project, action: "import", document, review };
+  await assert.rejects(execute({ ...scope, write: false }, args), { status: 403 });
+  document.data.timeline[0].fields.name = "ต่าง";
+  await assert.rejects(run(args), { status: 409 });
+  assert.equal(puts.length, 0);
+  await run({ action: "update", type: "timeline", id: timeline, revision: "t1", changes: { name: "สด" } });
+  const check = await run({ action: "validate", document });
+  assert.equal(check.conflicts, 1);
+  assert.equal(check.valid, false);
+  await assert.rejects(run(args), { status: 409 });
+  assert.equal(state.catalog.projects[0].parts.characters, "c1");
+});
 
 test("the signed-in status check can show the pairing form before a grant exists on Workers", async t => {
   const { web, puts, kv } = fixture(t);
