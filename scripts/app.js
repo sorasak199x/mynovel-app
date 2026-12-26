@@ -5,7 +5,6 @@ import { initRouter } from "./app/router.js";
 import { setupProjectToolReordering } from "./app/tool-order.js";
 import { configureSaveFeedback, savePendingDraft } from "./data/save.js";
 import { openAdvisorPage, syncAdvisorNavigation } from "./features/advisor/index.js";
-import "./features/backup.js";
 import { chapterView } from "./features/chapters.js";
 import { renderLibrary } from "./features/library.js";
 import { openCartographer, syncMapSession } from "./features/maps.js";

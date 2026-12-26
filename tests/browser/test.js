@@ -345,6 +345,23 @@ async function run() {
   check(count(".calendar-day") === 42, "calendar size");
   check($("#resume-novel").hidden && $("#shelf-search").disabled, "empty bookshelf");
   check(!$("#library .desk-hero").inert && !$("#library .shelf-tools").inert, "library ready");
+  check(count(".backup-tools button") === 1, "one transfer button on the shelf");
+  click("#ai-open");
+  check($("#ai-dialog").open && !$("#ai-menu").hidden, "choose scope before picking a book");
+  check(count("#ai-menu button") === 3 && $("#ai-menu #import-workspace") && $("#ai-menu #export-workspace"),
+    "backup and restore available on an empty shelf");
+  click("#ai-single");
+  check($("#ai-menu").hidden && !$("#ai-body").hidden && $("#ai-export").hidden, "empty individual view");
+  click("#ai-back");
+  check(!$("#ai-menu").hidden && $("#ai-body").hidden && !$("#ai-status").textContent, "return to transfer menu");
+  const wrongFile = new w.DataTransfer();
+  wrongFile.items.add(new w.File([JSON.stringify({ format: "fable-novel-exchange", version: 1 })], "novel.json"));
+  $("#import-workspace-file").files = wrongFile.files;
+  $("#import-workspace-file").dispatchEvent(new w.Event("change"));
+  await until("wrong backup type", () => $("#ai-status.is-error")?.textContent.includes("เฉพาะเรื่อง"));
+  check(count(".novel-card") === 0, "wrong file cannot change shelf");
+  click("#ai-close");
+  log("OK single transfer menu and file type guard");
   const month = $("#calendar-month-label").textContent;
   click("#calendar-next");
   check($("#calendar-month-label").textContent !== month, "calendar next");

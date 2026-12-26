@@ -156,7 +156,7 @@ test("unknown fields, tampered baseline, wrong book, huge files, invalid parent 
   }
   await assert.rejects(previewFile(id, { size: 33 * 1024 ** 2 }), /32 MB/);
   await assert.rejects(previewFile(id, new Blob(["{"])), /JSON/);
-  await assert.rejects(preview({ format: "fable-workspace-backup", version: 1 }), /รูปแบบไฟล์/);
+  await assert.rejects(preview({ format: "fable-workspace-backup", version: 1 }), /คืนข้อมูลสำรอง/);
   assert.deepEqual(catalog(), before);
 });
 

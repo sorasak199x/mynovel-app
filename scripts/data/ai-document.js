@@ -90,6 +90,7 @@ export async function createDocument(project, selected) {
 }
 
 export async function validateDocument(doc, projectId) {
+  check(doc?.format !== "fable-workspace-backup", "รูปแบบไฟล์นี้เป็นข้อมูลสำรองทั้งคลัง กรุณากดลูกศรกลับแล้วเลือก “คืนข้อมูลสำรอง”");
   check(doc?.format === format && doc.version === 1 && typeof doc.exportId === "string" && /^[a-f0-9-]{36}$/.test(doc.exportId));
   check(doc.projectId === projectId, "ไฟล์นี้มาจากนิยายคนละเรื่อง กรุณาเลือกเรื่องที่ส่งออก");
   const selected = selection(doc.sections);

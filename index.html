@@ -125,10 +125,7 @@
               <h2 id="shelf-title"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-shelf"></use></svg>ชั้นหนังสือ <span id="shelf-count" role="status"></span></h2>
               <label class="shelf-search"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-search"></use></svg><input id="shelf-search" type="search" placeholder="ค้นหาชื่อหรือแนวเรื่อง" aria-label="ค้นหาชื่อหรือแนวเรื่อง" autocomplete="off" aria-controls="novel-grid"></label>
               <div class="backup-tools">
-                <button class="button" type="button" id="ai-open" aria-haspopup="dialog" title="ส่งออกและนำเข้าข้อมูลรายเรื่อง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-transfer"></use></svg><span>ส่งออก / นำเข้า</span></button>
-                <button class="button" type="button" id="export-workspace" aria-label="ส่งออกข้อมูลสำรอง" title="สำรองทั้งคลัง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"></use></svg><span>สำรองทั้งคลัง</span></button>
-                <button class="button" type="button" id="import-workspace" aria-label="นำเข้าข้อมูลสำรอง" title="คืนข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"></use></svg><span>คืนข้อมูลสำรอง</span></button>
-                <input type="file" id="import-workspace-file" accept="application/json,.json" hidden>
+                <button class="button" type="button" id="ai-open" aria-haspopup="dialog" aria-controls="ai-dialog" title="ส่งออก นำเข้า และสำรองข้อมูล"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-transfer"></use></svg><span>ส่งออก / นำเข้า</span></button>
               </div>
             </div>
             <div class="novel-grid" id="novel-grid"></div>
@@ -798,10 +795,27 @@
   </div>
   <dialog id="ai-dialog" aria-labelledby="ai-title">
     <header>
-      <h2 id="ai-title"><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true"><use href="#theme-face"/></svg>ส่งออก / นำเข้า</h2>
+      <button type="button" class="button" id="ai-back" aria-label="กลับไปเลือกวิธีจัดการข้อมูล" hidden><svg class="ui-arrow-icon ui-arrow-icon--left" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg></button>
+      <h2 id="ai-title"><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true"><use href="#theme-face"/></svg><span id="ai-heading">ส่งออก / นำเข้า</span></h2>
       <button type="button" class="button" id="ai-close" aria-label="ปิดหน้าต่าง">×</button>
     </header>
-    <div class="ai-modes" role="group" aria-label="จัดการข้อมูลรายเรื่อง">
+    <div id="ai-menu">
+      <button type="button" id="ai-single" aria-labelledby="ai-single-label" aria-describedby="ai-single-hint" autofocus>
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-book"/></svg>
+        <span><strong id="ai-single-label">เฉพาะเรื่อง</strong><small id="ai-single-hint">เลือกนิยายและหมวดเพื่อส่งออก นำเข้า หรือย้อนกลับ</small></span>
+        <svg class="ui-arrow-icon ui-arrow-icon--right" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"></path></svg>
+      </button>
+      <button type="button" id="export-workspace" aria-labelledby="backup-label" aria-describedby="backup-hint">
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"/></svg>
+        <span><strong id="backup-label">สำรองทั้งคลัง</strong><small id="backup-hint">ดาวน์โหลดนิยายทุกเรื่องในไฟล์เดียว</small></span>
+      </button>
+      <button type="button" id="import-workspace" aria-labelledby="restore-label" aria-describedby="restore-hint">
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"/></svg>
+        <span><strong id="restore-label">คืนข้อมูลสำรอง</strong><small id="restore-hint">ข้อมูลจากไฟล์จะแทนที่นิยายทั้งเรื่องเมื่อรหัสตรงกัน</small></span>
+      </button>
+      <input type="file" id="import-workspace-file" accept="application/json,.json" hidden>
+    </div>
+    <div class="ai-modes" role="group" aria-label="จัดการข้อมูลรายเรื่อง" hidden>
       <button type="button" id="ai-export-tab" aria-pressed="true">
         <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"/></svg>ส่งออก
       </button>
@@ -812,7 +826,7 @@
         <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6M12 8v5l3 2"/></svg>ย้อนกลับ
       </button>
     </div>
-    <div id="ai-body">
+    <div id="ai-body" hidden>
       <label for="ai-project">นิยาย</label>
       <select id="ai-project" aria-label="เลือกนิยาย"></select>
       <div id="ai-export-panel">
@@ -855,7 +869,7 @@
     </div>
     <footer>
       <div id="ai-status" role="status" aria-live="polite"></div>
-      <button type="button" class="button primary" id="ai-export">ดาวน์โหลดไฟล์</button>
+      <button type="button" class="button primary" id="ai-export" hidden>ดาวน์โหลดไฟล์</button>
       <button type="button" class="button primary" id="ai-apply" hidden></button>
     </footer>
   </dialog>

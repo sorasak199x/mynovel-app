@@ -1,9 +1,13 @@
 import { authenticatedUser, authGeneration } from "../app/session.js";
 import { refreshCustomSelect } from "../ui/selects.js";
 import { sections, books, activeBookId, exportFile, previewFile, previewUndo, applyPreview } from "../data/ai-exchange.js";
+import { exportWorkspace, restoreWorkspace } from "./backup.js";
 
 const el = id => document.getElementById("ai-" + id);
 const dialog = el("dialog");
+const menu = el("menu");
+const tabs = dialog.querySelector(".ai-modes");
+const backupFile = document.getElementById("import-workspace-file");
 const project = el("project");
 const status = el("status");
 const modes = ["export", "import", "undo"];
@@ -63,6 +67,16 @@ function switchMode(next) {
   showSelection();
 }
 
+function showMenu() {
+  clearPreview();
+  mode = null;
+  el("heading").textContent = "ส่งออก / นำเข้า";
+  el("back").hidden = tabs.hidden = el("body").hidden = el("export").hidden = true;
+  menu.hidden = false;
+  menu.scrollTop = 0;
+  if (dialog.open) el("single").focus();
+}
+
 function loadBooks(id) {
   const entries = books();
   project.replaceChildren(...entries.map(book => new Option(book.title || "ยังไม่มีชื่อ", book.id)));
@@ -77,14 +91,14 @@ function current() {
 function setBusy(value) {
   busy = value;
   dialog.setAttribute("aria-busy", String(value));
-  el("body").inert = dialog.querySelector(".ai-modes").inert = value;
-  el("close").disabled = el("apply").disabled = value;
+  menu.inert = el("body").inert = tabs.inert = value;
+  el("close").disabled = el("back").disabled = el("apply").disabled = value;
   if (value) el("export").disabled = true;
   else showSelection();
 }
 
 async function run(note, work, done) {
-  if (!current() || busy || !project.value) return;
+  if (!current() || busy || (menu.hidden && !project.value)) return;
   setBusy(true);
   message(note);
   try {
@@ -151,11 +165,19 @@ function showPreview(result) {
 el("open").addEventListener("click", () => {
   if (busy || !authenticatedUser) return;
   generation = authGeneration;
+  showMenu();
+  dialog.showModal();
+});
+el("back").addEventListener("click", showMenu);
+el("single").addEventListener("click", () => {
+  menu.hidden = true;
+  el("heading").textContent = "เฉพาะเรื่อง";
+  el("back").hidden = tabs.hidden = el("body").hidden = false;
   loadBooks(activeBookId());
   for (const input of boxes) input.checked = input.defaultChecked;
   el("export-panel").querySelector("details").open = false;
   switchMode("export");
-  dialog.showModal();
+  el("export-tab").focus();
 });
 el("close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
@@ -187,16 +209,31 @@ el("copy").addEventListener("click", async () => {
   }
 });
 
+function download({ blob, filename }) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  message("เตรียมไฟล์เรียบร้อยแล้ว · " + filename);
+}
+
+document.getElementById("export-workspace").addEventListener("click", () => {
+  run("กำลังสำรองทั้งคลัง…", exportWorkspace, download);
+});
+document.getElementById("import-workspace").addEventListener("click", () => backupFile.click());
+backupFile.addEventListener("change", () => {
+  const file = backupFile.files[0];
+  backupFile.value = "";
+  if (!file || menu.hidden) return;
+  run("กำลังคืนข้อมูลสำรอง…", () => restoreWorkspace(file), count => {
+    message("คืนข้อมูลนิยาย " + count + " เรื่องแล้ว");
+  });
+});
+
 el("export").addEventListener("click", () => {
   const keys = boxes.filter(input => input.checked).map(input => input.value);
-  run("กำลังเตรียมไฟล์…", () => exportFile(project.value, keys), ({ blob, filename }) => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    message("เตรียมไฟล์เรียบร้อยแล้ว · " + filename);
-  });
+  run("กำลังเตรียมไฟล์…", () => exportFile(project.value, keys), download);
 });
 
 el("choose").addEventListener("click", () => el("file").click());
