@@ -39,10 +39,12 @@
   <link rel="stylesheet" href="styles/theme-details.css">
   <link rel="stylesheet" href="styles/music.css">
   <link rel="stylesheet" href="styles/codex.css">
+  <link rel="stylesheet" href="styles/ai-exchange.css">
   <script type="module" src="scripts/ui/theme-art.js"></script>
   <script type="module" src="scripts/ui/theme-motion.js"></script>
   <script type="module" src="scripts/ui/music.js"></script>
   <script type="module" src="scripts/ui/codex.js"></script>
+  <script type="module" src="scripts/features/ai-exchange.js"></script>
 </head>
 <body class="auth-required">
   <svg class="desk-symbols" width="0" height="0" aria-hidden="true" focusable="false">
@@ -53,6 +55,7 @@
       <path id="desk-search" d="M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0Zm-2 5.5 5 5"/>
       <path id="desk-download" d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
       <path id="desk-upload" d="M12 15V3M7 8l5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
+      <path id="desk-transfer" d="M7 20V4M2 9l5-5 5 5m5-5v16m-5-5 5 5 5-5"/>
       <path id="desk-pen" d="M14 6l4 4M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16zM13 21h8"/>
       <path id="desk-book" d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
       <path id="desk-list" d="M3 6l1.6 1.6L8 4m3 2h10M3 13l1.6 1.6L8 11m3 2h10M3 20l1.6 1.6L8 18m3 2h10"/>
@@ -122,8 +125,9 @@
               <h2 id="shelf-title"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-shelf"></use></svg>ชั้นหนังสือ <span id="shelf-count" role="status"></span></h2>
               <label class="shelf-search"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-search"></use></svg><input id="shelf-search" type="search" placeholder="ค้นหาชื่อหรือแนวเรื่อง" aria-label="ค้นหาชื่อหรือแนวเรื่อง" autocomplete="off" aria-controls="novel-grid"></label>
               <div class="backup-tools">
-                <button class="button" type="button" id="export-workspace" aria-label="ส่งออกข้อมูลสำรอง" title="ส่งออกข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"></use></svg><span>ส่งออกข้อมูล</span></button>
-                <button class="button" type="button" id="import-workspace" aria-label="นำเข้าข้อมูลสำรอง" title="นำเข้าข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"></use></svg><span>นำเข้าข้อมูล</span></button>
+                <button class="button" type="button" id="ai-open" aria-haspopup="dialog" title="ส่งออกและนำเข้าข้อมูลรายเรื่อง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-transfer"></use></svg><span>ส่งออก / นำเข้า</span></button>
+                <button class="button" type="button" id="export-workspace" aria-label="ส่งออกข้อมูลสำรอง" title="สำรองทั้งคลัง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"></use></svg><span>สำรองทั้งคลัง</span></button>
+                <button class="button" type="button" id="import-workspace" aria-label="นำเข้าข้อมูลสำรอง" title="คืนข้อมูลสำรอง"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"></use></svg><span>คืนข้อมูลสำรอง</span></button>
                 <input type="file" id="import-workspace-file" accept="application/json,.json" hidden>
               </div>
             </div>
@@ -792,6 +796,69 @@
       </div>
     </section>
   </div>
+  <dialog id="ai-dialog" aria-labelledby="ai-title">
+    <header>
+      <h2 id="ai-title"><svg class="tool-face" viewBox="0 0 98 54" aria-hidden="true"><use href="#theme-face"/></svg>ส่งออก / นำเข้า</h2>
+      <button type="button" class="button" id="ai-close" aria-label="ปิดหน้าต่าง">×</button>
+    </header>
+    <div class="ai-modes" role="group" aria-label="จัดการข้อมูลรายเรื่อง">
+      <button type="button" id="ai-export-tab" aria-pressed="true">
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-download"/></svg>ส่งออก
+      </button>
+      <button type="button" id="ai-import-tab" aria-pressed="false">
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"/></svg>นำเข้า
+      </button>
+      <button type="button" id="ai-undo-tab" aria-pressed="false">
+        <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6M12 8v5l3 2"/></svg>ย้อนกลับ
+      </button>
+    </div>
+    <div id="ai-body">
+      <label for="ai-project">นิยาย</label>
+      <select id="ai-project" aria-label="เลือกนิยาย"></select>
+      <div id="ai-export-panel">
+        <div class="ai-row">
+          <strong id="ai-count"></strong>
+          <button type="button" id="ai-toggle-all">เลือกทั้งหมด</button>
+        </div>
+        <div id="ai-sections" role="group" aria-label="หมวดที่จะส่งออก"></div>
+        <p>ดาวน์โหลดไฟล์ JSON พร้อมคำแนะนำการแก้ไข แนบในแชตเมื่อพร้อมแชร์เนื้อหาที่เลือก</p>
+        <details>
+          <summary>ตัวอย่างคำสั่งสำหรับแชต</summary>
+          <p id="ai-prompt">ช่วยนำข้อสรุปที่ตกลงกันมาแก้เฉพาะ data ในไฟล์ Fable ตามคำแนะนำใน guide คง baseline และรหัสเดิมทั้งหมดไว้ รายการใหม่ใช้รหัส new-1, new-2 ตามลำดับ ส่งไฟล์ JSON ที่แก้แล้วกลับมาให้ดาวน์โหลด พร้อมสรุปสิ่งที่เปลี่ยนแยกไว้ในแชต</p>
+          <button type="button" class="button" id="ai-copy">คัดลอกคำสั่ง</button>
+        </details>
+      </div>
+      <div id="ai-import-panel" hidden>
+        <input type="file" id="ai-file" accept=".json,application/json" hidden>
+        <button type="button" id="ai-choose">
+          <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#desk-upload"/></svg>
+          <strong>เลือกไฟล์ที่แก้ไขแล้ว</strong>
+          <span id="ai-filename">ใช้ไฟล์ JSON ที่ส่งออกเฉพาะเรื่องนี้</span>
+        </button>
+        <p>ตรวจความเปลี่ยนแปลงก่อนยืนยัน ระบบจะเก็บรายการเดิมที่ขาดไปจากไฟล์ และสำรองข้อมูลก่อนนำเข้าครั้งล่าสุดไว้ในเบราว์เซอร์นี้</p>
+      </div>
+      <div id="ai-undo-panel" hidden>
+        <h3>คืนข้อมูลก่อนนำเข้าครั้งล่าสุด</h3>
+        <p>ใช้สำเนาของเรื่องนี้จากเบราว์เซอร์นี้ หากแก้ไขหมวดที่นำเข้าไปแล้ว จะย้อนกลับไม่ได้เพื่อป้องกันงานใหม่สูญหาย โดยนับทรีตเมนต์กับไทม์ไลน์เป็นหมวดเดียวกัน เช่นเดียวกับข้อมูลและแผนผังตัวละคร</p>
+        <button class="button" type="button" id="ai-undo">ตรวจดูสำเนา</button>
+      </div>
+      <div id="ai-preview" hidden>
+        <h3 id="ai-summary" tabindex="-1"></h3>
+        <p id="ai-conflicts" hidden></p>
+        <div id="ai-changes"></div>
+        <div id="ai-pager" hidden>
+          <button type="button" class="button" id="ai-prev">ก่อนหน้า</button>
+          <span id="ai-page"></span>
+          <button type="button" class="button" id="ai-next">ถัดไป</button>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <div id="ai-status" role="status" aria-live="polite"></div>
+      <button type="button" class="button primary" id="ai-export">ดาวน์โหลดไฟล์</button>
+      <button type="button" class="button primary" id="ai-apply" hidden></button>
+    </footer>
+  </dialog>
   <dialog id="codex-dialog" aria-labelledby="codex-title">
     <header>
       <h2 id="codex-title">เชื่อมต่อ Codex</h2>

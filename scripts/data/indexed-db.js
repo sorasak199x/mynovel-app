@@ -4,6 +4,12 @@ import { PROJECT_DATA_DB_NAME, PROJECT_DATA_DB_VERSION, PROJECT_DATA_STORE } fro
 let projectDataDatabasePromise = null;
 let projectSectionCache = new Map();
 
+// Restore points can include entire native maps. Keep them on disk, not
+// permanently in the session cache, and read the latest copy across tabs.
+function cacheSection(projectId, section) {
+  return projectId !== "v3-record" && projectId !== "v3-draft" && !String(section).startsWith("ai-undo-");
+}
+
 export function openProjectDataDatabase() {
   if (projectDataDatabasePromise) return projectDataDatabasePromise;
   if (!window.indexedDB) return Promise.reject(new Error("เบราว์เซอร์นี้ไม่รองรับ IndexedDB สำหรับเก็บข้อมูลนิยายขนาดใหญ่"));
@@ -36,7 +42,7 @@ export async function readLocalProjectSection(projectId, section, uid = authenti
     request.onsuccess = () => resolve(request.result || null);
     request.onerror = () => reject(request.error || new Error("อ่านข้อมูลนิยายจากเครื่องไม่สำเร็จ"));
   });
-  if (record && projectId !== "v3-record" && projectId !== "v3-draft") projectSectionCache.set(key, record);
+  if (record && cacheSection(projectId, section)) projectSectionCache.set(key, record);
   return record;
 }
 
@@ -57,7 +63,7 @@ export async function writeLocalProjectSection(
     transaction.onerror = () => reject(transaction.error || new Error("บันทึกข้อมูลนิยายลงเครื่องไม่สำเร็จ"));
     transaction.onabort = () => reject(transaction.error || new Error("บันทึกข้อมูลนิยายลงเครื่องถูกยกเลิก"));
   });
-  if (projectId !== "v3-record" && projectId !== "v3-draft") projectSectionCache.set(key, record);
+  if (cacheSection(projectId, section)) projectSectionCache.set(key, record);
 }
 
 export async function deleteLocalProjectSections(projectId, uid = authenticatedUser?.uid || "local") {
