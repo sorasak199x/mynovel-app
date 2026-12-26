@@ -1,6 +1,7 @@
 import { startLeaves, stopLeaves, setLeafSpeed, mirrorLeaves } from "./leaf-layer.js";
 import { startSnow } from "./snowfall.js";
 import { startNightSky } from "./night-sky.js";
+import { startRain } from "./pine-rain.js";
 import { createMotionSettings } from "./theme-settings.js";
 
 // Animate a bounded set of small elements, independently of editor input and map rendering.
@@ -11,7 +12,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const key = "fable.appearance.motion";
 const bounds = new WeakMap();
 const sparks = new Set();
-let snow, night;
+let snow, canvasEffect;
 let enabled = true;
 try { enabled = localStorage.getItem(key) !== "off"; } catch {}
 
@@ -72,9 +73,7 @@ if (sky) sizes.observe(sky);
 if (sample) sizes.observe(sample);
 
 const profiles = {
-  original: [
-    { kind: "rain", count: 34, duration: .62, spread: .72, falling: true },
-  ],
+  original: [],
   midnight: [], // Canvas density follows the workspace area.
   amber: [
     { kind: "gull", count: 4, duration: 10, spread: 5.2 },
@@ -90,7 +89,7 @@ const profiles = {
 };
 
 const labels = {
-  rain: "เม็ดฝน", gull: "นก", wave: "ประกายคลื่น",
+  gull: "นก", wave: "ประกายคลื่น",
   snow: "เกล็ดหิมะ", firefly: "หิ่งห้อย", petal: "ซากุระ", leaf: "ใบไผ่", dust: "ละอองแสง",
 };
 
@@ -125,17 +124,14 @@ function styleParticle(particle, profile, i, phase) {
   const { kind, duration, spread } = profile;
   const depth = (i * 13 % 7) / 6;
   const offset = (i * .418) % 1;
-  const distance = profile.falling ? .76 * (1 - depth) + .24 * offset : offset;
-  const seconds = (duration + distance * spread) * 1.35;
+  const seconds = (duration + offset * spread) * 1.35;
   const style = particle.style;
   style.setProperty("--base-size", (4 + depth * 6) + "px");
   style.setProperty("--light", (.39 + depth * .59).toFixed(2));
   style.animationDuration = seconds + "s";
   style.animationDelay = -seconds * phase + "s";
 
-  if (kind === "rain") {
-    style.setProperty("--slant", (7 + offset * 5) + "deg");
-  } else if (kind === "gull") {
+  if (kind === "gull") {
     style.setProperty("--wing-cycle", (3.3 + offset * 2.8) + "s");
     style.setProperty("--wing-delay", -(2.1 + phase * 3.5) + "s");
     style.setProperty("--lift", (i % 2 ? 1 : -1) * (2 + depth * 4) + "cqh");
@@ -146,14 +142,14 @@ function styleParticle(particle, profile, i, phase) {
 }
 
 function setSize(size) {
-  night?.setSize(size);
+  canvasEffect?.setSize(size);
   sky.style.setProperty("--motion-size", size / 100);
   // Scale the artwork, never the count. Keep fine snow and leaf detail legible.
   sample?.style.setProperty("--motion-size", size / 100 * .46);
 }
 
 function setSpeed(speed) {
-  night?.setSpeed(speed);
+  canvasEffect?.setSpeed(speed);
   snow?.setSpeed(speed);
   setLeafSpeed(sky, speed);
   for (const layer of [sky, sample]) {
@@ -176,8 +172,8 @@ function populate(rebuild = false) {
   if (!rebuild && sky.dataset.effect === theme) return;
   snow?.stop();
   snow = null;
-  night?.stop();
-  night = null;
+  canvasEffect?.stop();
+  canvasEffect = null;
   stopLeaves(sky);
   sky.replaceChildren();
   sky.dataset.effect = theme;
@@ -189,10 +185,11 @@ function populate(rebuild = false) {
   const prefs = settings.get(theme);
   const { size, speed, frequency, randomness } = prefs;
   setSize(size);
-  if (theme === "midnight") {
+  if (theme === "midnight" || theme === "original") {
+    const start = theme === "original" ? startRain : startNightSky;
     if (countLabel) countLabel.value = "";
-    night = startNightSky(sky, copies, bounds.get(sky), bounds.get(sample), prefs, count => {
-      if (countLabel) countLabel.value = "ดาว " + count + " ดวง";
+    canvasEffect = start(sky, copies, bounds.get(sky), bounds.get(sample), prefs, count => {
+      if (countLabel) countLabel.value = theme === "original" ? "ฝน " + count + " เม็ด" : "ดาว " + count + " ดวง";
     });
     showSample();
     return;

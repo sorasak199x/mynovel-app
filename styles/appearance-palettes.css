@@ -6,7 +6,7 @@
   --radius:18px 5px 18px 5px; --control:10px 4px; --seal:50% 18% 50% 18%;
   --display:"Fable Noto Thai","Leelawadee UI",system-ui,sans-serif;
   --surface:radial-gradient(ellipse at 95% 0%,#98c47d0c,transparent 56%);
-  --backdrop:radial-gradient(ellipse at 82% 5%,#465e3e42,transparent 62%);
+  --backdrop:none;
   --rule:solid; --book-shadow:0 5px 13px #10171020;
 }
 :root[data-theme="midnight"], [data-skin="midnight"] {
@@ -112,7 +112,7 @@
 /* Dark mode deepens the three naturally dark palettes without losing their hues. */
 :root:not([data-theme])[data-alternate], [data-skin="original"][data-alternate] {
   --base-bg:#121915; --base-sidebar:#0f1512; --base-panel:#1a231e; --base-panel-soft:#243129;
-  --base-line:#37483d;
+  --base-line:#37483d; --backdrop:none;
 }
 :root[data-theme="midnight"][data-alternate], [data-skin="midnight"][data-alternate] {
   --base-bg:#090f21; --base-sidebar:#0f1626; --base-panel:#1a2438; --base-panel-soft:#25324b;

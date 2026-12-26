@@ -51,43 +51,64 @@ async function until(name, fn, timeout = 8000) {
     await delay(40);
   }
 }
-async function checkMidnight() {
-  const field = ".theme-sky canvas.star-field";
-  const preview = ".theme-sample canvas.star-field";
-  const stars = selector => Number($(selector)?.dataset.count);
-  const matched = total => total > 0 && stars(field) === total && stars(preview) === total &&
-    $("#motion-count").value === "ดาว " + total + " ดวง";
+const rainMode = mode => `#rain-modes button[data-rain-mode="${mode}"]`;
+const selectedRain = mode => count('#rain-modes [aria-pressed="true"]') === 1 &&
+  $(rainMode(mode))?.getAttribute("aria-pressed") === "true";
+async function checkCanvasEffect(name) {
+  const rain = name === "original";
+  const canvas = rain ? "canvas.rain-field" : "canvas.star-field";
+  const animated = rain ? canvas : "canvas.star-light";
+  const field = ".theme-sky > " + canvas;
+  const preview = ".theme-sample > " + canvas;
+  const particles = selector => Number($(selector)?.dataset.count);
+  const matched = total => total > 0 && particles(field) === total && particles(preview) === total &&
+    $("#motion-count").value === (rain ? "ฝน " + total + " เม็ด" : "ดาว " + total + " ดวง");
   const painted = canvas => {
     const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true;
     return false;
   };
-  await until("star count in both views", () => matched(stars(field)));
-  const total = stars(field);
-  check(painted($(field)) && painted($(preview)), "paint both star fields");
-  const light = $(".theme-sky canvas.star-light");
-  const snapshot = () => $(".theme-sample canvas.star-light")?.toDataURL();
+  await until(name + " count and preview", () => matched(particles(field)) && painted($(preview)));
+  const total = particles(field);
+  check(painted($(field)), name + " paints workspace");
+  const moving = $(".theme-sky > " + animated);
+  const snapshot = () => $(".theme-sample > " + animated)?.toDataURL();
   const initial = snapshot();
-  await until("twinkling preview", () => {
+  await until(name + " moving preview", () => {
     const current = snapshot();
     return initial && current && current !== initial;
   });
   const original = $(field);
   input("#motion-speed", 75);
   input("#motion-size", 125);
-  check($(field) === original && light?.isConnected, "live adjustments preserve the sky");
+  check($(field) === original && moving?.isConnected, name + " live adjustments preserve the sky");
   click("#motion-preview");
-  await until("release hidden star preview", () => !count(".theme-sample canvas"));
+  await until(name + " release hidden preview", () => !count(".theme-sample canvas"));
+  if (rain) check($("#rain-modes").clientWidth > 0, "rain controls in workspace view");
   input("#motion-frequency", 200);
-  await until("double star count", () => stars(field) === total * 2);
+  await until(name + " double particle count", () => particles(field) === total * 2);
   click("#motion-preview");
-  await until("restore star preview", () => matched(total * 2) && painted($(preview)));
+  await until(name + " restore preview", () => matched(total * 2) && painted($(preview)));
   click("#motion-reset");
-  await until("reset stars", () => matched(total));
+  await until(name + " reset", () => matched(total));
+  if (rain) {
+    check(selectedRain("steady"), "steady rain by default");
+    for (const mode of ["drizzle", "heavy"]) {
+      click(rainMode(mode));
+      await until(mode + " density in both views", () => {
+        const n = particles(field);
+        return selectedRain(mode) && matched(n) && (mode === "drizzle" ? n < total : n > total);
+      });
+      check($("#motion-frequency").value === "100", "rain mode preserves the amount slider");
+    }
+    click("#motion-reset");
+    await until("restore steady rain and density", () => selectedRain("steady") && matched(total));
+  }
   click("#appearance-motion");
-  check(!count(".theme-fx canvas"), "release star canvases when motion stops");
+  check(!count(".theme-fx canvas"), name + " release canvases when motion stops");
+  if (rain) check(count("#rain-modes button:disabled") === 4, "disable all rain modes with motion off");
   click("#appearance-motion");
-  await until("restart stars", () => matched(total));
+  await until(name + " restart", () => matched(total));
 }
 function once(button, items) {
   const before = count(items);
@@ -426,7 +447,7 @@ async function run() {
   click("#theme-section");
   check($("#music-settings").hidden && !$("#theme-settings").hidden, "return to themes");
   const themeEffects = {
-    original: ["pine-rain"], midnight: [], amber: ["sea-breeze", "sea-glint"],
+    original: [], midnight: [], amber: ["sea-breeze", "sea-glint"],
     paper: [], ink: ["firefly"], sakura: [],
     bamboo: ["sun-dust"],
   };
@@ -468,6 +489,7 @@ async function run() {
       await until(name + " native effect before toggling dark mode", () =>
         $(".theme-sky")?.dataset.effect === name && $(".theme-sample")?.dataset.effect === name &&
         $(".theme-sky > :is(i,canvas)"));
+      check(($("#rain-modes").clientWidth > 0) === (name === "original"), name + " scopes rain controls");
     }
     for (const dark of [false, true]) {
       if ($("#appearance-dark").checked !== dark) click("#appearance-dark");
@@ -489,7 +511,7 @@ async function run() {
         check(sky.opacity === sample.opacity && Number(sky.opacity) > 0,
           name + " preview and workspace use the same opacity");
         const stage = w.getComputedStyle($("#motion-sample"));
-        if (name === "paper" || name === "midnight") {
+        if (name === "paper" || name === "midnight" || name === "original") {
           const main = w.getComputedStyle($(".app > .main"));
           const plain = style => style.backgroundImage.split(",").every(layer => layer.trim() === "none");
           check(stage.backgroundColor === main.backgroundColor && plain(stage) && plain(main),
@@ -520,8 +542,8 @@ async function run() {
     click("#appearance-dark");
     check(matchesScheme(root, nativeTone(name)), "switch off restores native " + name);
     if (motion) {
-      if (name === "midnight") {
-        await checkMidnight();
+      if (name === "midnight" || name === "original") {
+        await checkCanvasEffect(name);
         continue;
       }
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
@@ -545,7 +567,7 @@ async function run() {
   check(themedPens.size === rows.length, "distinct shortcut icons for each theme");
   click('.theme-option input[value="original"]');
   if (motion) {
-    await until("theme preview animations", () => count("#motion-sample .theme-fx i") > 0);
+    await until("rain preview", () => $("#motion-sample .rain-field"));
     click('.theme-option input[value="bamboo"]');
     await until("workspace bamboo", () => $(".theme-sky .fx-leaf"));
     const leaf = $(".theme-sky .fx-leaf");
@@ -610,7 +632,10 @@ async function run() {
     check(parseFloat(w.getComputedStyle($(sample)).width) < width(), "scale preview without shrinking the workspace");
     click('.theme-option input[value="original"]');
     await until("independent rain size", () => $("#motion-size").value === "100");
+    click(rainMode("auto"));
     input("#motion-size", 120);
+    const savedRain = JSON.parse(w.localStorage.getItem("fable.appearance.motion.original"));
+    check(savedRain.rainMode === "auto" && savedRain.size === 120, "persist auto rain alongside sliders");
     click('.theme-option input[value="paper"]');
     await until("restore snow settings", () => $("#motion-size").value === "150");
     check($("#motion-randomness").value === "60", "restore randomness");
@@ -618,15 +643,17 @@ async function run() {
     await until("reset snow", () => count(snow) === flakes && $("#motion-speed").value === "100");
     click('.theme-option input[value="original"]');
     await until("preserve other settings", () => $("#motion-size").value === "120");
+    check(selectedRain("auto"), "keep auto rain after resetting snow");
     click("#motion-reset");
+    check(selectedRain("steady"), "reset auto rain to steady");
     click("#appearance-motion");
-    check(!count(".theme-fx i") && !count(".theme-burst"), "stop theme effects");
+    check(!count(".theme-fx > *") && !count(".theme-burst"), "stop theme effects");
     check($("#motion-size").disabled, "disable background controls when motion is off");
     click("#appearance-motion");
-    await until("resume theme effects", () => count("#motion-sample .theme-fx i") > 0);
+    await until("resume theme effects", () => $("#motion-sample .rain-field"));
   }
   $("#appearance-dialog").close();
-  await until("release hidden preview", () => !count("#motion-sample i"));
+  await until("release hidden preview", () => !count("#motion-sample .theme-fx > *"));
   log("OK login, library, calendar, appearance");
   click("#create-novel");
   input("#new-novel-title", "นิยายจำลอง");
