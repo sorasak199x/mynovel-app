@@ -6,24 +6,21 @@
 :root[data-theme="bamboo"] { --mote:#729553; }
 :root[data-theme="ink"] { --mote:#edff97; }
 :root[data-theme="sakura"] { --mote:#eb7fa1; }
-.theme-scenery { position:relative; overflow:hidden; }
 .theme-fx,.theme-burst {
   pointer-events:none; user-select:none; display:block; overflow:hidden;
   contain:strict; container-type:size; position:absolute; inset:0;
 }
 .app > .main { isolation:isolate; }
 .theme-fx.theme-sky { position:fixed; z-index:-1; opacity:.38; }
-.theme-fx.theme-weather { z-index:0; }
+.theme-fx.theme-sample { opacity:.8; }
 .theme-sky[data-effect=original], .theme-sky[data-effect=ink] { opacity:.29; }
 .theme-fx i,.theme-burst i {
   display:block; position:absolute; width:var(--size); height:var(--size); background:var(--mote);
   animation-iteration-count:infinite; animation-timing-function:linear;
 }
 .theme-fx i { --size:calc(var(--base-size) * var(--motion-size)); opacity:0; }
-/* Rain falls along the same vector as the streak. A trailing front crosses the
-   pond after impact, with two rings fading into the surface. */
 .theme-fx .fx-rain {
-  width:calc(1.2px * var(--motion-size) + var(--size) * .13); height:calc(var(--size) * 3.4);
+  width:calc(1.2px * var(--motion-size) + var(--size) * .13); height:calc(var(--size) * 4.5);
   border-radius:100% 100% 3px 3px; transform-origin:50% 100%;
   background:linear-gradient(transparent,#f2ffe7c4 85%,#f4fff9); animation-name:pine-rain;
 }
@@ -31,31 +28,6 @@
   0% { opacity:0; transform:translate(4cqw,-102%) rotate(var(--slant)); }
   9%,77% { opacity:calc(var(--light) * .71); }
   100% { opacity:0; transform:translate(calc(4cqw - 100cqh * tan(var(--slant))),100cqh) rotate(var(--slant)); }
-}
-.theme-sky .fx-rain { height:calc(var(--size) * 4.5); }
-.theme-fx .fx-ripple {
-  width:calc(var(--size) * 4.6); height:calc(var(--size) * .87);
-  background:none; border:1px solid #dfffe1; border-radius:50%;
-  animation-name:rain-rings; animation-timing-function:cubic-bezier(.17,.58,.45,.94);
-}
-.fx-ripple::after {
-  content:""; position:absolute; inset:15% 16%; border:1px solid #efffd095; border-radius:50%;
-}
-@keyframes rain-rings {
-  0% { transform:translate(-50%,-50%) scale(.06); opacity:0; }
-  4% { opacity:.92; }
-  30% { opacity:.29; }
-  60%,100% { transform:translate(-50%,-50%) scale(1.15); opacity:0; }
-}
-.theme-weather[data-effect=original]::after {
-  content:""; position:absolute; inset:0;
-  background:radial-gradient(ellipse 51% 11% at 38% 56%,#f6ffe26b,transparent),
-    radial-gradient(ellipse 32% 8% at 21% 41%,#e4efda62,transparent);
-  animation:drifting-mist 16s ease-in-out alternate infinite;
-}
-@keyframes drifting-mist {
-  from { transform:translateX(-12%); opacity:.42; }
-  to { transform:translateX(16%); opacity:.88; }
 }
 
 /* The meteor head travels in a straight line. The wake contracts separately. */
@@ -132,9 +104,9 @@
 }
 .theme-fx .fx-wave {
   width:calc(var(--size) * 3); height:calc(2px * var(--motion-size)); border-radius:50%;
-  background:#fffde5; animation-name:sea-glint;
+  background:#80b9b3; animation-name:sea-glint;
 }
-.theme-sky .fx-wave { background:#80b9b3; }
+:root[data-scheme=dark] .fx-gull::before, :root[data-scheme=dark] .fx-gull::after { background:linear-gradient(15deg,#a6d5da,#75aca8); }
 @keyframes sea-glint {
   0% { opacity:0; transform:scaleX(.05); }
   24% { opacity:var(--light); }
@@ -157,9 +129,9 @@
 }
 .theme-fx .fx-snow {
   width:calc(6px * var(--motion-size) + var(--size) * 2); height:auto; aspect-ratio:1;
-  background:#fff; animation-name:soft-snow,wind-sway;
+  background:#6591bb; animation-name:soft-snow,wind-sway;
 }
-.theme-sky .fx-snow { background:#6591bb; }
+:root[data-scheme=dark] .fx-snow { background:#c3e4ff; }
 @keyframes soft-snow {
   0% { transform:translateY(-115%) rotate(var(--tilt)); opacity:0; }
   14%,82% { opacity:var(--light); }
@@ -198,9 +170,9 @@
 .theme-fx canvas { display:block; width:100%; height:100%; }
 .theme-fx .fx-dust {
   width:calc(var(--size) * .33); height:calc(var(--size) * .33); border-radius:50%;
-  background:#fffbcc; box-shadow:0 0 5px 1px #ffe983a1; animation-name:sun-dust;
+  background:#9f9d55; animation-name:sun-dust;
 }
-.theme-sky .fx-dust { background:#9f9d55; box-shadow:none; }
+:root[data-scheme=dark] .fx-dust { background:#fffbcc; box-shadow:0 0 5px 1px #ffe983a1; }
 @keyframes sun-dust {
   0% { transform:translate(-4cqmin,5cqmin); opacity:0; }
   37% { opacity:var(--light); }
@@ -208,29 +180,6 @@
   78% { opacity:.7; }
   100% { transform:translate(11cqmin,-16cqmin); opacity:0; }
 }
-.theme-weather[data-effect=bamboo]::before {
-  content:""; position:absolute; inset:0;
-  background:linear-gradient(124deg,transparent 37%,#fff6ae36 42%,transparent 43% 45%,#fffec35c 46%,transparent 48% 51%,#ffee9138 56%,transparent 58%);
-  transform-origin:59% 0; animation:filtered-sun 7.5s ease-in-out infinite alternate;
-}
-.theme-weather[data-effect=bamboo]::after {
-  content:""; position:absolute; right:-1%; top:-2%; width:24%; aspect-ratio:144/84;
-  background:url("../assets/themes/canopy.svg") center / contain no-repeat;
-  transform-origin:top right; animation:bamboo-canopy 9.7s ease-in-out infinite;
-}
-@keyframes bamboo-canopy {
-  0%,100% { transform:rotate(0); }
-  26% { transform:rotate(4deg); }
-  43% { transform:rotate(2deg); }
-  67% { transform:rotate(6deg); }
-}
-@keyframes filtered-sun {
-  from { transform:skewX(-4deg); opacity:.42; }
-  34% { opacity:.85; }
-  59% { opacity:.54; }
-  to { transform:skewX(6deg); opacity:.99; }
-}
-
 /* One short burst per activation. It never changes the button's measured size. */
 span.theme-burst {
   --size:8px; display:block; position:fixed; z-index:1200; inset:auto;

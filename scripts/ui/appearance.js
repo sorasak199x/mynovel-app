@@ -1,7 +1,8 @@
 // Set colors before first paint. The map also runs this when opened independently.
 (() => {
   const themeKey = "fable.appearance.theme";
-  const modeKey = "fable.appearance.mode";
+  // The former mode was also auto-saved on first paint, so it cannot signal opt-in.
+  const darkKey = "fable.appearance.dark";
   const brightnessKey = "fable.appearance.brightness.";
   const themes = {
     original: "dark", midnight: "dark", amber: "light", paper: "light",
@@ -10,7 +11,8 @@
   const root = document.documentElement;
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   const toolbar = document.querySelector('meta[name="theme-color"]');
-  let selected, mode, syncControls;
+  const levels = { light: 50, dark: 50 };
+  let selected, dark, syncControls;
 
   function read(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -22,8 +24,8 @@
   }
 
   function setPalette(node, theme) {
-    node.dataset.scheme = mode;
-    node.toggleAttribute("data-alternate", mode !== themes[theme]);
+    node.dataset.scheme = dark ? "dark" : themes[theme];
+    node.toggleAttribute("data-alternate", dark);
   }
 
   function syncToolbar() {
@@ -34,7 +36,7 @@
 
   function setBrightness(value) {
     // Keep room for text contrast at both ends of the slider.
-    const light = mode === "light";
+    const light = root.dataset.scheme === "light";
     const delta = (value - 50) / 50;
     const lift = light ? 55 : 10;
     const dim = light ? 11 : 48;
@@ -45,14 +47,16 @@
     if (document.readyState !== "loading") syncToolbar();
   }
 
-  function apply(theme, scheme, brightness) {
+  function apply(theme, forceDark) {
     selected = Object.hasOwn(themes, theme) ? theme : "original";
-    mode = scheme;
-    if (selected === "original") delete root.dataset.theme;
-    else if (root.dataset.theme !== selected) root.dataset.theme = selected;
+    dark = forceDark;
+    if (selected === "original") {
+      if (root.hasAttribute("data-theme")) delete root.dataset.theme;
+    } else if (root.dataset.theme !== selected) root.dataset.theme = selected;
     setPalette(root, selected);
-    schemeMeta.content = mode === "light" ? "only light" : "dark";
-    setBrightness(brightness);
+    const scheme = root.dataset.scheme;
+    schemeMeta.content = scheme === "light" ? "only light" : "dark";
+    setBrightness(levels[scheme]);
     syncControls?.();
   }
 
@@ -65,41 +69,32 @@
     if (parentRoot?.dataset.scheme) {
       const sync = () => {
         const { theme, scheme, brightness } = parentRoot.dataset;
-        apply(theme, scheme, level(brightness));
+        levels[scheme] = level(brightness);
+        apply(theme, parentRoot.hasAttribute("data-alternate"));
       };
       sync();
       new MutationObserver(sync).observe(parentRoot, {
-        attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-brightness"],
+        attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-alternate", "data-brightness"],
       });
       return;
     }
   }
 
-  const levels = { light: 50, dark: 50 };
   function restore() {
-    const theme = read(themeKey);
-    let scheme = read(modeKey);
-    // Resolve old "system" and "theme" settings once, retaining the last visible tone.
-    if (scheme !== "light" && scheme !== "dark") {
-      scheme = scheme === "system"
-        ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-        : (Object.hasOwn(themes, theme) ? themes[theme] : themes.original);
-      try { localStorage.setItem(modeKey, scheme); } catch {}
-    }
     levels.light = level(read(brightnessKey + "light"));
     levels.dark = level(read(brightnessKey + "dark"));
-    apply(theme, scheme, levels[scheme]);
+    apply(read(themeKey), read(darkKey) === "on");
   }
   restore();
   window.addEventListener("storage", event => {
-    if ([themeKey, modeKey, brightnessKey + "light", brightnessKey + "dark", null].includes(event.key)) restore();
+    if ([themeKey, darkKey, brightnessKey + "light", brightnessKey + "dark", null].includes(event.key)) restore();
   });
 
   document.addEventListener("DOMContentLoaded", () => {
     const dialog = document.getElementById("appearance-dialog");
     if (!dialog) return;
     const options = dialog.querySelectorAll('[name="appearance-theme"]');
-    const preferences = dialog.querySelectorAll('[name="appearance-mode"]');
+    const darkSwitch = document.getElementById("appearance-dark");
     const status = document.getElementById("appearance-status");
     const open = document.getElementById("appearance-open");
     const slider = document.getElementById("appearance-brightness");
@@ -111,7 +106,7 @@
     }
 
     function showLevel() {
-      slider.value = levels[mode];
+      slider.value = levels[root.dataset.scheme];
       output.value = slider.value + "%";
       slider.style.setProperty("--fill", output.value);
       slider.setAttribute("aria-valuetext", output.value);
@@ -119,14 +114,14 @@
 
     syncControls = () => {
       showLevel();
-      for (const radio of preferences) radio.checked = radio.value === mode;
+      darkSwitch.checked = dark;
       for (const radio of options) {
         const card = radio.closest("label");
         setPalette(card, radio.value);
         radio.checked = radio.value === selected;
         if (!radio.checked) continue;
         const name = card.querySelector("strong").textContent;
-        const tone = mode === "light" ? "สว่าง" : "มืด";
+        const tone = dark ? "ดาร์กโหมด" : "สีดั้งเดิม";
         status.textContent = "กำลังใช้ธีม" + name + " · " + tone;
         open.title = "ตั้งค่า · " + name + " · " + tone;
       }
@@ -140,25 +135,25 @@
       focus.focus({ preventScroll: true });
     });
     slider.addEventListener("input", () => {
-      levels[mode] = level(slider.value);
-      setBrightness(levels[mode]);
+      levels[root.dataset.scheme] = level(slider.value);
+      setBrightness(levels[root.dataset.scheme]);
       showLevel();
     });
-    slider.addEventListener("change", () => save(brightnessKey + mode, levels[mode]));
+    slider.addEventListener("change", () => save(brightnessKey + root.dataset.scheme, levels[root.dataset.scheme]));
     document.getElementById("brightness-reset").addEventListener("click", () => {
-      levels[mode] = 50;
+      levels[root.dataset.scheme] = 50;
       setBrightness(50);
       showLevel();
-      save(brightnessKey + mode, 50);
+      save(brightnessKey + root.dataset.scheme, 50);
     });
     dialog.addEventListener("change", event => {
       const { name, value } = event.target;
       if (name === "appearance-theme") {
-        apply(value, mode, levels[mode]);
+        apply(value, dark);
         save(themeKey, selected);
-      } else if (name === "appearance-mode") {
-        apply(selected, value, levels[value]);
-        save(modeKey, mode);
+      } else if (event.target === darkSwitch) {
+        apply(selected, darkSwitch.checked);
+        save(darkKey, dark ? "on" : "off");
       }
     });
   });

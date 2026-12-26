@@ -374,7 +374,9 @@ async function run() {
   check($(".calendar-day.selected[aria-current=date]"), "current journal date");
   click("#appearance-open");
   check($("#appearance-dialog").open, "appearance dialog");
-  check(count('[name="appearance-mode"]') === 2, "two color modes");
+  check(!count('[name="appearance-mode"]') && $('#appearance-dark[role="switch"]'), "single dark mode switch");
+  if ($("#appearance-dark").checked) click("#appearance-dark");
+  const nativeTone = name => ["original","midnight","ink"].includes(name) ? "dark" : "light";
   click("#music-section");
   check($("#theme-settings").hidden && !$("#music-settings").hidden, "music section replaces theme controls");
   check($("#music-title").textContent === "แดดอุ่นในลมหนาว" && $("#music-quick").hidden,
@@ -411,7 +413,8 @@ async function run() {
       $("#music-settings").dataset.state === "idle", "keep bamboo soundtrack without playback");
     check(["face", "mark"].every(id => $("#theme-" + id)?.getAttribute("href") === "#" + id + "-" + name),
       name + " updates tool headings and icons");
-    check($(`.theme-option[data-skin="${name}"] use[href="#scene-${name}"]`), name + " has a matching sample");
+    check(!$(".theme-option svg, .theme-option .theme-fx, .weather-sketch"), "no cartoon or decorative backgrounds");
+    check(count(".theme-colors") === rows.length, "palette for each theme");
     themedPens.add($("#desk-pen").getAttribute("d"));
     const desk = $("#library .desk-hero");
     check(!desk.querySelector(".theme-weather,.desk-art"), name + " keeps the library header still");
@@ -423,15 +426,19 @@ async function run() {
     check(!story.querySelector(".theme-weather") && w.getComputedStyle(story).backgroundImage === "none"
       && w.getComputedStyle(story, "::before").backgroundImage === "none", name + " minimal story header");
     const backgrounds = new Set();
-    for (const mode of ["light", "dark"]) {
-      click(`[name="appearance-mode"][value="${mode}"]`);
+    for (const dark of [false, true]) {
+      if ($("#appearance-dark").checked !== dark) click("#appearance-dark");
+      const mode = dark ? "dark" : nativeTone(name);
       check(matchesScheme(root, mode), name + " " + mode);
+      check(root.hasAttribute("data-alternate") === dark, "dark override is opt-in");
+      check(w.document.querySelector('meta[name="color-scheme"]').content ===
+        (mode === "light" ? "only light" : "dark"), "explicit browser scheme");
       const background = w.getComputedStyle(root).getPropertyValue("--bg").trim();
       backgrounds.add(background);
       check(w.getComputedStyle($(".theme-option:has(:checked)")).getPropertyValue("--bg").trim() === background,
         "selected swatch matches workspace");
       check(w.document.querySelector('meta[name="theme-color"]').content === background, "theme toolbar");
-      check(rows.every(row => matchesScheme(row, mode)), "match preview colors");
+      check(rows.every(row => matchesScheme(row, dark ? "dark" : nativeTone(row.dataset.skin))), "match preview colors");
       check((root.dataset.theme || "original") === name, "mode preserves theme");
       const shade = () => w.getComputedStyle(root).backgroundColor;
       const normal = shade();
@@ -442,9 +449,16 @@ async function run() {
       click("#brightness-reset");
       check(shade() === normal && $("#appearance-brightness").value === "50", name + " reset brightness");
     }
-    check(backgrounds.size === 2, name + " distinct light and dark backgrounds");
+    check(backgrounds.size === 2, name + " distinct native and dark backgrounds");
+    click("#appearance-dark");
+    check(matchesScheme(root, nativeTone(name)), "switch off restores native " + name);
     if (motion) {
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
+      await until(name + " matching workspace preview", () =>
+        $("#motion-sample .theme-fx")?.dataset.effect === name &&
+        count("#motion-sample i") === count(".theme-sky i"));
+      check($("#motion-count").value.match(/\d+/g).reduce((n, v) => n + Number(v), 0) === count(".theme-sky i"),
+        name + " shows actual particle count");
       const running = new Set($(".theme-sky").getAnimations({ subtree: true }).map(animation => animation.animationName));
       for (const animation of animations) check(running.has(animation), name + " plays " + animation);
       if (name === "sakura") {
@@ -460,7 +474,7 @@ async function run() {
   check(themedPens.size === rows.length, "distinct shortcut icons for each theme");
   click('.theme-option input[value="original"]');
   if (motion) {
-    await until("theme preview animations", () => count(".theme-scenery .theme-fx i") > 0);
+    await until("theme preview animations", () => count("#motion-sample .theme-fx i") > 0);
     click('.theme-option input[value="bamboo"]');
     await until("workspace bamboo", () => $(".theme-sky .fx-leaf"));
     const leaf = $(".theme-sky .fx-leaf");
@@ -483,15 +497,15 @@ async function run() {
     click('.theme-option input[value="paper"]');
     await until("return to snow", () => $(snow));
     const flakes = count(snow);
-    const sample = "#motion-preview .fx-snow";
-    const thumbnail = '.theme-option[data-skin="paper"] .fx-snow';
-    await until("scaled snow previews", () => $(sample) && $(thumbnail));
+    const sample = "#motion-sample .fx-snow";
+    await until("exact snow preview", () => count(sample) === flakes);
     const sampleCount = count(sample);
-    check(count(thumbnail) < sampleCount && sampleCount < flakes, "smaller pictures get fewer flakes");
     const width = () => parseFloat(w.getComputedStyle($(snow)).width);
     const normalWidth = width();
     click("#motion-preview");
     check($("#appearance-dialog").classList.contains("preview-workspace"), "show real workspace");
+    check(!$("#music-settings").getClientRects().length && !$("#motion-sample").getClientRects().length,
+      "workspace tuning hides music and sample");
     input("#motion-size", 150);
     input("#motion-speed", 75);
     input("#motion-frequency", 200);
@@ -500,8 +514,8 @@ async function run() {
     check(width() === normalWidth * 1.5, "workspace size");
     check($(snow).getAnimations()[0].playbackRate === .75, "workspace speed after frequency change");
     click("#motion-preview");
-    await until("restore scaled preview after workspace tuning", () => count(sample) > sampleCount);
-    check(count(sample) < count(snow) && count(thumbnail) < count(sample), "preview stays sparse at 200%");
+    await until("restore preview after workspace tuning", () => count(sample) > sampleCount);
+    check(count(sample) === count(snow) && $("#motion-count").value === "เกล็ดหิมะ " + flakes * 2, "preview matches at 200%");
     check(parseFloat(w.getComputedStyle($(sample)).width) < width(), "scale preview without shrinking the workspace");
     click('.theme-option input[value="original"]');
     await until("independent rain size", () => $("#motion-size").value === "100");
@@ -518,9 +532,10 @@ async function run() {
     check(!count(".theme-fx i") && !count(".theme-burst"), "stop theme effects");
     check($("#motion-size").disabled, "disable background controls when motion is off");
     click("#appearance-motion");
-    await until("resume theme effects", () => count(".theme-scenery .theme-fx i") > 0);
+    await until("resume theme effects", () => count("#motion-sample .theme-fx i") > 0);
   }
   $("#appearance-dialog").close();
+  await until("release hidden preview", () => !count("#motion-sample i"));
   log("OK login, library, calendar, appearance");
   click("#create-novel");
   input("#new-novel-title", "นิยายจำลอง");
@@ -740,17 +755,17 @@ async function run() {
   );
   const atlas = $("#cartographer-frame").contentDocument;
   click("#appearance-open");
-  click('[name="appearance-mode"][value="dark"]');
+  if (!$("#appearance-dark").checked) click("#appearance-dark");
   click('[name="appearance-theme"][value="bamboo"]');
   await until("map receives theme and dark mode", () =>
     atlas.getElementById("theme-face")?.getAttribute("href") === "#face-bamboo" &&
     atlas.documentElement.dataset.theme === "bamboo" && matchesScheme(atlas.documentElement, "dark"));
   input("#appearance-brightness", 15);
   await until("map receives dimmer setting", () => atlas.documentElement.dataset.brightness === "15");
-  click('[name="appearance-mode"][value="light"]');
+  click("#appearance-dark");
   await until("map receives light mode", () => matchesScheme(atlas.documentElement, "light"));
   check($("#appearance-brightness").value === "50", "light has separate brightness");
-  click('[name="appearance-mode"][value="dark"]');
+  if (!$("#appearance-dark").checked) click("#appearance-dark");
   check($("#appearance-brightness").value === "15", "restore dark brightness");
   click("#brightness-reset");
   click('[name="appearance-theme"][value="original"]');

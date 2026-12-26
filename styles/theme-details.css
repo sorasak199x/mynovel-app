@@ -50,7 +50,7 @@
 }
 
 /* A small face identifies a tool even when the sidebar collapses. */
-.tool-face,.tool-friend,.sample-friend,.journal-friend,.story-friend {
+.tool-face,.tool-friend,.journal-friend,.story-friend {
   pointer-events:none; user-select:none; fill:none; stroke:currentColor;
   stroke-linecap:round; stroke-linejoin:round; color:var(--art-ink);
 }
@@ -106,7 +106,7 @@
   #assistant .assistant-history-item,#assistant-panel .assistant-mini-history-item,
   .worldbuilding-toc-link,.chapter-word-file,.map-interface .switch,.map-interface .zoom,
   .map-interface .toolbar button,#library-calendar .custom-select-trigger,#library-calendar input,
-  #library-calendar textarea,.theme-option,.color-modes span) {
+  #library-calendar textarea,.theme-option) {
   border-radius:var(--chip);
 }
 :root :is(#create-novel,.desk-actions .button,.button.primary,.google-signin,#chapter-word-upload-button,
@@ -160,11 +160,6 @@
 }
 :root[data-theme=midnight] .calendar-day.selected span { box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--stitch); }
 
-/* A theme sample keeps its own palette even inside a different theme. */
-.theme-option .sample-friend {
-  position:absolute; top:4%; left:0; width:94%; height:92%; stroke-width:2.4; color:var(--art-ink);
-}
-.theme-option .theme-weather { opacity:.65; }
 @media (max-width:800px) {
   .tool-face { width:38px; height:23px; margin-right:7px; vertical-align:-3px; }
   .app .nav button.active::after { display:none; }

@@ -1,4 +1,4 @@
-import { startLeaves, stopLeaves, setLeafSpeed } from "./leaf-layer.js";
+import { startLeaves, stopLeaves, setLeafSpeed, mirrorLeaves } from "./leaf-layer.js";
 import { createMotionSettings } from "./theme-settings.js";
 
 // Animate a bounded set of small elements, independently of editor input and map rendering.
@@ -7,7 +7,6 @@ const embedded = window !== window.parent;
 const toggle = document.querySelector("#appearance-motion");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const key = "fable.appearance.motion";
-const liveScenes = new Set();
 const bounds = new WeakMap();
 const sparks = new Set();
 let enabled = true;
@@ -28,64 +27,50 @@ function makeLayer(host, type) {
 
 const main = document.querySelector(".app > .main");
 const sky = main && makeLayer(main, "theme-sky");
-// Scale the count with the square root of the visible area. Bound the
-// reference so a tiny phone doesn't overcrowd its cards or a large monitor
-// leave the same cards empty.
-const scales = new WeakMap();
+const sampleHost = document.getElementById("motion-sample");
+const sample = sky && sampleHost && makeLayer(sampleHost, "theme-sample");
+const countLabel = document.getElementById("motion-count");
+const copies = new Map();
+
+// The preview is a miniature of the live layer, not an independent scene.
+// Keep one simulation, including the phase of each effect and random changes.
+function showSample() {
+  if (!sample) return;
+  copies.clear();
+  const { width, height } = bounds.get(sample);
+  if (!width || !height || !sky.dataset.effect) {
+    sample.replaceChildren();
+    delete sample.dataset.effect;
+    mirrorLeaves(sky, null);
+    return;
+  }
+  sample.dataset.effect = sky.dataset.effect;
+  for (const node of sky.children) copies.set(node, node.cloneNode(true));
+  sample.replaceChildren(...copies.values());
+  mirrorLeaves(sky, sample, bounds.get(sample));
+  const source = sky.getAnimations({ subtree: true });
+  sample.getAnimations({ subtree: true }).forEach((copy, i) => {
+    const original = source[i];
+    if (!original || original.animationName !== copy.animationName) return;
+    copy.playbackRate = original.playbackRate;
+    if (original.currentTime !== null) copy.currentTime = original.currentTime;
+  });
+}
+
 const sizes = new ResizeObserver(entries => {
-  // Share the measured box with the leaf renderer. Registering another
-  // observer while populating these same layers causes a resize loop.
   for (const { target, contentRect } of entries) {
     const box = bounds.get(target);
     box.width = contentRect.width;
     box.height = contentRect.height;
-  }
-  const viewport = bounds.get(sky);
-  const reference = Math.max(1200 * 800, Math.min(1920 * 1080, viewport ? viewport.width * viewport.height : 0));
-  for (const layer of liveScenes) {
-    const { width, height } = bounds.get(layer);
-    const area = width * height;
-    if (!area) continue;
-    const scale = Math.min(1, Math.sqrt(area / reference));
-    const previous = scales.get(layer);
-    if (previous === scale) continue;
-    scales.set(layer, scale);
-    const theme = layer.dataset.effect;
-    if (previous && theme) {
-      const { size, frequency } = settings.get(theme);
-      setSize(layer, size);
-      // Keep the current flight paths when a resize only affects the scale.
-      if (profiles[theme].every(({ count }) =>
-        particleCount(count, frequency, previous) === particleCount(count, frequency, scale))) continue;
-    }
-    populate(layer, true);
+    if (target === sample) showSample();
   }
 });
 if (sky) sizes.observe(sky);
+if (sample) sizes.observe(sample);
 
-const views = new IntersectionObserver(entries => {
-  for (const { target, isIntersecting } of entries) {
-    if (isIntersecting) {
-      liveScenes.add(target);
-      sizes.observe(target);
-    } else {
-      liveScenes.delete(target);
-      sizes.unobserve(target);
-      scales.delete(target);
-      populate(target);
-    }
-  }
-});
-for (const host of document.querySelectorAll(".theme-scenery, #motion-preview")) {
-  views.observe(makeLayer(host, "theme-weather"));
-}
-
-// Stagger each kind of motion independently so scenes stay active without rapid flashes.
-// Counts below are for the workspace. Every illustration uses its measured area.
 const profiles = {
   original: [
     { kind: "rain", count: 34, duration: .62, spread: .72, falling: true },
-    { kind: "ripple", count: 8, duration: 2.5, spread: 1.3, sceneOnly: true },
   ],
   midnight: [
     { kind: "meteor", count: 3, duration: 5.1, spread: 1.6 },
@@ -104,13 +89,18 @@ const profiles = {
   ],
 };
 
+const labels = {
+  rain: "เม็ดฝน", meteor: "ดาวตก", star: "ดาว", gull: "นก", wave: "ประกายคลื่น",
+  snow: "เกล็ดหิมะ", firefly: "หิ่งห้อย", petal: "ซากุระ", leaf: "ใบไผ่", dust: "ละอองแสง",
+};
+
 const settings = createMotionSettings(Object.keys(profiles), updateScene);
 
 function activeTheme() {
   return Object.hasOwn(profiles, root.dataset.theme) ? root.dataset.theme : "original";
 }
 
-function placeParticle(kind, i, count, sky, variation) {
+function placeParticle(kind, i, count, variation) {
   // Wrap offsets at the edges to avoid bunching particles around the center.
   const vary = (base, limit) => variation ? (base + limit * (1 + (Math.random() - .5) * variation)) % limit : base;
   const x = vary((i * 75.48777 + 9) % 100, 100);
@@ -119,18 +109,14 @@ function placeParticle(kind, i, count, sky, variation) {
   switch (kind) {
     case "meteor":
       return [45 + vary([31, 6, 53][i % 3], 54), 2 + vary([6, 0, 14][i % 3], 18), vary(.08 + i / count, 1)];
-    case "star":
-      return [x, sky ? y : 4 + y * .36, phase];
     case "dust":
-      return [sky ? x : 23 + x * .56, 15 + y * .95, phase];
+      return [x, 15 + y * .95, phase];
     case "gull":
       return [0, 13 + vary((i * 13) % 17, 17), vary(.29 + i / count, 1)];
+    case "star":
     case "wave":
-      return sky ? [x, y, phase] : [6 + x * .42, 52 + y * .42, phase];
-    case "ripple":
-      return [30 + x * .36, 67 + y * .31, phase];
     case "firefly":
-      return [x, sky ? y : 35 + y * .69, phase];
+      return [x, y, phase];
     default:
       return [x, 0, phase];
   }
@@ -138,12 +124,12 @@ function placeParticle(kind, i, count, sky, variation) {
 
 // Distance determines apparent size, fall speed and brightness. Phase offsets keep
 // the pattern varied even at 0% randomness, where it must be repeatable.
-function styleParticle(particle, profile, i, phase, isSky) {
+function styleParticle(particle, profile, i, phase) {
   const { kind, duration, spread } = profile;
   const depth = (i * 13 % 7) / 6;
   const offset = (i * .418) % 1;
   const distance = profile.falling ? .76 * (1 - depth) + .24 * offset : offset;
-  const seconds = (duration + distance * spread) * (isSky ? 1.35 : 1);
+  const seconds = (duration + distance * spread) * 1.35;
   const style = particle.style;
   style.setProperty("--base-size", (4 + depth * 6) + "px");
   style.setProperty("--light", (.39 + depth * .59).toFixed(2));
@@ -174,79 +160,81 @@ function styleParticle(particle, profile, i, phase, isSky) {
   }
 }
 
-function particleCount(count, frequency, scale) {
-  // Keep rare effects like meteors visible even in the smallest cards.
-  return Math.max(1, Math.round(Math.max(1, count * scale) * frequency / 100));
+function setSize(size) {
+  sky.style.setProperty("--motion-size", size / 100);
+  // Scale the artwork, never the count. Keep fine snow and leaf detail legible.
+  sample?.style.setProperty("--motion-size", size / 100 * .46);
 }
 
-function setSize(layer, size) {
-  // Shrink the shapes more gradually so fine branches and veins stay visible.
-  const factor = Math.cbrt(scales.get(layer) ?? 1);
-  layer.style.setProperty("--motion-size", size / 100 * factor);
-}
-
-function setSpeed(layer, speed) {
-  // Changing playback rate preserves each particle's position as the slider moves.
-  setLeafSpeed(layer, speed);
-  for (const animation of layer.getAnimations({ subtree: true })) {
-    animation.playbackRate = speed / 100;
+function setSpeed(speed) {
+  setLeafSpeed(sky, speed);
+  for (const layer of [sky, sample]) {
+    for (const animation of layer?.getAnimations({ subtree: true }) ?? []) {
+      animation.playbackRate = speed / 100;
+    }
   }
 }
 
 function updateScene(theme, setting) {
-  for (const layer of [sky, ...liveScenes]) {
-    if (layer?.dataset.effect !== theme) continue;
-    const prefs = settings.get(theme);
-    if (setting === "size") setSize(layer, prefs.size);
-    else if (setting === "speed") setSpeed(layer, prefs.speed);
-    else populate(layer, true);
-  }
+  if (sky?.dataset.effect !== theme) return;
+  const prefs = settings.get(theme);
+  if (setting === "size") setSize(prefs.size);
+  else if (setting === "speed") setSpeed(prefs.speed);
+  else populate(true);
 }
 
-function populate(layer, rebuild = false) {
-  const host = layer.parentElement;
-  const isSky = layer === sky;
-  const scale = isSky ? 1 : scales.get(layer);
-  const active = motionAllowed() && Boolean(scale);
-  const theme = host.closest("[data-skin]")?.dataset.skin || activeTheme();
-  if (!rebuild && layer.dataset.effect === (active ? theme : "")) return;
-  stopLeaves(layer);
-  layer.replaceChildren();
-  layer.dataset.effect = active ? theme : "";
-  if (!active) return;
+function populate(rebuild = false) {
+  const theme = motionAllowed() ? activeTheme() : "";
+  if (!rebuild && sky.dataset.effect === theme) return;
+  stopLeaves(sky);
+  sky.replaceChildren();
+  sky.dataset.effect = theme;
+  if (!theme) {
+    if (countLabel) countLabel.value = "ปิดแอนิเมชัน";
+    showSample();
+    return;
+  }
   const prefs = settings.get(theme);
   const { size, speed, frequency, randomness } = prefs;
-  setSize(layer, size);
+  setSize(size);
+  const totals = [];
   const fragment = document.createDocumentFragment();
   for (const profile of profiles[theme]) {
-    const { kind, count, sceneOnly } = profile;
-    if (isSky && sceneOnly) continue;
-    const total = particleCount(count, frequency, scale);
+    const { kind, count } = profile;
+    const total = Math.max(1, Math.round(count * frequency / 100));
+    totals.push(labels[kind] + " " + total);
     if (kind === "leaf" || kind === "petal") {
-      startLeaves(layer, total, prefs, isSky, bounds.get(layer));
+      startLeaves(sky, total, prefs, bounds.get(sky));
       continue;
     }
     for (let i = 0; i < total; i++) {
       const particle = document.createElement("i");
       particle.className = "fx-" + kind;
-      const [x, y, phase] = placeParticle(kind, i, total, isSky, randomness / 100);
-      styleParticle(particle, profile, i, phase, isSky);
+      const [x, y, phase] = placeParticle(kind, i, total, randomness / 100);
+      styleParticle(particle, profile, i, phase);
       particle.style.left = x + "%";
       particle.style.top = y + "%";
       if (randomness && kind !== "star") {
         // Shift the next pass only at its invisible boundary. Ignore the gull's wing animation.
         particle.onanimationiteration = event => {
           if (event.pseudoElement || event.animationName === "wind-sway") return;
-          const [nextX, nextY] = placeParticle(kind, i, total, isSky, randomness / 100);
+          const [nextX, nextY] = placeParticle(kind, i, total, randomness / 100);
           particle.style.left = nextX + "%";
           particle.style.top = nextY + "%";
+          const copy = copies.get(particle);
+          if (copy) {
+            copy.style.left = particle.style.left;
+            copy.style.top = particle.style.top;
+          }
         };
       }
       fragment.append(particle);
     }
   }
-  layer.append(fragment);
-  if (speed !== 100) setSpeed(layer, speed);
+  sky.append(fragment);
+  if (countLabel) countLabel.value = totals.join(" · ");
+  if (speed !== 100) setSpeed(speed);
+  showSample();
 }
 
 function refreshEffects() {
@@ -258,8 +246,7 @@ function refreshEffects() {
       ? "ลดการเคลื่อนไหวตามอุปกรณ์" : "แอนิเมชันพื้นหลังและปุ่ม";
   }
   settings.sync(activeTheme(), enabled && !reduced.matches, reduced.matches);
-  if (sky) populate(sky);
-  for (const layer of liveScenes) populate(layer);
+  if (sky) populate();
   if (!motionAllowed()) {
     for (const spark of sparks) spark.remove();
     sparks.clear();

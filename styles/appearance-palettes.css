@@ -95,7 +95,8 @@
   --text:var(--base-text);
 }
 :root[data-brightness]:not([data-brightness="50"]),
-:root[data-brightness]:not([data-brightness="50"]) [data-skin] {
+:root[data-brightness]:not([data-brightness="50"])[data-scheme=light] [data-skin][data-scheme=light],
+:root[data-brightness]:not([data-brightness="50"])[data-scheme=dark] [data-skin][data-scheme=dark] {
   --bg:color-mix(in srgb,var(--base-bg),var(--surface-mix));
   --sidebar:color-mix(in srgb,var(--base-sidebar),var(--surface-mix));
   --panel:color-mix(in srgb,var(--base-panel),var(--surface-mix));
@@ -111,21 +112,18 @@
 [data-scheme="light"] { color-scheme:light; color-scheme:only light; }
 [data-scheme="dark"] { color-scheme:dark; color-scheme:only dark; }
 
-/* Opposite-tone palettes retain each theme's artwork, type and shape. */
+/* Dark mode deepens the three naturally dark palettes without losing their hues. */
 :root:not([data-theme])[data-alternate], [data-skin="original"][data-alternate] {
-  --base-bg:#e9eee8; --base-sidebar:#dde6dd; --base-panel:#f6f8f2; --base-panel-soft:#e3ebe0;
-  --base-line:#bfcdbb; --base-text:#2d4035; --base-muted:#536755; --base-accent:#3c6545; --accent-ink:#fbfcf6;
-  --blue:#355f74; --peach:#885336; --lavender:#65547a;
+  --base-bg:#121915; --base-sidebar:#0f1512; --base-panel:#1a231e; --base-panel-soft:#243129;
+  --base-line:#37483d;
 }
 :root[data-theme="midnight"][data-alternate], [data-skin="midnight"][data-alternate] {
-  --base-bg:#e9ecf5; --base-sidebar:#dfe4f1; --base-panel:#f7f8fd; --base-panel-soft:#e6eaf6;
-  --base-line:#bfc9df; --base-text:#2c3754; --base-muted:#566481; --base-accent:#415d90; --accent-ink:#fcfcff;
-  --blue:#395d80; --peach:#875632; --lavender:#655390;
+  --base-bg:#121a2b; --base-sidebar:#0f1626; --base-panel:#1a2438; --base-panel-soft:#25324b;
+  --base-line:#3e4d69;
 }
 :root[data-theme="ink"][data-alternate], [data-skin="ink"][data-alternate] {
-  --base-bg:#e9eee9; --base-sidebar:#dfe5e1; --base-panel:#f6f8f4; --base-panel-soft:#e6ece5;
-  --base-line:#bdcac4; --base-text:#253c39; --base-muted:#526760; --base-accent:#52682c; --accent-ink:#fafff2;
-  --blue:#326475; --peach:#815b28; --lavender:#625380;
+  --base-bg:#090d0e; --base-sidebar:#070a0b; --base-panel:#121719; --base-panel-soft:#1d2525;
+  --base-line:#303b39;
 }
 :root[data-theme="amber"][data-alternate], [data-skin="amber"][data-alternate] {
   --base-bg:#18292c; --base-sidebar:#132326; --base-panel:#203438; --base-panel-soft:#294247;

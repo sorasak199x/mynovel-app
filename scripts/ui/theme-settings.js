@@ -94,11 +94,15 @@ export function createMotionSettings(themes, onUpdate) {
   reset?.addEventListener("click", () => commit());
 
   const dialog = document.getElementById("appearance-dialog");
-  document.getElementById("motion-preview")?.addEventListener("click", () => {
-    dialog.classList.toggle("preview-workspace");
+  const preview = document.getElementById("motion-preview");
+  preview?.addEventListener("click", () => {
+    preview.setAttribute("aria-pressed", dialog.classList.toggle("preview-workspace"));
     dialog.scrollTop = 0;
   });
-  dialog?.addEventListener("close", () => dialog.classList.remove("preview-workspace"));
+  dialog?.addEventListener("close", () => {
+    dialog.classList.remove("preview-workspace");
+    preview.setAttribute("aria-pressed", "false");
+  });
 
   window.addEventListener("storage", event => {
     if (event.key !== null && !event.key.startsWith(prefix)) return;
