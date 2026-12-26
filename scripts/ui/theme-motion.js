@@ -1,5 +1,6 @@
 import { startLeaves, stopLeaves, setLeafSpeed, mirrorLeaves } from "./leaf-layer.js";
 import { startSnow } from "./snowfall.js";
+import { startNightSky } from "./night-sky.js";
 import { createMotionSettings } from "./theme-settings.js";
 
 // Animate a bounded set of small elements, independently of editor input and map rendering.
@@ -10,7 +11,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const key = "fable.appearance.motion";
 const bounds = new WeakMap();
 const sparks = new Set();
-let snow;
+let snow, night;
 let enabled = true;
 try { enabled = localStorage.getItem(key) !== "off"; } catch {}
 
@@ -74,10 +75,7 @@ const profiles = {
   original: [
     { kind: "rain", count: 34, duration: .62, spread: .72, falling: true },
   ],
-  midnight: [
-    { kind: "meteor", count: 3, duration: 5.1, spread: 1.6 },
-    { kind: "star", count: 17, duration: 2.6, spread: 2 },
-  ],
+  midnight: [], // Canvas density follows the workspace area.
   amber: [
     { kind: "gull", count: 4, duration: 10, spread: 5.2 },
     { kind: "wave", count: 18, duration: 2.8, spread: 2 },
@@ -92,7 +90,7 @@ const profiles = {
 };
 
 const labels = {
-  rain: "เม็ดฝน", meteor: "ดาวตก", star: "ดาว", gull: "นก", wave: "ประกายคลื่น",
+  rain: "เม็ดฝน", gull: "นก", wave: "ประกายคลื่น",
   snow: "เกล็ดหิมะ", firefly: "หิ่งห้อย", petal: "ซากุระ", leaf: "ใบไผ่", dust: "ละอองแสง",
 };
 
@@ -109,13 +107,10 @@ function placeParticle(kind, i, count, variation) {
   const y = vary((i * 23 + 7) % 83, 83);
   const phase = vary((i * .56984 + .13) % 1, 1);
   switch (kind) {
-    case "meteor":
-      return [45 + vary([31, 6, 53][i % 3], 54), 2 + vary([6, 0, 14][i % 3], 18), vary(.08 + i / count, 1)];
     case "dust":
       return [x, 15 + y * .95, phase];
     case "gull":
       return [0, 13 + vary((i * 13) % 17, 17), vary(.29 + i / count, 1)];
-    case "star":
     case "wave":
     case "firefly":
       return [x, y, phase];
@@ -138,10 +133,7 @@ function styleParticle(particle, profile, i, phase) {
   style.animationDuration = seconds + "s";
   style.animationDelay = -seconds * phase + "s";
 
-  if (kind === "meteor") {
-    style.setProperty("--angle", -(12 + (i * 11 + 6) % 19) + "deg");
-    style.setProperty("--tail", (13 + (i * 7 + 3) % 10) + "cqw");
-  } else if (kind === "rain") {
+  if (kind === "rain") {
     style.setProperty("--slant", (7 + offset * 5) + "deg");
   } else if (kind === "gull") {
     style.setProperty("--wing-cycle", (3.3 + offset * 2.8) + "s");
@@ -154,12 +146,14 @@ function styleParticle(particle, profile, i, phase) {
 }
 
 function setSize(size) {
+  night?.setSize(size);
   sky.style.setProperty("--motion-size", size / 100);
   // Scale the artwork, never the count. Keep fine snow and leaf detail legible.
   sample?.style.setProperty("--motion-size", size / 100 * .46);
 }
 
 function setSpeed(speed) {
+  night?.setSpeed(speed);
   snow?.setSpeed(speed);
   setLeafSpeed(sky, speed);
   for (const layer of [sky, sample]) {
@@ -182,6 +176,8 @@ function populate(rebuild = false) {
   if (!rebuild && sky.dataset.effect === theme) return;
   snow?.stop();
   snow = null;
+  night?.stop();
+  night = null;
   stopLeaves(sky);
   sky.replaceChildren();
   sky.dataset.effect = theme;
@@ -193,6 +189,14 @@ function populate(rebuild = false) {
   const prefs = settings.get(theme);
   const { size, speed, frequency, randomness } = prefs;
   setSize(size);
+  if (theme === "midnight") {
+    if (countLabel) countLabel.value = "";
+    night = startNightSky(sky, copies, bounds.get(sky), bounds.get(sample), prefs, count => {
+      if (countLabel) countLabel.value = "ดาว " + count + " ดวง";
+    });
+    showSample();
+    return;
+  }
   const totals = [];
   const fragment = document.createDocumentFragment();
   for (const profile of profiles[theme]) {
@@ -214,7 +218,7 @@ function populate(rebuild = false) {
       styleParticle(particle, profile, i, phase);
       particle.style.left = x + "%";
       particle.style.top = y + "%";
-      if (randomness && kind !== "star") {
+      if (randomness) {
         // Shift the next pass only at its invisible boundary. Ignore the gull's wing animation.
         particle.onanimationiteration = event => {
           if (event.pseudoElement) return;

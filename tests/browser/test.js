@@ -51,6 +51,44 @@ async function until(name, fn, timeout = 8000) {
     await delay(40);
   }
 }
+async function checkMidnight() {
+  const field = ".theme-sky canvas.star-field";
+  const preview = ".theme-sample canvas.star-field";
+  const stars = selector => Number($(selector)?.dataset.count);
+  const matched = total => total > 0 && stars(field) === total && stars(preview) === total &&
+    $("#motion-count").value === "ดาว " + total + " ดวง";
+  const painted = canvas => {
+    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true;
+    return false;
+  };
+  await until("star count in both views", () => matched(stars(field)));
+  const total = stars(field);
+  check(painted($(field)) && painted($(preview)), "paint both star fields");
+  const light = $(".theme-sky canvas.star-light");
+  const snapshot = () => $(".theme-sample canvas.star-light")?.toDataURL();
+  const initial = snapshot();
+  await until("twinkling preview", () => {
+    const current = snapshot();
+    return initial && current && current !== initial;
+  });
+  const original = $(field);
+  input("#motion-speed", 75);
+  input("#motion-size", 125);
+  check($(field) === original && light?.isConnected, "live adjustments preserve the sky");
+  click("#motion-preview");
+  await until("release hidden star preview", () => !count(".theme-sample canvas"));
+  input("#motion-frequency", 200);
+  await until("double star count", () => stars(field) === total * 2);
+  click("#motion-preview");
+  await until("restore star preview", () => matched(total * 2) && painted($(preview)));
+  click("#motion-reset");
+  await until("reset stars", () => matched(total));
+  click("#appearance-motion");
+  check(!count(".theme-fx canvas"), "release star canvases when motion stops");
+  click("#appearance-motion");
+  await until("restart stars", () => matched(total));
+}
 function once(button, items) {
   const before = count(items);
   click(button);
@@ -388,7 +426,7 @@ async function run() {
   click("#theme-section");
   check($("#music-settings").hidden && !$("#theme-settings").hidden, "return to themes");
   const themeEffects = {
-    original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
+    original: ["pine-rain"], midnight: [], amber: ["sea-breeze", "sea-glint"],
     paper: [], ink: ["firefly"], sakura: [],
     bamboo: ["sun-dust"],
   };
@@ -429,7 +467,7 @@ async function run() {
     if (motion) {
       await until(name + " native effect before toggling dark mode", () =>
         $(".theme-sky")?.dataset.effect === name && $(".theme-sample")?.dataset.effect === name &&
-        count(".theme-sky i") > 0);
+        $(".theme-sky > :is(i,canvas)"));
     }
     for (const dark of [false, true]) {
       if ($("#appearance-dark").checked !== dark) click("#appearance-dark");
@@ -450,12 +488,14 @@ async function run() {
         const sample = w.getComputedStyle($(".theme-sample"));
         check(sky.opacity === sample.opacity && Number(sky.opacity) > 0,
           name + " preview and workspace use the same opacity");
-        if (name === "paper") {
-          const stage = w.getComputedStyle($("#motion-sample"));
+        const stage = w.getComputedStyle($("#motion-sample"));
+        if (name === "paper" || name === "midnight") {
           const main = w.getComputedStyle($(".app > .main"));
           const plain = style => style.backgroundImage.split(",").every(layer => layer.trim() === "none");
           check(stage.backgroundColor === main.backgroundColor && plain(stage) && plain(main),
-            "snow falls on the same plain color in both views");
+            name + " uses the same plain color in both views");
+        }
+        if (name === "paper") {
           const flake = $(".theme-sky .fx-snow");
           const paint = w.getComputedStyle(flake);
           check(paint.filter === "none" && paint.color === w.getComputedStyle($(".theme-sample .fx-snow")).color,
@@ -480,6 +520,10 @@ async function run() {
     click("#appearance-dark");
     check(matchesScheme(root, nativeTone(name)), "switch off restores native " + name);
     if (motion) {
+      if (name === "midnight") {
+        await checkMidnight();
+        continue;
+      }
       await until(name + " background", () => $(`.theme-sky[data-effect="${name}"] i`));
       await until(name + " matching workspace preview", () =>
         $("#motion-sample .theme-fx")?.dataset.effect === name &&

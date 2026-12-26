@@ -47,8 +47,9 @@ export function createMotionSettings(themes, onUpdate) {
     if (!panel) return;
     const label = document.querySelector(`.theme-option[data-skin="${theme}"] strong`);
     document.getElementById("motion-theme").textContent = label.textContent;
-    document.getElementById("motion-help").textContent = available
-      ? "เพิ่มการสุ่มเพื่อให้ตำแหน่งและจังหวะหลากหลายขึ้น"
+    const help = theme === "midnight" ? "เพิ่มจำนวนเพื่อให้ดาวแน่นขึ้นและดาวตกถี่ขึ้น"
+      : "เพิ่มการสุ่มเพื่อให้ตำแหน่งและจังหวะหลากหลายขึ้น";
+    document.getElementById("motion-help").textContent = available ? help
       : reduced ? "อุปกรณ์ตั้งค่าให้ลดการเคลื่อนไหว" : "เปิดแอนิเมชันด้านล่างเพื่อปรับค่า";
     reset.disabled = !available;
     error.hidden = !unsaved.has(theme);

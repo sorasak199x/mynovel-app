@@ -10,16 +10,14 @@
   --rule:solid; --book-shadow:0 5px 13px #10171020;
 }
 :root[data-theme="midnight"], [data-skin="midnight"] {
-  --base-bg:#242e42; --base-sidebar:#20283b; --base-panel:#2c3850; --base-panel-soft:#374561;
+  --base-bg:#141e36; --base-sidebar:#20283b; --base-panel:#2c3850; --base-panel-soft:#374561;
   --base-line:#505f7a; --base-text:#e4eaf4; --base-muted:#bdcce0; --base-accent:#b7d9f0; --accent-ink:#23354d;
   --blue:#b7d9f0; --peach:#eace9e; --lavender:#d3c8ee;
   --scene:url("../assets/themes/midnight.svg"); --mark-y:20%; --title-weight:550;
   --radius:16px; --control:20px; --seal:50% 50% 4px 4px;
   --display:Georgia,"Fable Noto Thai","Leelawadee UI",serif;
   --surface:radial-gradient(ellipse at 12% 0%,#99a7e010,transparent 68%);
-  --backdrop:radial-gradient(circle at 33px 49px,#aedaff42 .8px,transparent 1.2px) 0 0/151px 139px,
-    radial-gradient(circle at 101px 15px,#afbbff36 .8px,transparent 1.2px) 0 0/181px 165px,
-    radial-gradient(ellipse at 82% 2%,#7379b12b,transparent 64%);
+  --backdrop:none;
   --rule:solid; --book-shadow:inset 0 1px #b6cded1f,0 6px 15px #18233d38;
 }
 /* Keep the original IDs so existing preferences open their successor themes. */
@@ -117,7 +115,8 @@
   --base-line:#37483d;
 }
 :root[data-theme="midnight"][data-alternate], [data-skin="midnight"][data-alternate] {
-  --base-bg:#121a2b; --base-sidebar:#0f1626; --base-panel:#1a2438; --base-panel-soft:#25324b;
+  --base-bg:#090f21; --base-sidebar:#0f1626; --base-panel:#1a2438; --base-panel-soft:#25324b;
+  --backdrop:none;
   --base-line:#3e4d69;
 }
 :root[data-theme="ink"][data-alternate], [data-skin="ink"][data-alternate] {

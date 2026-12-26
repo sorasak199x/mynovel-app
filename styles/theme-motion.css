@@ -34,45 +34,12 @@
   100% { opacity:0; transform:translate(calc(4cqw - 100cqh * tan(var(--slant))),100cqh) rotate(var(--slant)); }
 }
 
-/* The meteor head travels in a straight line. The wake contracts separately. */
-.theme-fx .fx-meteor {
-  height:calc(2px * var(--motion-size)); width:calc(var(--tail) * var(--motion-size));
-  border-radius:100%; transform-origin:left center; background:none; animation-name:shooting-star;
-}
-.theme-fx .fx-meteor::before {
-  content:""; position:absolute; left:0; top:-50%; width:calc(4px * var(--motion-size)); height:200%; border-radius:50%;
-  background:#fff; box-shadow:0 0 8px 2px #c5d5ff;
-}
-.fx-meteor::after {
-  content:""; position:absolute; inset:0; border-radius:100%;
-  background:linear-gradient(90deg,#fffdec,#d2e5fa96 24%,transparent);
-  animation:meteor-trail linear infinite; animation-duration:inherit; animation-delay:inherit; transform-origin:left;
-}
-@keyframes shooting-star {
-  0% { opacity:0; transform:rotate(var(--angle)) translateX(9cqw); }
-  4% { opacity:.99; }
-  14% { opacity:.87; }
-  22%,100% { opacity:0; transform:rotate(var(--angle)) translateX(-44cqw); }
-}
-@keyframes meteor-trail {
-  0%,22%,100% { transform:scaleX(.03); }
-  11% { transform:scaleX(1); }
-}
-.theme-fx .fx-star {
-  background:radial-gradient(circle,#fffdec 14%,#b3d8ff7a 30%,transparent 70%);
-  animation-name:twinkle; animation-timing-function:ease-in-out;
-}
-.fx-star::before,.fx-star::after {
-  content:""; position:absolute; inset:-23% 41%; background:#fff7de; border-radius:50%;
-}
-.fx-star::after { transform:rotate(90deg) scaleY(.78); }
-.theme-fx .fx-star:nth-child(3n)::after, .theme-fx .fx-star:nth-child(3n)::before { display:none; }
-@keyframes twinkle {
-  0%,100% { transform:scale(.48); opacity:.28; }
-  26% { transform:scale(.72); opacity:.63; }
-  43% { transform:scale(.53); opacity:.44; }
-  68% { transform:scale(1.12); opacity:var(--light); }
-  85% { transform:scale(.7); opacity:.52; }
+/* A transparent layer of fixed stars behind the moving light. */
+.theme-fx[data-effect=midnight] { opacity:1; }
+.theme-fx[data-effect=midnight] canvas { position:absolute; inset:0; }
+/* Keep short headings legible when a meteor passes behind them. */
+:root[data-theme=midnight] :is(#shelf-title,#calendar-heading,#journal-total,.page-heading h1,.page-heading .subtitle) {
+  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg),0 0 7px var(--bg);
 }
 
 /* Gulls alternate a short series of wingbeats with a long glide. */
