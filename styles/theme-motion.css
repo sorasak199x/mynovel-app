@@ -115,27 +115,38 @@
   90%,100% { opacity:0; transform:translate(2.5cqw,1.5cqh) scaleX(.4); }
 }
 
-/* Falling and swaying use independent clocks. Rotate the shape as it turns
-   edge-on, without stopping its downward travel at each change of direction. */
-.theme-fx .fx-snow {
-  animation-timing-function:linear, ease-in-out;
-}
-@keyframes wind-sway {
-  0%,100% { translate:calc(-.7 * var(--sweep)) 0; }
-  46% { translate:var(--sweep) 0; }
-}
-.theme-fx .fx-snow, .theme-burst[data-effect=paper] i {
+/* Snow: tiny distant specks, textured mid-ground clusters and defocused
+   foreground. Soft edges are painted once rather than blurred per frame. */
+.theme-burst[data-effect=paper] i {
   mask:url("../assets/themes/marks.svg") center 60% / 100% 600% no-repeat;
 }
-.theme-fx .fx-snow {
-  width:calc(6px * var(--motion-size) + var(--size) * 2); height:auto; aspect-ratio:1;
-  background:#6591bb; animation-name:soft-snow,wind-sway;
+.theme-fx[data-effect=paper] {
+  --snow-core:#87abcf; --snow-edge:#6087b0; --snow-haze:#739dc4ac; --snow-lit:#f9fcff;
 }
-:root[data-scheme=dark] .fx-snow { background:#c3e4ff; }
-@keyframes soft-snow {
-  0% { transform:translateY(-115%) rotate(var(--tilt)); opacity:0; }
-  14%,82% { opacity:var(--light); }
-  100% { transform:translate(5cqmin,103cqh) rotate(var(--spin)); opacity:0; }
+:root[data-scheme=dark] .theme-fx[data-effect=paper] {
+  --snow-core:#fff; --snow-edge:#dcf1ff; --snow-haze:#d2e7fca8; --snow-lit:#fff;
+}
+.theme-fx.theme-sky[data-effect=paper] { opacity:.61; }
+.theme-fx .fx-snow {
+  left:0; top:0; opacity:.76; transform:translate(-100%,-100%);
+  background:radial-gradient(circle,var(--snow-core) 10%,var(--snow-edge) 38%,transparent 72%);
+}
+.fx-snow[data-form=fine] { opacity:.61; }
+.fx-snow[data-form=tuft] {
+  z-index:1;
+  background:radial-gradient(ellipse at 40% 38%,var(--snow-lit) 6%,transparent 35%),
+    radial-gradient(circle at 64% 49%,var(--snow-core) 11%,transparent 44%),
+    radial-gradient(ellipse at 43% 55%,var(--snow-edge) 24%,transparent 57%);
+}
+.fx-snow[data-form=crystal] {
+  z-index:1; opacity:.95; mask:url("../assets/themes/snow-crystal.svg") center/contain no-repeat;
+  background:var(--snow-edge);
+}
+.fx-snow[data-form=soft] {
+  z-index:2; opacity:.72;
+  background:radial-gradient(ellipse 35% 29% at 42% 41%,var(--snow-lit) 6%,transparent 95%),
+    radial-gradient(ellipse 41% 38% at 55% 55%,var(--snow-haze) 23%,transparent 95%),
+    radial-gradient(ellipse 38% 44% at 45% 49%,var(--snow-haze) 16%,transparent);
 }
 
 .theme-fx .fx-firefly {

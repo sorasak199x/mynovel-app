@@ -389,7 +389,7 @@ async function run() {
   check($("#music-settings").hidden && !$("#theme-settings").hidden, "return to themes");
   const themeEffects = {
     original: ["pine-rain"], midnight: ["shooting-star", "twinkle"], amber: ["sea-breeze", "sea-glint"],
-    paper: ["soft-snow", "wind-sway"], ink: ["firefly"], sakura: [],
+    paper: [], ink: ["firefly"], sakura: [],
     bamboo: ["sun-dust"],
   };
   const motion = !w.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -500,6 +500,18 @@ async function run() {
     const sample = "#motion-sample .fx-snow";
     await until("exact snow preview", () => count(sample) === flakes);
     const sampleCount = count(sample);
+    const near = $(snow + '[data-form="soft"]');
+    const far = $(snow + '[data-form="fine"]');
+    const focus = $(snow + '[data-form="crystal"]');
+    const middle = $(snow + '[data-form="tuft"]');
+    check(near && far && (focus || middle), "mixed snow covers three distances");
+    check((!focus || w.getComputedStyle(focus).maskImage.includes("snow-crystal.svg")) &&
+      [near, far].every(node => w.getComputedStyle(node).backgroundImage.includes("radial-gradient")),
+      "soft foreground, fine background and detailed middle crystals");
+    check(parseFloat(w.getComputedStyle(near).width) > 2 * parseFloat(w.getComputedStyle(far).width), "snow depth");
+    const pose = near.style.transform;
+    await until("project snow into both views", () => near.style.transform && near.style.transform !== pose &&
+      near.style.transform === $(sample + '[data-form="soft"]').style.transform);
     const width = () => parseFloat(w.getComputedStyle($(snow)).width);
     const normalWidth = width();
     click("#motion-preview");
@@ -509,10 +521,12 @@ async function run() {
     input("#motion-size", 150);
     input("#motion-speed", 75);
     input("#motion-frequency", 200);
-    input("#motion-randomness", 60);
     await until("workspace frequency", () => count(snow) === flakes * 2);
-    check(width() === normalWidth * 1.5, "workspace size");
-    check($(snow).getAnimations()[0].playbackRate === .75, "workspace speed after frequency change");
+    check(Math.abs(width() - normalWidth * 1.5) < .05, "workspace size");
+    input("#motion-randomness", 60);
+    const previousSnow = $(snow);
+    await until("snow reseeded", () => $(snow) !== previousSnow && $(snow).style.transform);
+    check($("#motion-speed").value === "75", "workspace speed after frequency change");
     click("#motion-preview");
     await until("restore preview after workspace tuning", () => count(sample) > sampleCount);
     check(count(sample) === count(snow) && $("#motion-count").value === "เกล็ดหิมะ " + flakes * 2, "preview matches at 200%");

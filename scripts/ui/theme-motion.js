@@ -1,4 +1,5 @@
 import { startLeaves, stopLeaves, setLeafSpeed, mirrorLeaves } from "./leaf-layer.js";
+import { startSnow } from "./snowfall.js";
 import { createMotionSettings } from "./theme-settings.js";
 
 // Animate a bounded set of small elements, independently of editor input and map rendering.
@@ -9,6 +10,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const key = "fable.appearance.motion";
 const bounds = new WeakMap();
 const sparks = new Set();
+let snow;
 let enabled = true;
 try { enabled = localStorage.getItem(key) !== "off"; } catch {}
 
@@ -80,7 +82,7 @@ const profiles = {
     { kind: "gull", count: 4, duration: 10, spread: 5.2 },
     { kind: "wave", count: 18, duration: 2.8, spread: 2 },
   ],
-  paper: [{ kind: "snow", count: 36, duration: 5.2, spread: 4.7, falling: true, sway: 1 }],
+  paper: [{ kind: "snow", count: 36 }],
   ink: [{ kind: "firefly", count: 18, duration: 5.1, spread: 4.3 }],
   sakura: [{ kind: "petal", count: 22 }],
   bamboo: [
@@ -148,15 +150,6 @@ function styleParticle(particle, profile, i, phase) {
   } else if (kind === "firefly") {
     style.setProperty("--drift", (i % 2 ? -1 : 1) * (6 + offset * 9) + "cqmin");
     style.setProperty("--rise", (8 + depth * 17) + "cqh");
-  } else if (profile.sway) {
-    // The side-to-side period is independent of the fall. It continues across
-    // passes so that two consecutive passes do not trace the same path.
-    const sweep = (i % 2 ? 1 : -1) * (2 + offset * 5) * profile.sway;
-    style.setProperty("--sweep", sweep.toFixed(2) + "cqmin");
-    style.setProperty("--spin", (i % 3 ? 1 : -1) * (55 + offset * 150) + "deg");
-    style.setProperty("--tilt", (i * 47 % 110 - 54) + "deg");
-    style.animationDuration += ", " + (2.8 + depth * 2.1 + offset * 1.5) + "s";
-    style.animationDelay += ", " + (-i * .913 - phase * 4) + "s";
   }
 }
 
@@ -167,6 +160,7 @@ function setSize(size) {
 }
 
 function setSpeed(speed) {
+  snow?.setSpeed(speed);
   setLeafSpeed(sky, speed);
   for (const layer of [sky, sample]) {
     for (const animation of layer?.getAnimations({ subtree: true }) ?? []) {
@@ -186,6 +180,8 @@ function updateScene(theme, setting) {
 function populate(rebuild = false) {
   const theme = motionAllowed() ? activeTheme() : "";
   if (!rebuild && sky.dataset.effect === theme) return;
+  snow?.stop();
+  snow = null;
   stopLeaves(sky);
   sky.replaceChildren();
   sky.dataset.effect = theme;
@@ -203,6 +199,10 @@ function populate(rebuild = false) {
     const { kind, count } = profile;
     const total = Math.max(1, Math.round(count * frequency / 100));
     totals.push(labels[kind] + " " + total);
+    if (kind === "snow") {
+      snow = startSnow(sky, copies, bounds.get(sky), total, prefs);
+      continue;
+    }
     if (kind === "leaf" || kind === "petal") {
       startLeaves(sky, total, prefs, bounds.get(sky));
       continue;
@@ -217,7 +217,7 @@ function populate(rebuild = false) {
       if (randomness && kind !== "star") {
         // Shift the next pass only at its invisible boundary. Ignore the gull's wing animation.
         particle.onanimationiteration = event => {
-          if (event.pseudoElement || event.animationName === "wind-sway") return;
+          if (event.pseudoElement) return;
           const [nextX, nextY] = placeParticle(kind, i, total, randomness / 100);
           particle.style.left = nextX + "%";
           particle.style.top = nextY + "%";
